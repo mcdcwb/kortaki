@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useAuth } from '../auth/auth-context'
+import { AuthLayout } from '../components/AuthLayout'
+import { Button } from '../components/Button'
+import { FormAlert } from '../components/FormAlert'
+import { PasswordField, TextField } from '../components/TextField'
+import { useFormSubmit } from '../lib/use-form-submit'
+
+export function LoginPage() {
+  const { login } = useAuth()
+  const [searchParams] = useSearchParams()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  // After login, <GuestOnly> sends the user to the right page.
+  const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(() =>
+    login(email, password),
+  )
+
+  // Keep "?voltar=" when going to the sign-up screen
+  const signUpLink = `/cadastro${searchParams.size ? `?${searchParams}` : ''}`
+
+  return (
+    <AuthLayout
+      title="Entrar"
+      subtitle="Use seu email e senha para continuar."
+      footer={
+        <>
+          <p>
+            Ainda não tem conta?{' '}
+            <Link to={signUpLink} className="font-semibold text-zinc-900 underline">
+              Cadastre-se
+            </Link>
+          </p>
+          <p>
+            Tem um negócio?{' '}
+            <Link to="/cadastre-seu-negocio" className="font-semibold text-zinc-900 underline">
+              Cadastre seu negócio
+            </Link>
+          </p>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <FormAlert message={formError} />
+
+        <TextField
+          label="Email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            clearFieldError('email')
+          }}
+          error={fieldErrors.email}
+        />
+
+        <PasswordField
+          label="Senha"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value)
+            clearFieldError('password')
+          }}
+          error={fieldErrors.password}
+        />
+
+        <Button type="submit" loading={submitting} className="mt-2">
+          Entrar
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}

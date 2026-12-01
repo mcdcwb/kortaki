@@ -10,6 +10,8 @@ Projeto de portfólio do Luan (GitHub: mcdcwb/kortaki).
 - Fazer uma etapa por vez e, no final de cada uma, explicar o que foi feito e como testar.
 - Mensagens de commit curtas e em português (ex: "cria cadastro de serviços").
 - Antes de mudanças grandes, mostrar o plano e esperar aprovação.
+- Código e rotas da API em inglês (ex: /auth/register/client, requireAuth).
+  Endereços das telas do front e textos para o usuário em português (ex: /entrar, /painel).
 
 ## Stack
 

@@ -24,6 +24,8 @@ npm install
 
 # 2. Variáveis de ambiente da API
 cp apps/api/.env.example apps/api/.env
+#    e troque o JWT_SECRET por um valor aleatório:
+#    node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 # 3. Subir o PostgreSQL
 npm run db:up
