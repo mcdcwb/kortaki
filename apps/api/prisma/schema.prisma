@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────
+
+enum UserRole {
+  CLIENT // cliente que agenda
+  OWNER  // dono de estabelecimento
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+// ─── Usuários ────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(CLIENT)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  establishment Establishment? // quando role = OWNER (um estabelecimento por dono)
+  appointments  Appointment[] // quando role = CLIENT
+
+  @@map("users")
+}
+
+// ─── Estabelecimentos ────────────────────────────────────
+
+model Establishment {
+  id          String   @id @default(uuid())
+  ownerId     String   @unique @map("owner_id")
+  name        String
+  slug        String   @unique // usado na URL pública de agendamento
+  description String?
+  logoUrl     String?  @map("logo_url")
+  coverUrl    String?  @map("cover_url") // foto de capa
+  phone       String?
+  address     String?
+  city        String?
+  state       String?
+  zipCode     String?  @map("zip_code")
+  timezone    String   @default("America/Sao_Paulo")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  services      Service[]
+  professionals Professional[]
+  businessHours BusinessHour[]
+  appointments  Appointment[]
+
+  @@map("establishments")
+}
+
+// ─── Serviços ────────────────────────────────────────────
+
+model Service {
+  id              String   @id @default(uuid())
+  establishmentId String   @map("establishment_id")
+  name            String
+  description     String?
+  durationMinutes Int      @map("duration_minutes")
+  priceCents      Int      @map("price_cents") // preço em centavos
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  establishment Establishment  @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  professionals Professional[] // quais profissionais executam este serviço
+  appointments  Appointment[]
+
+  @@index([establishmentId])
+  @@map("services")
+}
+
+// ─── Profissionais ───────────────────────────────────────
+
+model Professional {
+  id              String   @id @default(uuid())
+  establishmentId String   @map("establishment_id")
+  name            String
+  phone           String?
+  avatarUrl       String?  @map("avatar_url")
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  services      Service[]
+  appointments  Appointment[]
+
+  @@index([establishmentId])
+  @@map("professionals")
+}
+
+// ─── Horários de funcionamento ───────────────────────────
+// Um registro por dia da semana. Dia sem registro = fechado.
+// O intervalo (ex.: almoço) é opcional. Horários no formato "HH:mm".
+
+model BusinessHour {
+  id              String  @id @default(uuid())
+  establishmentId String  @map("establishment_id")
+  weekday         Int // 0 = domingo ... 6 = sábado
+  opensAt         String  @map("opens_at") // ex.: "09:00"
+  closesAt        String  @map("closes_at") // ex.: "19:00"
+  breakStartsAt   String? @map("break_starts_at") // ex.: "12:00"
+  breakEndsAt     String? @map("break_ends_at") // ex.: "13:00"
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@unique([establishmentId, weekday])
+  @@map("business_hours")
+}
+
+// ─── Agendamentos ────────────────────────────────────────
+// Regra: o mesmo profissional não pode ter dois agendamentos ativos
+// com horários que se sobrepõem. O Prisma não consegue expressar isso,
+// então na primeira migration vamos adicionar à mão uma "exclusion
+// constraint" do PostgreSQL (ignorando os cancelados). A API também
+// confere antes de salvar, para devolver uma mensagem amigável.
+
+model Appointment {
+  id              String            @id @default(uuid())
+  establishmentId String            @map("establishment_id")
+  clientId        String            @map("client_id")
+  professionalId  String            @map("professional_id")
+  serviceId       String            @map("service_id")
+  startsAt        DateTime          @map("starts_at")
+  endsAt          DateTime          @map("ends_at")
+  status          AppointmentStatus @default(PENDING)
+  priceCents      Int               @map("price_cents") // preço congelado no momento do agendamento
+  notes           String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  client        User          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  professional  Professional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([establishmentId, startsAt])
+  @@index([professionalId, startsAt])
+  @@index([clientId])
+  @@map("appointments")
+}
