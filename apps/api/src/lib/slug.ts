@@ -30,6 +30,15 @@ const RESERVED_SLUGS = new Set([
 
 const MAX_LENGTH = 50
 
+export function isReservedSlug(slug: string): boolean {
+  return RESERVED_SLUGS.has(slug)
+}
+
+/** Rules for a slug typed by the owner: "barbearia-do-ze". */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const SLUG_MIN_LENGTH = 3
+export const SLUG_MAX_LENGTH = MAX_LENGTH
+
 /** "Barbearia do Zé!" -> "barbearia-do-ze" */
 export function slugify(text: string): string {
   const slug = text

@@ -10,7 +10,8 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "npm run prisma:migrate -w apps/api",
-    "db:studio": "npm run prisma:studio -w apps/api"
+    "db:studio": "npm run prisma:studio -w apps/api",
+    "test": "npm run test -w apps/api"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

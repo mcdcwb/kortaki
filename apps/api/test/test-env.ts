@@ -1,0 +1,21 @@
+import 'dotenv/config'
+import os from 'node:os'
+import path from 'node:path'
+
+/** Separate database for tests: it is wiped before every test. */
+export const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  'postgresql://kortaki:kortaki@localhost:5432/kortaki_test?schema=public'
+
+// Safety: never run the tests (which erase data) against a non-test database.
+const dbName = new URL(TEST_DATABASE_URL).pathname.slice(1)
+if (!dbName.endsWith('_test')) {
+  throw new Error(`TEST_DATABASE_URL precisa apontar para um banco terminado em "_test" (recebido: "${dbName}")`)
+}
+
+export const testEnv = {
+  DATABASE_URL: TEST_DATABASE_URL,
+  JWT_SECRET: 'test-secret-that-is-at-least-32-characters-long',
+  API_PUBLIC_URL: 'http://localhost:3333',
+  UPLOADS_DIR: path.join(os.tmpdir(), 'kortaki-test-uploads'),
+}

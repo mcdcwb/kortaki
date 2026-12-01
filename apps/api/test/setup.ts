@@ -1,0 +1,13 @@
+import { afterAll, beforeEach } from 'vitest'
+import { prisma } from '../src/lib/prisma.js'
+
+// Every test starts with an empty database.
+beforeEach(async () => {
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE "users", "establishments", "services", "professionals", "business_hours", "appointments", "_ProfessionalToService" CASCADE',
+  )
+})
+
+afterAll(async () => {
+  await prisma.$disconnect()
+})

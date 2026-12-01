@@ -1,0 +1,20 @@
+import { Router } from 'express'
+import { requireAuth, requireRole } from '../../middlewares/auth.js'
+import { loadOwnerEstablishment } from '../../middlewares/owner.js'
+import { businessHoursRouter } from './business-hours.js'
+import { establishmentRouter } from './establishment.js'
+import { professionalsRouter } from './professionals.js'
+import { servicesRouter } from './services.js'
+
+/**
+ * Routes for the business owner's dashboard. Only OWNER users get in, and
+ * every route works only with the owner's own establishment.
+ */
+export const ownerRouter = Router()
+
+ownerRouter.use(requireAuth, requireRole('OWNER'), loadOwnerEstablishment)
+
+ownerRouter.use('/establishment', establishmentRouter)
+ownerRouter.use('/services', servicesRouter)
+ownerRouter.use('/professionals', professionalsRouter)
+ownerRouter.use('/business-hours', businessHoursRouter)

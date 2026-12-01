@@ -5,6 +5,8 @@ declare global {
     interface Request {
       /** Filled by requireAuth. */
       user?: AuthUser
+      /** Filled by loadOwnerEstablishment: the logged-in owner's establishment. */
+      establishmentId?: string
     }
   }
 }

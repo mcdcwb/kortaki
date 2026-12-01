@@ -46,3 +46,4 @@ npm run dev:web
 | `npm run db:down`    | Para o PostgreSQL (os dados são mantidos)  |
 | `npm run db:migrate` | Aplica/cria migrations do Prisma           |
 | `npm run db:studio`  | Abre o Prisma Studio para ver os dados     |
+| `npm test`           | Roda os testes da API (usa o banco `kortaki_test`, separado) |

@@ -14,6 +14,9 @@ build/
 # Prisma (client gerado)
 apps/api/src/generated/
 
+# Imagens enviadas (logo, capa)
+apps/api/uploads/
+
 # Logs
 *.log
 npm-debug.log*

@@ -1,0 +1,155 @@
+import { Router } from 'express'
+import multer from 'multer'
+import { z } from 'zod'
+import { HttpError } from '../../lib/http-error.js'
+import { isUniqueViolation, prisma } from '../../lib/prisma.js'
+import {
+  isReservedSlug,
+  SLUG_MAX_LENGTH,
+  SLUG_MIN_LENGTH,
+  SLUG_PATTERN,
+} from '../../lib/slug.js'
+import { deleteImage, MAX_IMAGE_SIZE_BYTES, saveImage } from '../../lib/storage.js'
+import { optionalPhone, optionalText } from '../../lib/validation.js'
+import { getEstablishmentId } from '../../middlewares/owner.js'
+
+export const establishmentRouter = Router()
+
+const establishmentSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  description: true,
+  logoUrl: true,
+  coverUrl: true,
+  phone: true,
+  address: true,
+  city: true,
+  state: true,
+  zipCode: true,
+} as const
+
+const updateSchema = z.object({
+  name: z
+    .string({ error: 'Informe o nome do negócio' })
+    .trim()
+    .min(2, 'Informe o nome do negócio')
+    .max(100, 'Nome muito longo')
+    .optional(),
+  slug: z
+    .string({ error: 'Informe o link' })
+    .trim()
+    .toLowerCase()
+    .min(SLUG_MIN_LENGTH, `O link precisa ter pelo menos ${SLUG_MIN_LENGTH} caracteres`)
+    .max(SLUG_MAX_LENGTH, `O link pode ter no máximo ${SLUG_MAX_LENGTH} caracteres`)
+    .regex(SLUG_PATTERN, 'Use só letras minúsculas, números e hífen (ex.: barbearia-do-ze)')
+    .refine((slug) => !isReservedSlug(slug), 'Este link não está disponível')
+    .optional(),
+  description: optionalText(500, 'A descrição pode ter no máximo 500 caracteres'),
+  phone: optionalPhone,
+  address: optionalText(200),
+  city: optionalText(100),
+  state: z
+    .string({ error: 'UF inválida' })
+    .trim()
+    .toUpperCase()
+    .nullish()
+    .transform((value) => (value == null ? value : value || null))
+    .refine((value) => value == null || /^[A-Z]{2}$/.test(value), 'UF inválida (ex.: PR)'),
+  zipCode: z
+    .string({ error: 'CEP inválido' })
+    .nullish()
+    .transform((value) => (value == null ? value : value.replace(/\D/g, '') || null))
+    .refine((value) => value == null || /^\d{8}$/.test(value), 'CEP inválido'),
+})
+
+const SLUG_TAKEN = new HttpError(409, 'Este link já está em uso', { slug: 'Este link já está em uso' })
+
+// ─── Read and edit ───────────────────────────────────────
+
+establishmentRouter.get('/', async (req, res) => {
+  const id = getEstablishmentId(req)
+
+  const [establishment, services, professionals, businessHours] = await Promise.all([
+    prisma.establishment.findUniqueOrThrow({ where: { id }, select: establishmentSelect }),
+    prisma.service.count({ where: { establishmentId: id, active: true } }),
+    prisma.professional.count({ where: { establishmentId: id, active: true } }),
+    prisma.businessHour.count({ where: { establishmentId: id } }),
+  ])
+
+  // "setup" feeds the "first steps" list on the dashboard
+  res.json({ establishment, setup: { services, professionals, businessHours } })
+})
+
+establishmentRouter.patch('/', async (req, res) => {
+  const id = getEstablishmentId(req)
+  const data = updateSchema.parse(req.body)
+
+  if (data.slug) {
+    const taken = await prisma.establishment.findFirst({
+      where: { slug: data.slug, NOT: { id } },
+      select: { id: true },
+    })
+    if (taken) throw SLUG_TAKEN
+  }
+
+  try {
+    const establishment = await prisma.establishment.update({
+      where: { id },
+      data,
+      select: establishmentSelect,
+    })
+    res.json({ establishment })
+  } catch (error) {
+    if (isUniqueViolation(error)) throw SLUG_TAKEN
+    throw error
+  }
+})
+
+// ─── Logo and cover photo ────────────────────────────────
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_IMAGE_SIZE_BYTES, files: 1 },
+})
+
+const imageFields = { logo: 'logoUrl', cover: 'coverUrl' } as const
+
+for (const [route, field] of Object.entries(imageFields)) {
+  // Send the file as multipart/form-data, in a field named "image"
+  establishmentRouter.post(`/${route}`, upload.single('image'), async (req, res) => {
+    const id = getEstablishmentId(req)
+    if (!req.file) throw new HttpError(400, 'Envie uma imagem')
+
+    const url = await saveImage(req.file.buffer)
+    const current = await prisma.establishment.findUniqueOrThrow({
+      where: { id },
+      select: { logoUrl: true, coverUrl: true },
+    })
+    const establishment = await prisma.establishment.update({
+      where: { id },
+      data: { [field]: url },
+      select: establishmentSelect,
+    })
+    await deleteImage(current[field])
+
+    res.json({ establishment })
+  })
+
+  establishmentRouter.delete(`/${route}`, async (req, res) => {
+    const id = getEstablishmentId(req)
+
+    const current = await prisma.establishment.findUniqueOrThrow({
+      where: { id },
+      select: { logoUrl: true, coverUrl: true },
+    })
+    const establishment = await prisma.establishment.update({
+      where: { id },
+      data: { [field]: null },
+      select: establishmentSelect,
+    })
+    await deleteImage(current[field])
+
+    res.json({ establishment })
+  })
+}
