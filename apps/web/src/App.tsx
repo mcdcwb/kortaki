@@ -1,38 +1,57 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { GuestOnly, HomeRedirect, RequireRole } from './auth/guards'
+import { queryClient } from './lib/query-client'
+import { OwnerLayout } from './owner/OwnerLayout'
+import { AgendaPage } from './owner/pages/AgendaPage'
+import { BusinessHoursPage } from './owner/pages/BusinessHoursPage'
+import { BusinessSettingsPage } from './owner/pages/BusinessSettingsPage'
+import { ComingSoonPage } from './owner/pages/ComingSoonPage'
+import { SettingsPage } from './owner/pages/SettingsPage'
 import { ClientHomePage } from './pages/ClientHomePage'
 import { LoginPage } from './pages/LoginPage'
-import { OwnerDashboardPage } from './pages/OwnerDashboardPage'
 import { RegisterBusinessPage, RegisterClientPage } from './pages/RegisterPages'
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomeRedirect />} />
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<HomeRedirect />} />
 
-          <Route path="/entrar" element={<GuestOnly><LoginPage /></GuestOnly>} />
-          <Route path="/cadastro" element={<GuestOnly><RegisterClientPage /></GuestOnly>} />
-          <Route
-            path="/cadastre-seu-negocio"
-            element={<GuestOnly><RegisterBusinessPage /></GuestOnly>}
-          />
+            <Route path="/entrar" element={<GuestOnly><LoginPage /></GuestOnly>} />
+            <Route path="/cadastro" element={<GuestOnly><RegisterClientPage /></GuestOnly>} />
+            <Route
+              path="/cadastre-seu-negocio"
+              element={<GuestOnly><RegisterBusinessPage /></GuestOnly>}
+            />
 
-          <Route
-            path="/agendamentos"
-            element={<RequireRole role="CLIENT"><ClientHomePage /></RequireRole>}
-          />
-          <Route
-            path="/painel"
-            element={<RequireRole role="OWNER"><OwnerDashboardPage /></RequireRole>}
-          />
+            <Route
+              path="/agendamentos"
+              element={<RequireRole role="CLIENT"><ClientHomePage /></RequireRole>}
+            />
 
-          {/* The establishment page (/:slug) comes in a later step */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            {/* Owner dashboard, with the bottom menu */}
+            <Route
+              path="/painel"
+              element={<RequireRole role="OWNER"><OwnerLayout /></RequireRole>}
+            >
+              <Route index element={<Navigate to="agenda" replace />} />
+              <Route path="agenda" element={<AgendaPage />} />
+              <Route path="servicos" element={<ComingSoonPage title="Serviços" />} />
+              <Route path="equipe" element={<ComingSoonPage title="Equipe" />} />
+              <Route path="ajustes" element={<SettingsPage />} />
+              <Route path="ajustes/negocio" element={<BusinessSettingsPage />} />
+              <Route path="ajustes/horarios" element={<BusinessHoursPage />} />
+            </Route>
+
+            {/* The establishment page (/:slug) comes in a later step */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
   )
 }

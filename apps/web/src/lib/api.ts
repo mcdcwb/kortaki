@@ -11,9 +11,12 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = {
+export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Sent as JSON */
   body?: unknown
+  /** Sent as a file upload (multipart). Use instead of body. */
+  formData?: FormData
   token?: string | null
 }
 
@@ -27,7 +30,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.formData ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
     })
   } catch {
     throw new ApiError(0, 'Não foi possível conectar. Verifique sua internet e tente de novo.')
