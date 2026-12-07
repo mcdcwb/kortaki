@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { HttpError } from '../../lib/http-error.js'
-import { prisma } from '../../lib/prisma.js'
+import { isForeignKeyViolation, prisma } from '../../lib/prisma.js'
 import { optionalPhone } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
@@ -125,4 +125,25 @@ professionalsRouter.patch('/:id', async (req, res) => {
   })
 
   res.json({ professional })
+})
+
+// A professional with bookings can't be deleted (the bookings need them for
+// the history). In that case the owner deactivates them instead.
+professionalsRouter.delete('/:id', async (req, res) => {
+  const establishmentId = getEstablishmentId(req)
+  await ensureOwnedProfessional(req.params.id, establishmentId)
+
+  try {
+    await prisma.professional.delete({ where: { id: req.params.id } })
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw new HttpError(
+        409,
+        'Este profissional já tem agendamentos e não pode ser excluído. Desative-o para ele não receber novos agendamentos.',
+      )
+    }
+    throw error
+  }
+
+  res.status(204).end()
 })

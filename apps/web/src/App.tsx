@@ -7,7 +7,10 @@ import { OwnerLayout } from './owner/OwnerLayout'
 import { AgendaPage } from './owner/pages/AgendaPage'
 import { BusinessHoursPage } from './owner/pages/BusinessHoursPage'
 import { BusinessSettingsPage } from './owner/pages/BusinessSettingsPage'
-import { ComingSoonPage } from './owner/pages/ComingSoonPage'
+import { ProfessionalFormPage } from './owner/pages/ProfessionalFormPage'
+import { ProfessionalsPage } from './owner/pages/ProfessionalsPage'
+import { ServiceFormPage } from './owner/pages/ServiceFormPage'
+import { ServicesPage } from './owner/pages/ServicesPage'
 import { SettingsPage } from './owner/pages/SettingsPage'
 import { ClientHomePage } from './pages/ClientHomePage'
 import { LoginPage } from './pages/LoginPage'
@@ -40,8 +43,12 @@ export default function App() {
             >
               <Route index element={<Navigate to="agenda" replace />} />
               <Route path="agenda" element={<AgendaPage />} />
-              <Route path="servicos" element={<ComingSoonPage title="Serviços" />} />
-              <Route path="equipe" element={<ComingSoonPage title="Equipe" />} />
+              <Route path="servicos" element={<ServicesPage />} />
+              <Route path="servicos/novo" element={<ServiceFormPage />} />
+              <Route path="servicos/:id" element={<ServiceFormPage />} />
+              <Route path="equipe" element={<ProfessionalsPage />} />
+              <Route path="equipe/novo" element={<ProfessionalFormPage />} />
+              <Route path="equipe/:id" element={<ProfessionalFormPage />} />
               <Route path="ajustes" element={<SettingsPage />} />
               <Route path="ajustes/negocio" element={<BusinessSettingsPage />} />
               <Route path="ajustes/horarios" element={<BusinessHoursPage />} />

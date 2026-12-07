@@ -28,3 +28,27 @@ export const BRAZILIAN_STATES = [
   'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA',
   'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
 ]
+
+const priceFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** 4500 (cents) -> "R$ 45,00" */
+export function formatPrice(cents: number): string {
+  return priceFormatter.format(cents / 100)
+}
+
+/**
+ * Price field that fills from the right, like a card machine:
+ * typing 4, 5, 0, 0 shows "R$ 45,00". Returns the value in cents.
+ */
+export function parsePriceInput(value: string): number {
+  const digits = value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 7) // up to R$ 99.999,99
+  return digits ? Number(digits) : 0
+}
+
+/** 30 -> "30 min", 60 -> "1h", 90 -> "1h 30min" */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours === 0) return `${rest} min`
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}min`
+}

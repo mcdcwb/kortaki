@@ -146,3 +146,107 @@ export function useSaveBusinessHours() {
     },
   })
 }
+
+// ─── Services ────────────────────────────────────────────
+
+export type Service = {
+  id: string
+  name: string
+  description: string | null
+  priceCents: number
+  durationMinutes: number
+  active: boolean
+  /** Active professionals who do this service */
+  professionalCount: number
+}
+
+export type ServiceInput = {
+  name: string
+  description: string | null
+  priceCents: number
+  durationMinutes: number
+  active?: boolean
+}
+
+const servicesKey = ['owner', 'services']
+
+export function useServices() {
+  const request = useOwnerRequest()
+  return useQuery({
+    queryKey: servicesKey,
+    queryFn: () => request<{ services: Service[] }>('/owner/services'),
+  })
+}
+
+// ─── Professionals ───────────────────────────────────────
+
+export type Professional = {
+  id: string
+  name: string
+  phone: string | null
+  avatarUrl: string | null
+  active: boolean
+  services: { id: string; name: string; active: boolean }[]
+}
+
+export type ProfessionalInput = {
+  name: string
+  phone: string | null
+  serviceIds: string[]
+  active?: boolean
+}
+
+const professionalsKey = ['owner', 'professionals']
+
+export function useProfessionals() {
+  const request = useOwnerRequest()
+  return useQuery({
+    queryKey: professionalsKey,
+    queryFn: () => request<{ professionals: Professional[] }>('/owner/professionals'),
+  })
+}
+
+// ─── Create, edit and delete (services and professionals) ─
+
+/**
+ * Services and professionals are linked (who does what), and both feed the
+ * "first steps" count. After any change, reload all three.
+ */
+function useRefreshTeamData() {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: servicesKey }),
+      queryClient.invalidateQueries({ queryKey: professionalsKey }),
+      queryClient.invalidateQueries({ queryKey: establishmentKey }),
+    ])
+}
+
+const basePath = { services: '/owner/services', professionals: '/owner/professionals' }
+
+type Inputs = { services: ServiceInput; professionals: ProfessionalInput }
+
+/** Creates (no id) or edits (with id) a service or professional. */
+export function useSaveItem<K extends keyof Inputs>(kind: K) {
+  const request = useOwnerRequest()
+  const refresh = useRefreshTeamData()
+
+  return useMutation({
+    mutationFn: ({ id, data }: { id?: string; data: Inputs[K] }) =>
+      request(id ? `${basePath[kind]}/${id}` : basePath[kind], {
+        method: id ? 'PATCH' : 'POST',
+        body: data,
+      }),
+    onSuccess: refresh,
+  })
+}
+
+export function useDeleteItem(kind: keyof Inputs) {
+  const request = useOwnerRequest()
+  const refresh = useRefreshTeamData()
+
+  return useMutation({
+    mutationFn: (id: string) => request(`${basePath[kind]}/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  })
+}

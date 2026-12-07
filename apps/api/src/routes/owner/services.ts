@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { HttpError } from '../../lib/http-error.js'
-import { prisma } from '../../lib/prisma.js'
+import { isForeignKeyViolation, prisma } from '../../lib/prisma.js'
 import { optionalText } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
@@ -106,4 +106,25 @@ servicesRouter.patch('/:id', async (req, res) => {
   })
 
   res.json({ service: toResponse(service) })
+})
+
+// A service with bookings can't be deleted (the bookings need it for the
+// history). In that case the owner deactivates it instead.
+servicesRouter.delete('/:id', async (req, res) => {
+  const establishmentId = getEstablishmentId(req)
+  await ensureOwnedService(req.params.id, establishmentId)
+
+  try {
+    await prisma.service.delete({ where: { id: req.params.id } })
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw new HttpError(
+        409,
+        'Este serviço já tem agendamentos e não pode ser excluído. Desative-o para ele não aparecer mais para os clientes.',
+      )
+    }
+    throw error
+  }
+
+  res.status(204).end()
 })

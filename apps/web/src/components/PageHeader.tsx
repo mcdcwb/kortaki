@@ -7,9 +7,11 @@ type PageHeaderProps = {
   subtitle?: ReactNode
   /** Shows a "back" arrow to this address */
   backTo?: string
+  /** Button on the right of the title (e.g. "Novo") */
+  action?: ReactNode
 }
 
-export function PageHeader({ title, subtitle, backTo }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, backTo, action }: PageHeaderProps) {
   return (
     <header className="mb-6">
       {backTo && (
@@ -21,7 +23,10 @@ export function PageHeader({ title, subtitle, backTo }: PageHeaderProps) {
           Voltar
         </Link>
       )}
-      <h1 className="text-2xl font-semibold text-zinc-900">{title}</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold text-zinc-900">{title}</h1>
+        {action}
+      </div>
       {subtitle && <p className="mt-1 text-zinc-600">{subtitle}</p>}
     </header>
   )
