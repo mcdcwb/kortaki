@@ -2,8 +2,10 @@ import cors from 'cors'
 import express from 'express'
 import { env } from './env.js'
 import { errorHandler } from './middlewares/error-handler.js'
+import { appointmentsRouter } from './routes/appointments.js'
 import { authRouter } from './routes/auth.js'
 import { ownerRouter } from './routes/owner/index.js'
+import { publicRouter } from './routes/public.js'
 
 export const app = express()
 
@@ -26,6 +28,8 @@ app.get('/health', (_req, res) => {
 
 app.use('/auth', authRouter)
 app.use('/owner', ownerRouter)
+app.use('/public', publicRouter)
+app.use('/appointments', appointmentsRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Rota não encontrada' })

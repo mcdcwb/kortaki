@@ -15,6 +15,8 @@ import { SettingsPage } from './owner/pages/SettingsPage'
 import { ClientHomePage } from './pages/ClientHomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterBusinessPage, RegisterClientPage } from './pages/RegisterPages'
+import { BookingPage } from './public/BookingPage'
+import { EstablishmentPage } from './public/EstablishmentPage'
 
 export default function App() {
   return (
@@ -54,7 +56,10 @@ export default function App() {
               <Route path="ajustes/horarios" element={<BusinessHoursPage />} />
             </Route>
 
-            {/* The establishment page (/:slug) comes in a later step */}
+            {/* Establishment's public page and booking (the app's own pages above win over a slug) */}
+            <Route path="/:slug" element={<EstablishmentPage />} />
+            <Route path="/:slug/agendar" element={<BookingPage />} />
+
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

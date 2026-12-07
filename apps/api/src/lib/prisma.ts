@@ -15,3 +15,13 @@ export function isUniqueViolation(error: unknown): boolean {
 export function isForeignKeyViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003'
 }
+
+/**
+ * True when the database refused two overlapping bookings for the same
+ * professional (PostgreSQL code 23P01, rule "appointments_no_overlap").
+ */
+export function isOverlapViolation(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false
+  const cause = (error.meta?.driverAdapterError as { cause?: { originalCode?: string } } | undefined)?.cause
+  return cause?.originalCode === '23P01'
+}

@@ -1,0 +1,94 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { bookingWindow, getAvailability } from '../lib/booking.js'
+import { readWeek } from '../lib/business-hours.js'
+import { HttpError } from '../lib/http-error.js'
+import { prisma } from '../lib/prisma.js'
+import { isValidDate } from '../lib/timezone.js'
+
+/** Routes anyone can open, without logging in: the establishment's page. */
+export const publicRouter = Router()
+
+async function findBySlug(slug: string) {
+  const establishment = await prisma.establishment.findUnique({
+    where: { slug: slug.toLowerCase() },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      description: true,
+      logoUrl: true,
+      coverUrl: true,
+      phone: true,
+      address: true,
+      city: true,
+      state: true,
+      zipCode: true,
+      timezone: true,
+    },
+  })
+  if (!establishment) throw new HttpError(404, 'Estabelecimento não encontrado')
+  return establishment
+}
+
+publicRouter.get('/establishments/:slug', async (req, res) => {
+  const { id, timezone, ...establishment } = await findBySlug(req.params.slug)
+
+  const [businessHours, services, professionals] = await Promise.all([
+    readWeek(id),
+    // Only services that someone active can do (the others can't be booked)
+    prisma.service.findMany({
+      where: { establishmentId: id, active: true, professionals: { some: { active: true } } },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        priceCents: true,
+        durationMinutes: true,
+        professionals: { where: { active: true }, select: { id: true } },
+      },
+      orderBy: { name: 'asc' },
+    }),
+    prisma.professional.findMany({
+      where: { establishmentId: id, active: true, services: { some: { active: true } } },
+      select: { id: true, name: true, avatarUrl: true },
+      orderBy: { name: 'asc' },
+    }),
+  ])
+
+  const { today, lastDay } = bookingWindow(timezone, new Date())
+
+  res.json({
+    establishment,
+    businessHours,
+    services: services.map(({ professionals, ...service }) => ({
+      ...service,
+      professionalIds: professionals.map((p) => p.id),
+    })),
+    professionals,
+    // The days the client can choose, in the establishment's time zone
+    bookingWindow: { firstDay: today.date, lastDay },
+  })
+})
+
+const availabilityQuery = z.object({
+  serviceId: z.string({ error: 'Escolha o serviço' }).min(1, 'Escolha o serviço'),
+  professionalId: z.string().min(1).optional(),
+  date: z.string({ error: 'Escolha o dia' }).refine(isValidDate, 'Dia inválido'),
+})
+
+/** Free times for a service on a day. Without professionalId = "qualquer um". */
+publicRouter.get('/establishments/:slug/availability', async (req, res) => {
+  const query = availabilityQuery.parse(req.query)
+  const establishment = await findBySlug(req.params.slug)
+
+  const { slots } = await getAvailability({
+    establishment,
+    serviceId: query.serviceId,
+    professionalId: query.professionalId ?? null,
+    date: query.date,
+    now: new Date(),
+  })
+
+  res.json({ date: query.date, times: slots.map((slot) => slot.time) })
+})

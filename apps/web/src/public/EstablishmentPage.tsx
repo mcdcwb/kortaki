@@ -1,0 +1,201 @@
+import { ChevronRight, Clock, MapPin, Phone, Store } from 'lucide-react'
+import { Link, useParams } from 'react-router'
+import { useAuth } from '../auth/auth-context'
+import { ErrorBlock, LoadingBlock } from '../components/QueryState'
+import { ApiError } from '../lib/api'
+import { formatDuration, formatPrice, formatZipCode, weekdayOfDay } from '../lib/format'
+import { formatPhone } from '../lib/phone'
+import { usePublicPage, type BusinessDay, type PublicPage } from './api'
+
+/** Public page of a business: kortaki.com/<slug>. Opens without login. */
+export function EstablishmentPage() {
+  const { slug = '' } = useParams()
+  const { data, isPending, error, refetch } = usePublicPage(slug)
+
+  return (
+    <div className="min-h-dvh bg-zinc-50">
+      <main className="mx-auto w-full max-w-lg pb-10">
+        {isPending ? (
+          <LoadingBlock />
+        ) : error ? (
+          error instanceof ApiError && error.status === 404 ? (
+            <NotFoundPage />
+          ) : (
+            <div className="px-5 pt-10">
+              <ErrorBlock error={error} onRetry={refetch} />
+            </div>
+          )
+        ) : (
+          <Page data={data} />
+        )}
+      </main>
+    </div>
+  )
+}
+
+export function NotFoundPage() {
+  return (
+    <div className="flex flex-col items-center px-6 pt-24 text-center">
+      <Store className="size-12 text-zinc-300" aria-hidden />
+      <h1 className="mt-4 text-xl font-semibold text-zinc-900">Página não encontrada</h1>
+      <p className="mt-2 text-zinc-600">Confira se o link está certo ou peça um novo link ao estabelecimento.</p>
+    </div>
+  )
+}
+
+function Page({ data }: { data: PublicPage }) {
+  const { establishment: e, services } = data
+  const bookingPath = `/${e.slug}/agendar`
+  const cityLine = [e.city, e.state].filter(Boolean).join(' - ')
+
+  return (
+    <>
+      {/* Cover + logo */}
+      <div className="aspect-[16/7] bg-gradient-to-br from-zinc-700 to-zinc-900 sm:rounded-b-2xl sm:overflow-hidden">
+        {e.coverUrl && <img src={e.coverUrl} alt="" className="size-full object-cover" />}
+      </div>
+      <div className="px-5">
+        <div className="-mt-12 size-24 overflow-hidden rounded-full bg-white ring-4 ring-zinc-50">
+          {e.logoUrl ? (
+            <img src={e.logoUrl} alt={`Logo de ${e.name}`} className="size-full object-cover" />
+          ) : (
+            <div className="flex size-full items-center justify-center bg-zinc-200 text-3xl font-semibold text-zinc-600">
+              {e.name.charAt(0).toUpperCase()}
+            </div>
+          )}
+        </div>
+
+        <h1 className="mt-3 text-2xl font-semibold text-zinc-900">{e.name}</h1>
+        {e.description && <p className="mt-1 whitespace-pre-line text-zinc-600">{e.description}</p>}
+
+        <div className="mt-4 space-y-2 text-sm text-zinc-700">
+          {(e.address || cityLine) && (
+            <p className="flex gap-2">
+              <MapPin className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
+              <span>
+                {e.address}
+                {e.address && cityLine && <br />}
+                {cityLine}
+                {e.zipCode && ` · CEP ${formatZipCode(e.zipCode)}`}
+              </span>
+            </p>
+          )}
+          {e.phone && (
+            <a href={`tel:+55${e.phone}`} className="flex gap-2 hover:text-zinc-900">
+              <Phone className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
+              {formatPhone(e.phone)}
+            </a>
+          )}
+        </div>
+
+        {services.length > 0 && (
+          <Link
+            to={bookingPath}
+            className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-base font-semibold text-white hover:bg-zinc-800"
+          >
+            Agendar horário
+          </Link>
+        )}
+
+        {/* Services */}
+        <section className="mt-8">
+          <h2 className="mb-3 text-lg font-semibold text-zinc-900">Serviços</h2>
+          {services.length === 0 ? (
+            <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
+              Este estabelecimento ainda não abriu a agenda online.
+            </p>
+          ) : (
+            <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+              {services.map((service) => (
+                <li key={service.id}>
+                  <Link
+                    to={`${bookingPath}?servico=${service.id}`}
+                    className="flex items-center gap-4 px-5 py-4 hover:bg-zinc-50"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-zinc-900">{service.name}</p>
+                      {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
+                      <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
+                    </div>
+                    <span className="shrink-0 font-semibold text-zinc-900">{formatPrice(service.priceCents)}</span>
+                    <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <WeekHours days={data.businessHours} today={weekdayOfDay(data.bookingWindow.firstDay)} />
+
+        <ClientFooter slug={e.slug} />
+      </div>
+    </>
+  )
+}
+
+const DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0] // Monday first
+
+/** "09:00 – 18:00" or "09:00 – 12:00 · 13:00 – 18:00" when there's a break. */
+function dayHours(day: BusinessDay): string {
+  if (!day.open) return 'Fechado'
+  if (day.breakStartsAt && day.breakEndsAt) {
+    return `${day.opensAt} – ${day.breakStartsAt} · ${day.breakEndsAt} – ${day.closesAt}`
+  }
+  return `${day.opensAt} – ${day.closesAt}`
+}
+
+function WeekHours({ days, today }: { days: BusinessDay[]; today: number }) {
+  if (!days.some((d) => d.open)) return null
+
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-zinc-900">
+        <Clock className="size-5 text-zinc-400" aria-hidden />
+        Horário de funcionamento
+      </h2>
+      <ul className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+        {DISPLAY_ORDER.map((weekday) => {
+          const day = days.find((d) => d.weekday === weekday)!
+          const isToday = weekday === today
+          return (
+            <li
+              key={weekday}
+              className={`flex justify-between gap-4 py-3 text-sm ${isToday ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}
+            >
+              <span>
+                {DAY_NAMES[weekday]}
+                {isToday && <span className="font-normal text-zinc-500"> (hoje)</span>}
+              </span>
+              <span className={`text-right ${day.open ? '' : 'text-zinc-400'}`}>{dayHours(day)}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+/** Logged-in client: link to their bookings. Otherwise: "Entrar". */
+function ClientFooter({ slug }: { slug: string }) {
+  const { user } = useAuth()
+
+  return (
+    <p className="mt-10 text-center text-sm text-zinc-500">
+      {user?.role === 'CLIENT' ? (
+        <Link to="/agendamentos" className="font-semibold text-zinc-900 underline">
+          Ver meus agendamentos
+        </Link>
+      ) : !user ? (
+        <>
+          Já tem conta?{' '}
+          <Link to={`/entrar?voltar=${encodeURIComponent(`/${slug}`)}`} className="font-semibold text-zinc-900 underline">
+            Entrar
+          </Link>
+        </>
+      ) : null}
+      <span className="mt-4 block text-xs text-zinc-400">Agendamento online por Kortakí</span>
+    </p>
+  )
+}

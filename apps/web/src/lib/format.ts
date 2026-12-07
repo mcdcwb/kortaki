@@ -52,3 +52,48 @@ export function formatDuration(minutes: number): string {
   if (hours === 0) return `${rest} min`
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}min`
 }
+
+// ─── Days as "2026-12-08" (the establishment's calendar day) ──
+
+/** Reads "2026-12-08" at noon UTC, so the day never shifts with the phone's time zone. */
+function dayToDate(day: string): Date {
+  return new Date(`${day}T12:00:00Z`)
+}
+
+const dayFormat = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', ...options })
+
+const longDay = dayFormat({ weekday: 'long', day: 'numeric', month: 'long' })
+const shortWeekday = dayFormat({ weekday: 'short' })
+const shortMonth = dayFormat({ month: 'short' })
+
+/** "2026-12-08" -> "terça-feira, 8 de dezembro" */
+export function formatDayLong(day: string): string {
+  return longDay.format(dayToDate(day))
+}
+
+/** "2026-12-08" -> { weekday: "ter", day: 8, month: "dez" } */
+export function dayParts(day: string) {
+  const date = dayToDate(day)
+  return {
+    weekday: shortWeekday.format(date).replace('.', ''),
+    day: date.getUTCDate(),
+    month: shortMonth.format(date).replace('.', ''),
+  }
+}
+
+/** 0 = Sunday ... 6 = Saturday */
+export function weekdayOfDay(day: string): number {
+  return dayToDate(day).getUTCDay()
+}
+
+/** All days from first to last: ["2026-12-07", "2026-12-08", ...] */
+export function daysBetween(first: string, last: string): string[] {
+  const days: string[] = []
+  const date = dayToDate(first)
+  while (date.toISOString().slice(0, 10) <= last) {
+    days.push(date.toISOString().slice(0, 10))
+    date.setUTCDate(date.getUTCDate() + 1)
+  }
+  return days
+}

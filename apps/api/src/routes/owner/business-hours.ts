@@ -1,12 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { readWeek, WEEKDAYS } from '../../lib/business-hours.js'
 import { prisma } from '../../lib/prisma.js'
 import { timeField } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
 export const businessHoursRouter = Router()
-
-const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] // 0 = Sunday ... 6 = Saturday
 
 const daySchema = z
   .object({
@@ -56,32 +55,6 @@ const weekSchema = z.object({
       'Informe os 7 dias da semana',
     ),
 })
-
-type DayResponse = {
-  weekday: number
-  open: boolean
-  opensAt: string | null
-  closesAt: string | null
-  breakStartsAt: string | null
-  breakEndsAt: string | null
-}
-
-/** Always returns the 7 days. A day not saved in the database is closed. */
-async function readWeek(establishmentId: string): Promise<DayResponse[]> {
-  const rows = await prisma.businessHour.findMany({ where: { establishmentId } })
-
-  return WEEKDAYS.map((weekday) => {
-    const row = rows.find((r) => r.weekday === weekday)
-    return {
-      weekday,
-      open: Boolean(row),
-      opensAt: row?.opensAt ?? null,
-      closesAt: row?.closesAt ?? null,
-      breakStartsAt: row?.breakStartsAt ?? null,
-      breakEndsAt: row?.breakEndsAt ?? null,
-    }
-  })
-}
 
 businessHoursRouter.get('/', async (req, res) => {
   res.json({ days: await readWeek(getEstablishmentId(req)) })
