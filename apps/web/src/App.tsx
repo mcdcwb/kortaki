@@ -6,6 +6,7 @@ import { ClientLayout } from './client/ClientLayout'
 import { AppointmentsPage } from './client/pages/AppointmentsPage'
 import { HomePage } from './client/pages/HomePage'
 import { ProfilePage } from './client/pages/ProfilePage'
+import { OfflineBanner } from './components/OfflineBanner'
 import { queryClient } from './lib/query-client'
 import { OwnerLayout } from './owner/OwnerLayout'
 import { AgendaPage } from './owner/pages/AgendaPage'
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <OfflineBanner />
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<HomeRedirect />} />
