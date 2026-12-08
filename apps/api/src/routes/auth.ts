@@ -164,3 +164,20 @@ authRouter.get('/me', requireAuth, async (req, res) => {
 
   res.json({ user: toPublicUser(user) })
 })
+
+const updateProfileSchema = z.object({
+  name: nameField.optional(),
+  phone: phoneField.optional(),
+})
+
+/** Edits the logged-in user's name and phone. The email can't be changed here. */
+authRouter.patch('/me', requireAuth, async (req, res) => {
+  const { id } = getAuthUser(req)
+  const data = updateProfileSchema.parse(req.body)
+
+  const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } })
+  if (!exists) throw new HttpError(401, 'Faça login para continuar')
+
+  const user = await prisma.user.update({ where: { id }, data })
+  res.json({ user: toPublicUser(user) })
+})

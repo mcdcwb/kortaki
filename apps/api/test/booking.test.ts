@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isOverlapViolation, prisma } from '../src/lib/prisma.js'
-import { api, bearer, createClient, createOwner } from './helpers.js'
+import { api, bearer, createBusinessWithTeam, createClient, createOwner } from './helpers.js'
 
 // "Agora" fixo: segunda-feira, 07/12/2026, 10:00 em São Paulo (13:00 UTC).
 // Só o relógio é falso; o resto (banco, rede) funciona normal.
@@ -16,32 +16,7 @@ const TODAY = '2026-12-07' // segunda
 const TOMORROW = '2026-12-08' // terça
 const SUNDAY = '2026-12-13' // fechado
 
-/** Monday to Saturday, 09:00–18:00 with lunch 12:00–13:00. Sunday closed. */
-const week = [0, 1, 2, 3, 4, 5, 6].map((weekday) =>
-  weekday === 0
-    ? { weekday, open: false }
-    : { weekday, open: true, opensAt: '09:00', closesAt: '18:00', breakStartsAt: '12:00', breakEndsAt: '13:00' },
-)
-
-/** Business with "Corte" (30 min) done by Zé and Ana. */
-async function setupBusiness() {
-  const { token } = await createOwner('Barbearia do Zé')
-  const auth = bearer(token)
-
-  await api().put('/owner/business-hours').set(auth).send({ days: week }).expect(200)
-  const corte = (
-    await api().post('/owner/services').set(auth).send({ name: 'Corte', priceCents: 4500, durationMinutes: 30 })
-  ).body.service.id as string
-
-  const addPro = async (name: string) =>
-    (await api().post('/owner/professionals').set(auth).send({ name, serviceIds: [corte] })).body.professional
-      .id as string
-  const ze = await addPro('Zé')
-  const ana = await addPro('Ana')
-
-  const slug = (await api().get('/owner/establishment').set(auth)).body.establishment.slug as string
-  return { token, auth, slug, corte, ze, ana }
-}
+const setupBusiness = () => createBusinessWithTeam()
 
 async function freeTimes(slug: string, query: Record<string, string>) {
   const res = await api().get(`/public/establishments/${slug}/availability`).query(query).expect(200)

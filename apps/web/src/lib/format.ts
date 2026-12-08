@@ -97,3 +97,27 @@ export function daysBetween(first: string, last: string): string[] {
   }
   return days
 }
+
+/** "2026-12-08" + 1 -> "2026-12-09" */
+export function shiftDay(day: string, days: number): string {
+  const date = dayToDate(day)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+// ─── Moments from the API (UTC), shown in the establishment's time zone ──
+
+/** "2026-12-08T12:00:00.000Z" in São Paulo -> "2026-12-08" */
+export function dayInZone(iso: string, timeZone: string): string {
+  // "sv" (Swedish) writes dates as 2026-12-08
+  return new Intl.DateTimeFormat('sv', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(iso),
+  )
+}
+
+/** "2026-12-08T12:00:00.000Z" in São Paulo -> "09:00" */
+export function timeInZone(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('pt-BR', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    new Date(iso),
+  )
+}

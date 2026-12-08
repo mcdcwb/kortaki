@@ -91,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoggedOutByUser(!options?.expired)
   }, [])
 
+  const updateUser = useCallback((updated: User) => setUser(updated), [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -100,9 +102,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerClient,
       registerBusiness,
       logout,
+      updateUser,
       loggedOutByUser,
     }),
-    [user, token, loading, login, registerClient, registerBusiness, logout, loggedOutByUser],
+    [user, token, loading, login, registerClient, registerBusiness, logout, updateUser, loggedOutByUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

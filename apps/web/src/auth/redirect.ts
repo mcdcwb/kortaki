@@ -2,7 +2,7 @@ import type { User, UserRole } from './types'
 
 /** Where each type of user lands after logging in. */
 export function homePathFor(role: UserRole): string {
-  return role === 'OWNER' ? '/painel' : '/agendamentos'
+  return role === 'OWNER' ? '/painel' : '/inicio'
 }
 
 /** Only accepts paths inside the app ("/barbearia-do-ze"), never other sites. */

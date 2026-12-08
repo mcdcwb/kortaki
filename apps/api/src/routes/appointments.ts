@@ -7,7 +7,7 @@ import { isValidDate, timeToMinutes, zonedToUtc } from '../lib/timezone.js'
 import { timeField } from '../lib/validation.js'
 import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
 
-/** The client's bookings. */
+/** The client's bookings: book, list and cancel. */
 export const appointmentsRouter = Router()
 
 appointmentsRouter.use(requireAuth, requireRole('CLIENT'))
@@ -18,6 +18,107 @@ const createSchema = z.object({
   professionalId: z.string().min(1).nullish(),
   date: z.string({ error: 'Escolha o dia' }).refine(isValidDate, 'Dia inválido'),
   time: timeField,
+})
+
+/** What the client sees of each booking. */
+const clientAppointmentSelect = {
+  id: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+  priceCents: true,
+  service: { select: { id: true, name: true, durationMinutes: true } },
+  professional: { select: { id: true, name: true } },
+  establishment: {
+    select: { name: true, slug: true, logoUrl: true, address: true, city: true, state: true, timezone: true },
+  },
+} as const
+
+/** Statuses of a booking that is still going to happen. */
+const ACTIVE_STATUSES = ['PENDING', 'CONFIRMED'] as const
+
+const HISTORY_LIMIT = 50
+
+/**
+ * "upcoming": not over yet and still active, closest first.
+ * "past": already over, or cancelled/completed/no-show, most recent first.
+ */
+appointmentsRouter.get('/', async (req, res) => {
+  const clientId = getAuthUser(req).id
+  const now = new Date()
+
+  const [upcoming, past] = await Promise.all([
+    prisma.appointment.findMany({
+      where: { clientId, status: { in: [...ACTIVE_STATUSES] }, endsAt: { gt: now } },
+      select: clientAppointmentSelect,
+      orderBy: { startsAt: 'asc' },
+    }),
+    prisma.appointment.findMany({
+      where: {
+        clientId,
+        OR: [{ status: { notIn: [...ACTIVE_STATUSES] } }, { endsAt: { lte: now } }],
+      },
+      select: clientAppointmentSelect,
+      orderBy: { startsAt: 'desc' },
+      take: HISTORY_LIMIT,
+    }),
+  ])
+
+  res.json({ upcoming, past })
+})
+
+/** Places where the client has booked, most recently used first, without repeats. */
+appointmentsRouter.get('/recent-establishments', async (req, res) => {
+  const clientId = getAuthUser(req).id
+
+  const groups = await prisma.appointment.groupBy({
+    by: ['establishmentId'],
+    where: { clientId },
+    _max: { createdAt: true },
+    orderBy: { _max: { createdAt: 'desc' } },
+    take: 20,
+  })
+
+  const establishments = await prisma.establishment.findMany({
+    where: { id: { in: groups.map((g) => g.establishmentId) } },
+    select: { id: true, name: true, slug: true, logoUrl: true, city: true, state: true },
+  })
+
+  // Keep the order of "most recently used"
+  const ordered = groups.flatMap((g) => {
+    const found = establishments.find((e) => e.id === g.establishmentId)
+    if (!found) return []
+    const { id: _id, ...establishment } = found
+    return [{ ...establishment, lastBookedAt: g._max.createdAt }]
+  })
+
+  res.json({ establishments: ordered })
+})
+
+/** The client cancels their own booking, before it starts. The time becomes free again. */
+appointmentsRouter.post('/:id/cancel', async (req, res) => {
+  const clientId = getAuthUser(req).id
+
+  const appointment = await prisma.appointment.findFirst({
+    where: { id: req.params.id, clientId },
+    select: { id: true, status: true, startsAt: true },
+  })
+  if (!appointment) throw new HttpError(404, 'Agendamento não encontrado')
+
+  if (!(ACTIVE_STATUSES as readonly string[]).includes(appointment.status)) {
+    throw new HttpError(400, 'Este agendamento não pode mais ser cancelado.')
+  }
+  if (appointment.startsAt <= new Date()) {
+    throw new HttpError(400, 'Este horário já começou e não pode mais ser cancelado.')
+  }
+
+  const updated = await prisma.appointment.update({
+    where: { id: appointment.id },
+    data: { status: 'CANCELLED' },
+    select: clientAppointmentSelect,
+  })
+
+  res.json({ appointment: updated })
 })
 
 const TIME_TAKEN = new HttpError(409, 'Esse horário acabou de ser ocupado. Escolha outro.')
@@ -75,15 +176,7 @@ appointmentsRouter.post('/', async (req, res) => {
         status: 'CONFIRMED',
         priceCents: service.priceCents, // price frozen at booking time
       },
-      select: {
-        id: true,
-        startsAt: true,
-        endsAt: true,
-        status: true,
-        priceCents: true,
-        service: { select: { id: true, name: true, durationMinutes: true } },
-        professional: { select: { id: true, name: true } },
-      },
+      select: clientAppointmentSelect,
     })
 
     res.status(201).json({ appointment })

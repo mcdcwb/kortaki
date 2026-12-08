@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireAuth, requireRole } from '../../middlewares/auth.js'
 import { loadOwnerEstablishment } from '../../middlewares/owner.js'
+import { ownerAppointmentsRouter } from './appointments.js'
 import { businessHoursRouter } from './business-hours.js'
 import { establishmentRouter } from './establishment.js'
 import { professionalsRouter } from './professionals.js'
@@ -18,3 +19,4 @@ ownerRouter.use('/establishment', establishmentRouter)
 ownerRouter.use('/services', servicesRouter)
 ownerRouter.use('/professionals', professionalsRouter)
 ownerRouter.use('/business-hours', businessHoursRouter)
+ownerRouter.use('/appointments', ownerAppointmentsRouter)

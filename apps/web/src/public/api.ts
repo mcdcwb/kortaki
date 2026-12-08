@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAuth } from '../auth/auth-context'
-import { ApiError, apiRequest } from '../lib/api'
+import { apiRequest } from '../lib/api'
+import { useAuthedRequest } from '../lib/use-authed-request'
 
 // Data of the public establishment page and of booking (client side).
 
@@ -89,24 +89,16 @@ export type BookingInput = {
 }
 
 export function useBookAppointment() {
-  const { token, logout } = useAuth()
+  const request = useAuthedRequest() // expired login: the button turns into "Entrar para confirmar"
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (data: BookingInput) => {
-      try {
-        return await apiRequest<{ appointment: BookedAppointment }>('/appointments', {
-          method: 'POST',
-          body: data,
-          token,
-        })
-      } catch (error) {
-        // Login expired: the confirm button turns into "Entrar para confirmar"
-        if (error instanceof ApiError && error.status === 401) logout({ expired: true })
-        throw error
-      }
-    },
+    mutationFn: (data: BookingInput) =>
+      request<{ appointment: BookedAppointment }>('/appointments', { method: 'POST', body: data }),
     // Booked or not (time taken), the free times have changed
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['public', 'availability'] }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['public', 'availability'] })
+      queryClient.invalidateQueries({ queryKey: ['client'] }) // "my bookings" and "recent places"
+    },
   })
 }

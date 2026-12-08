@@ -2,6 +2,10 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { GuestOnly, HomeRedirect, RequireRole } from './auth/guards'
+import { ClientLayout } from './client/ClientLayout'
+import { AppointmentsPage } from './client/pages/AppointmentsPage'
+import { HomePage } from './client/pages/HomePage'
+import { ProfilePage } from './client/pages/ProfilePage'
 import { queryClient } from './lib/query-client'
 import { OwnerLayout } from './owner/OwnerLayout'
 import { AgendaPage } from './owner/pages/AgendaPage'
@@ -12,7 +16,6 @@ import { ProfessionalsPage } from './owner/pages/ProfessionalsPage'
 import { ServiceFormPage } from './owner/pages/ServiceFormPage'
 import { ServicesPage } from './owner/pages/ServicesPage'
 import { SettingsPage } from './owner/pages/SettingsPage'
-import { ClientHomePage } from './pages/ClientHomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterBusinessPage, RegisterClientPage } from './pages/RegisterPages'
 import { BookingPage } from './public/BookingPage'
@@ -33,10 +36,12 @@ export default function App() {
               element={<GuestOnly><RegisterBusinessPage /></GuestOnly>}
             />
 
-            <Route
-              path="/agendamentos"
-              element={<RequireRole role="CLIENT"><ClientHomePage /></RequireRole>}
-            />
+            {/* Client area, with the bottom menu */}
+            <Route element={<RequireRole role="CLIENT"><ClientLayout /></RequireRole>}>
+              <Route path="/inicio" element={<HomePage />} />
+              <Route path="/agendamentos" element={<AppointmentsPage />} />
+              <Route path="/perfil" element={<ProfilePage />} />
+            </Route>
 
             {/* Owner dashboard, with the bottom menu */}
             <Route

@@ -1,7 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
-import { useAuth } from '../auth/auth-context'
-import { ApiError, apiRequest, type RequestOptions } from '../lib/api'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuthedRequest as useOwnerRequest } from '../lib/use-authed-request'
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -38,25 +36,6 @@ export type BusinessDay = {
 }
 
 export type ImageKind = 'logo' | 'cover'
-
-// ─── Request helper ──────────────────────────────────────
-
-/** Calls the API as the logged-in owner. An expired login sends them to the login screen. */
-export function useOwnerRequest() {
-  const { token, logout } = useAuth()
-
-  return useCallback(
-    async <T>(path: string, options: Omit<RequestOptions, 'token'> = {}) => {
-      try {
-        return await apiRequest<T>(path, { ...options, token })
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) logout({ expired: true })
-        throw error
-      }
-    },
-    [token, logout],
-  )
-}
 
 // ─── Establishment ───────────────────────────────────────
 
@@ -248,5 +227,52 @@ export function useDeleteItem(kind: keyof Inputs) {
   return useMutation({
     mutationFn: (id: string) => request(`${basePath[kind]}/${id}`, { method: 'DELETE' }),
     onSuccess: refresh,
+  })
+}
+
+// ─── Schedule (appointments of a day) ────────────────────
+
+export type OwnerAppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW'
+
+export type OwnerAppointment = {
+  id: string
+  startsAt: string
+  endsAt: string
+  status: OwnerAppointmentStatus
+  priceCents: number
+  client: { name: string; phone: string | null }
+  service: { id: string; name: string }
+  professional: { id: string; name: string }
+}
+
+type DayResponse = {
+  date: string
+  /** Today in the establishment's time zone */
+  today: string
+  timezone: string
+  appointments: OwnerAppointment[]
+}
+
+const appointmentsKey = ['owner', 'appointments']
+
+/** Appointments of a day ("2026-12-08"). No date = today. */
+export function useDayAppointments(date: string | null) {
+  const request = useOwnerRequest()
+  return useQuery({
+    queryKey: [...appointmentsKey, date ?? 'today'],
+    queryFn: () => request<DayResponse>(`/owner/appointments${date ? `?date=${date}` : ''}`),
+    placeholderData: keepPreviousData, // keeps the old day on screen while the next one loads
+    staleTime: 0,
+  })
+}
+
+export function useSetAppointmentStatus() {
+  const request = useOwnerRequest()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' }) =>
+      request<{ appointment: OwnerAppointment }>(`/owner/appointments/${id}`, { method: 'PATCH', body: { status } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: appointmentsKey }),
   })
 }

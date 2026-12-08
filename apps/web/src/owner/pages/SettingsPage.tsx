@@ -2,6 +2,7 @@ import { ChevronRight, Clock, LogOut, Store, type LucideIcon } from 'lucide-reac
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
 import { useEstablishment } from '../queries'
+import { ShareLinkCard } from '../ShareLinkCard'
 
 const items: { to: string; label: string; description: string; icon: LucideIcon }[] = [
   {
@@ -57,6 +58,12 @@ export function SettingsPage() {
           </li>
         ))}
       </ul>
+
+      {establishment && (
+        <div className="mt-4">
+          <ShareLinkCard slug={establishment.slug} name={establishment.name} />
+        </div>
+      )}
 
       <button
         type="button"

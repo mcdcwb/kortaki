@@ -42,3 +42,38 @@ export const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 )
+
+type Hours = { opensAt: string; closesAt: string; breakStartsAt?: string; breakEndsAt?: string }
+
+/** Monday to Saturday open (default 09:00–18:00 with lunch 12:00–13:00). Sunday closed. */
+export function weekHours(hours: Hours = { opensAt: '09:00', closesAt: '18:00', breakStartsAt: '12:00', breakEndsAt: '13:00' }) {
+  return [0, 1, 2, 3, 4, 5, 6].map((weekday) => (weekday === 0 ? { weekday, open: false } : { weekday, open: true, ...hours }))
+}
+
+/** Business with business hours and "Corte" (30 min, R$ 45) done by Zé and Ana. */
+export async function createBusinessWithTeam(businessName = 'Barbearia do Zé', hours?: Hours) {
+  const { token } = await createOwner(businessName)
+  const auth = bearer(token)
+
+  await api().put('/owner/business-hours').set(auth).send({ days: weekHours(hours) }).expect(200)
+  const corte = (
+    await api().post('/owner/services').set(auth).send({ name: 'Corte', priceCents: 4500, durationMinutes: 30 }).expect(201)
+  ).body.service.id as string
+
+  const addPro = async (name: string) =>
+    (await api().post('/owner/professionals').set(auth).send({ name, serviceIds: [corte] }).expect(201)).body
+      .professional.id as string
+  const ze = await addPro('Zé')
+  const ana = await addPro('Ana')
+
+  const slug = (await api().get('/owner/establishment').set(auth)).body.establishment.slug as string
+  return { token, auth, slug, corte, ze, ana }
+}
+
+/** Books as the client. professionalId null = "qualquer um". */
+export function book(
+  clientToken: string,
+  data: { serviceId: string; professionalId: string | null; date: string; time: string },
+) {
+  return api().post('/appointments').set(bearer(clientToken)).send(data)
+}

@@ -15,6 +15,8 @@ export type AuthContextValue = {
    * page they were on.
    */
   logout: (options?: { expired?: boolean }) => void
+  /** Replaces the user's data after editing the profile. */
+  updateUser: (user: User) => void
   /** True when the user left by clicking "Sair". */
   loggedOutByUser: boolean
 }
