@@ -1,0 +1,30 @@
+# Configuração da API no Render (plano grátis).
+# No Render: New > Blueprint > escolha este repositório. Ele lê este arquivo
+# e pede só os valores marcados com "sync: false" (senhas e endereços).
+services:
+  - type: web
+    name: kortaki-api
+    runtime: node
+    plan: free
+    region: virginia # Neon padrão (us-east-1) fica perto: o banco responde mais rápido
+    branch: main
+    # Instala tudo (inclusive TypeScript e Prisma), compila a API e aplica as
+    # migrations novas no banco. O plano grátis não tem "pre-deploy", por isso
+    # as migrations rodam aqui. "migrate deploy" nunca apaga dados.
+    buildCommand: npm ci --include=dev && npm run build:api && npm run migrate:deploy -w apps/api
+    startCommand: npm run start -w apps/api
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true # o Render cria um valor aleatório
+      - key: DATABASE_URL # Neon: endereço COM "-pooler"
+        sync: false
+      - key: DIRECT_URL # Neon: endereço SEM "-pooler" (para as migrations)
+        sync: false
+      - key: CLOUDINARY_URL # cloudinary://<api_key>:<api_secret>@<cloud_name>
+        sync: false
+      - key: WEB_URL # endereço do site na Vercel, ex.: https://kortaki.vercel.app
+        sync: false

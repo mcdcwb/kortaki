@@ -1,0 +1,173 @@
+# Colocar o Kortakí no ar
+
+Onde cada parte fica (todos com plano grátis):
+
+| Parte | Serviço | Endereço (exemplo) |
+|---|---|---|
+| Front (o app) | Vercel | `https://kortaki.vercel.app` |
+| API | Render | `https://kortaki-api.onrender.com` |
+| Banco de dados | Neon | (só a API acessa) |
+| Imagens (logo, capa) | Cloudinary | (links gerados pela API) |
+
+Siga **na ordem**. Cada passo usa algo que o passo anterior gerou, então tenha um
+bloco de notas aberto para ir colando os valores.
+
+---
+
+## 0. Subir o código para o GitHub
+
+O Render, a Vercel e as GitHub Actions leem o código do repositório.
+Faça o commit e o `git push` para a branch `main` antes de começar.
+
+---
+
+## 1. Neon (banco de dados)
+
+1. Crie uma conta em https://neon.tech (dá para entrar com o GitHub).
+2. **Create project**:
+   - Nome: `kortaki`
+   - Postgres: **17**
+   - Região: **AWS US East (N. Virginia)**. É a mesma região da API no Render, então o banco responde mais rápido.
+3. No painel do projeto, clique em **Connect**. Aparece o endereço do banco (connection string).
+4. Copie **os dois** endereços:
+   - Com **Connection pooling ligado**: o endereço tem `-pooler` no meio.
+     → anote como **`DATABASE_URL`**
+   - Com **Connection pooling desligado**: o mesmo endereço, sem `-pooler`.
+     → anote como **`DIRECT_URL`**
+
+> Por que dois? O app usa o endereço com pooler, que aguenta muitas conexões.
+> As migrations (criar e alterar tabelas) só funcionam pelo endereço direto.
+
+Não precisa criar tabelas: o Render faz isso sozinho no passo 3.
+
+---
+
+## 2. Cloudinary (imagens)
+
+1. Crie uma conta em https://cloudinary.com.
+2. No painel, abra **Settings → API Keys** (ou o botão **Go to API Keys**).
+3. Copie o **API environment variable**. É uma linha assim:
+   `CLOUDINARY_URL=cloudinary://123456789:abcDEF...@sua-nuvem`
+4. Anote **só a parte depois do `=`** (começa em `cloudinary://`) como **`CLOUDINARY_URL`**.
+
+As imagens vão ficar numa pasta chamada `kortaki` dentro do Cloudinary.
+
+---
+
+## 3. Render (API)
+
+1. Crie uma conta em https://render.com e conecte seu GitHub.
+2. Clique em **New → Blueprint** e escolha o repositório `kortaki`.
+   O Render lê o arquivo [`render.yaml`](../render.yaml), que já tem tudo configurado:
+   comandos de build e start, plano grátis, região e health check.
+3. Ele vai pedir 4 valores:
+
+   | Variável | O que colar |
+   |---|---|
+   | `DATABASE_URL` | O endereço do Neon **com** `-pooler` (passo 1) |
+   | `DIRECT_URL` | O endereço do Neon **sem** `-pooler` (passo 1) |
+   | `CLOUDINARY_URL` | O `cloudinary://...` (passo 2) |
+   | `WEB_URL` | O endereço que o site **vai** ter na Vercel: `https://kortaki.vercel.app`. Se for diferente, você corrige no passo 5. |
+
+   O `JWT_SECRET` é criado sozinho pelo Render, com um valor aleatório.
+4. Clique em **Apply**. O primeiro deploy leva alguns minutos e já cria as tabelas no Neon.
+5. Quando terminar, copie o endereço do serviço (algo como `https://kortaki-api.onrender.com`)
+   → anote como **endereço da API**.
+6. Confira: abra `<endereço da API>/health` no navegador. Tem que aparecer `{"status":"ok"}`.
+
+> **Se o deploy falhar** com "Variáveis de ambiente inválidas", leia a mensagem:
+> ela diz qual variável está faltando ou errada. A API se recusa a subir com a
+> configuração incompleta de propósito.
+
+---
+
+## 4. Vercel (front)
+
+1. Crie uma conta em https://vercel.com e conecte seu GitHub.
+2. **Add New → Project** → importe o repositório `kortaki`.
+3. Antes de clicar em Deploy:
+   - **Root Directory**: clique em **Edit** e escolha **`apps/web`**
+   - **Framework Preset**: Vite (detectado sozinho)
+   - **Environment Variables**: adicione
+     `VITE_API_URL` = o endereço da API do passo 3 (sem `/` no final)
+4. Clique em **Deploy**.
+5. Quando terminar, copie o endereço do site (ex.: `https://kortaki.vercel.app`).
+
+O arquivo [`apps/web/vercel.json`](../apps/web/vercel.json) já faz qualquer endereço,
+como `/barbearia-do-ze` ou `/painel`, abrir o app.
+
+> **Se a instalação falhar na Vercel**: em **Settings → Build and Deployment →
+> Install Command**, coloque `cd ../.. && npm ci` e faça o deploy de novo.
+
+---
+
+## 5. Render de novo (liberar o site)
+
+Se o endereço da Vercel ficou **diferente** do que você colocou em `WEB_URL` no passo 3:
+
+1. No Render, abra o serviço `kortaki-api` → **Environment**.
+2. Troque `WEB_URL` pelo endereço real do site.
+3. Salve. O Render faz um novo deploy sozinho.
+
+Sem isso, o site abre mas não consegue falar com a API (erro de CORS no console do navegador).
+
+---
+
+## 6. GitHub (demo automática)
+
+A Action [`demo-seed.yml`](../.github/workflows/demo-seed.yml) recria a barbearia de
+demonstração todo dia às 06:00 de Brasília. Ela precisa do endereço do banco:
+
+1. No GitHub, abra o repositório → **Settings → Secrets and variables → Actions**.
+2. **New repository secret**:
+   - Name: `DATABASE_URL`
+   - Secret: o endereço do Neon **com** `-pooler` (o mesmo do Render)
+3. Rode a primeira vez na mão: aba **Actions** → **Recriar demo** → **Run workflow**.
+4. Espere ficar verde, cerca de 1 minuto.
+
+A outra Action, [`tests.yml`](../.github/workflows/tests.yml), roda sozinha a cada push
+e não precisa de nenhuma configuração.
+
+> O GitHub pausa as Actions agendadas de repositórios sem nenhum commit há 60 dias.
+> Se a demo parar de atualizar, é só rodar na mão de novo (passo 3 acima).
+
+---
+
+## 7. Conferir se está tudo certo
+
+Abra o endereço da Vercel e teste:
+
+- [ ] A tela de login aparece. Na primeira vez, a faixa amarela **"Ligando o servidor..."**
+      pode aparecer por até 1 minuto: é o Render acordando.
+- [ ] **Entrar como dono (demo)** mostra a agenda de hoje cheia.
+- [ ] Em **Ajustes → Dados do negócio**, trocar a logo funciona. A imagem aparece na
+      pasta `kortaki` do Cloudinary.
+- [ ] **Entrar como cliente (demo)** mostra os agendamentos.
+- [ ] Abrir `/barbearia-demo` e agendar um horário funciona.
+- [ ] **No celular:** abra o site no Chrome (Android) e use **Instalar app**, ou no
+      Safari (iPhone) use **Compartilhar → Adicionar à Tela de Início**. O app abre
+      com o ícone K e sem a barra do navegador.
+
+---
+
+## Depois que estiver no ar
+
+- **Deploy automático:** cada `git push` na `main` atualiza o Render e a Vercel sozinhos.
+  Se o push tiver migrations novas, o Render aplica no build.
+- **O Render grátis dorme** depois de 15 minutos sem uso. O primeiro acesso depois
+  disso demora cerca de 1 minuto, e por isso existe a faixa "Ligando o servidor".
+- **Trocar o `JWT_SECRET`** desloga todo mundo. Só faça isso se ele vazar.
+- **Limites dos planos grátis**: veja o painel de cada serviço. Para um portfólio, sobra.
+
+## Variáveis de ambiente (resumo)
+
+| Onde | Variável | Valor |
+|---|---|---|
+| Render | `NODE_ENV` | `production` (já vem no `render.yaml`) |
+| Render | `JWT_SECRET` | gerado pelo Render |
+| Render | `DATABASE_URL` | Neon, com `-pooler` |
+| Render | `DIRECT_URL` | Neon, sem `-pooler` |
+| Render | `CLOUDINARY_URL` | `cloudinary://...` |
+| Render | `WEB_URL` | endereço da Vercel (mais de um: separe com vírgula) |
+| Vercel | `VITE_API_URL` | endereço do Render |
+| GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |

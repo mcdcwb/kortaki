@@ -1,0 +1,38 @@
+# Recria a barbearia de demonstração todo dia, para a agenda demo ficar
+# sempre em volta de "hoje" (e desfazer o que os visitantes mexeram).
+# Também dá para rodar na mão: aba Actions > "Recriar demo" > Run workflow.
+name: Recriar demo
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # todo dia às 09:00 UTC = 06:00 em Brasília
+  workflow_dispatch:
+
+# Nunca duas ao mesmo tempo no mesmo banco
+concurrency:
+  group: demo-seed
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Recriar os dados de demonstração
+        run: npm run db:seed
+        env:
+          # Secret do repositório: endereço do banco no Neon
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # O seed não cria logins, mas a configuração da API exige um valor aqui
+          JWT_SECRET: seed-nao-usa-este-valor-mas-precisa-existir
