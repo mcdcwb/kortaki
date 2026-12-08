@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
+    "seed": "tsx src/scripts/seed.ts",
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest"

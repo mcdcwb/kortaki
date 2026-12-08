@@ -1,0 +1,346 @@
+import type { AppointmentStatus, PrismaClient } from '../generated/prisma/client.js'
+import { hashPassword } from '../lib/password.js'
+import { addDays, minutesToTime, nowInZone, timeToMinutes, weekdayOf, zonedToUtc } from '../lib/timezone.js'
+import { DEMO_CLIENT_EMAIL, DEMO_DOMAIN, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from './demo-accounts.js'
+
+// Demo data: a complete barbershop in Curitiba, with bookings spread around
+// TODAY (so they never get old). Every demo account uses the @kortaki.demo
+// domain: running again deletes only those accounts and creates everything anew.
+
+
+const TIMEZONE = 'America/Sao_Paulo'
+
+/** History from 3 weeks ago, bookings up to 2 weeks ahead. */
+const PAST_DAYS = 21
+const FUTURE_DAYS = 13
+
+type Hours = { opensAt: string; closesAt: string; breakStartsAt: string | null; breakEndsAt: string | null }
+
+/** 0 = Sunday (closed) ... 6 = Saturday (shorter, no lunch break). */
+const WEEK: Record<number, Hours | null> = {
+  0: null,
+  1: { opensAt: '09:00', closesAt: '19:00', breakStartsAt: '12:00', breakEndsAt: '13:00' },
+  2: { opensAt: '09:00', closesAt: '19:00', breakStartsAt: '12:00', breakEndsAt: '13:00' },
+  3: { opensAt: '09:00', closesAt: '19:00', breakStartsAt: '12:00', breakEndsAt: '13:00' },
+  4: { opensAt: '09:00', closesAt: '19:00', breakStartsAt: '12:00', breakEndsAt: '13:00' },
+  5: { opensAt: '09:00', closesAt: '19:00', breakStartsAt: '12:00', breakEndsAt: '13:00' },
+  6: { opensAt: '08:00', closesAt: '16:00', breakStartsAt: null, breakEndsAt: null },
+}
+
+const SERVICES = [
+  { key: 'corte', name: 'Corte masculino', priceCents: 5000, durationMinutes: 30, weight: 5,
+    description: 'Na máquina ou na tesoura, com lavagem e finalização.' },
+  { key: 'barba', name: 'Barba', priceCents: 4000, durationMinutes: 30, weight: 3,
+    description: 'Toalha quente, navalha e hidratação.' },
+  { key: 'combo', name: 'Corte + barba', priceCents: 8000, durationMinutes: 60, weight: 4,
+    description: 'O pacote completo, com desconto.' },
+  { key: 'infantil', name: 'Corte infantil', priceCents: 4000, durationMinutes: 30, weight: 1,
+    description: 'Para crianças de até 12 anos.' },
+  { key: 'sobrancelha', name: 'Sobrancelha', priceCents: 2000, durationMinutes: 15, weight: 1,
+    description: 'Limpeza e alinhamento na navalha.' },
+] as const
+
+type ServiceKey = (typeof SERVICES)[number]['key']
+
+const PROFESSIONALS: { name: string; phone: string; services: ServiceKey[] }[] = [
+  { name: 'Rafael', phone: '41991110001', services: ['corte', 'barba', 'combo', 'infantil', 'sobrancelha'] },
+  { name: 'Bruno', phone: '41991110002', services: ['corte', 'barba', 'combo'] },
+  { name: 'Diego', phone: '41991110003', services: ['corte', 'infantil', 'sobrancelha'] },
+]
+
+// Other clients (25 first names x 8 last names = 200 people), so the owner's
+// schedule has different names and each person comes back at most once a week.
+const FIRST_NAMES = [
+  'Pedro', 'Gabriel', 'João', 'Matheus', 'Felipe', 'Thiago', 'André', 'Carlos', 'Vinícius', 'Gustavo',
+  'Rodrigo', 'Leonardo', 'Eduardo', 'Marcelo', 'Daniel', 'Henrique', 'Caio', 'Igor', 'Otávio', 'Renato',
+  'Samuel', 'Arthur', 'Heitor', 'Murilo', 'Enzo',
+]
+const LAST_NAMES = ['Santos', 'Oliveira', 'Souza', 'Lima', 'Ferreira', 'Rocha', 'Ribeiro', 'Martins']
+const OTHER_CLIENTS = LAST_NAMES.flatMap((last) => FIRST_NAMES.map((first) => `${first} ${last}`))
+const DAYS_BETWEEN_VISITS = 7
+
+/** Same "random" numbers every run (easier to compare and to test). */
+function createRandom(seed: number) {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** How full the schedule is: busy in the past and the next days, emptier further ahead. */
+function occupancy(dayOffset: number) {
+  if (dayOffset <= 0) return 0.6
+  return Math.max(0.15, 0.6 - dayOffset * 0.035)
+}
+
+type Planned = {
+  professional: number
+  service: (typeof SERVICES)[number]
+  day: string
+  dayOffset: number
+  start: number // minutes since midnight
+  startsAt: Date
+  endsAt: Date
+  status: AppointmentStatus
+  client: number // index in the clients list; 0 = main demo client
+}
+
+/** Deletes every demo account and everything that belongs to them. Other accounts are not touched. */
+export async function deleteDemoData(prisma: PrismaClient) {
+  const demoUsers = await prisma.user.findMany({
+    where: { email: { endsWith: DEMO_DOMAIN } },
+    select: { id: true },
+  })
+  const userIds = demoUsers.map((u) => u.id)
+  const establishments = await prisma.establishment.findMany({
+    where: { ownerId: { in: userIds } },
+    select: { id: true },
+  })
+
+  await prisma.$transaction([
+    // Bookings first: they point to services, professionals and clients
+    prisma.appointment.deleteMany({
+      where: {
+        OR: [{ establishmentId: { in: establishments.map((e) => e.id) } }, { clientId: { in: userIds } }],
+      },
+    }),
+    // Deleting the owner also deletes the establishment, services, team and hours
+    prisma.user.deleteMany({ where: { id: { in: userIds } } }),
+  ])
+
+  return { users: userIds.length }
+}
+
+/** Creates the demo barbershop from scratch. `now` decides what is past and what is future. */
+export async function seedDemo(prisma: PrismaClient, now = new Date()) {
+  // The demo link must not take the place of a real business
+  const slugOwner = await prisma.establishment.findUnique({
+    where: { slug: DEMO_SLUG },
+    select: { owner: { select: { email: true } } },
+  })
+  if (slugOwner && !slugOwner.owner.email.endsWith(DEMO_DOMAIN)) {
+    throw new Error(`O link "${DEMO_SLUG}" já é de um estabelecimento de verdade (${slugOwner.owner.email}).`)
+  }
+
+  await deleteDemoData(prisma)
+
+  const random = createRandom(20261207)
+  const passwordHash = await hashPassword(DEMO_PASSWORD)
+
+  // ─── Accounts ───
+  const owner = await prisma.user.create({
+    data: { name: 'Rafael Pinheiro', email: DEMO_OWNER_EMAIL, phone: '41991110001', passwordHash, role: 'OWNER' },
+  })
+  // Index 0 is the demo client from the README; the others only appear in the schedule
+  const clientEmails = [DEMO_CLIENT_EMAIL, ...OTHER_CLIENTS.map((_, i) => `cliente${i + 2}${DEMO_DOMAIN}`)]
+  await prisma.user.createMany({
+    data: ['Lucas Almeida', ...OTHER_CLIENTS].map((name, i) => ({
+      name,
+      email: clientEmails[i],
+      phone: `4199222${String(i).padStart(4, '0')}`,
+      passwordHash,
+      role: 'CLIENT' as const,
+    })),
+  })
+  const createdClients = await prisma.user.findMany({
+    where: { email: { in: clientEmails } },
+    select: { id: true, email: true },
+  })
+  const clients = clientEmails.map((email) => createdClients.find((c) => c.email === email)!)
+
+  // ─── Establishment, hours, services and team ───
+  const establishment = await prisma.establishment.create({
+    data: {
+      ownerId: owner.id,
+      name: 'Barbearia Pinheiro',
+      slug: DEMO_SLUG,
+      description:
+        'Barbearia tradicional no Centro de Curitiba desde 2015. Corte, barba e aquele café enquanto você espera.',
+      phone: '4133330000',
+      address: 'Rua XV de Novembro, 1000 - Sala 3, Centro',
+      city: 'Curitiba',
+      state: 'PR',
+      zipCode: '80020310',
+      timezone: TIMEZONE,
+    },
+  })
+
+  await prisma.businessHour.createMany({
+    data: Object.entries(WEEK).flatMap(([weekday, hours]) =>
+      hours ? [{ establishmentId: establishment.id, weekday: Number(weekday), ...hours }] : [],
+    ),
+  })
+
+  const serviceIds = {} as Record<ServiceKey, string>
+  for (const { key, weight: _weight, ...service } of SERVICES) {
+    serviceIds[key] = (await prisma.service.create({ data: { ...service, establishmentId: establishment.id } })).id
+  }
+
+  const professionalIds: string[] = []
+  for (const pro of PROFESSIONALS) {
+    const created = await prisma.professional.create({
+      data: {
+        establishmentId: establishment.id,
+        name: pro.name,
+        phone: pro.phone,
+        services: { connect: pro.services.map((key) => ({ id: serviceIds[key] })) },
+      },
+    })
+    professionalIds.push(created.id)
+  }
+
+  // ─── Bookings around today ───
+  const today = nowInZone(now, TIMEZONE).date
+  const planned: Planned[] = []
+  /** When each client already comes, so nobody is in two chairs at once (or every day) */
+  const clientBusy = new Map<number, { startsAt: Date; endsAt: Date }[]>()
+
+  function pickFreeClient(startsAt: Date, endsAt: Date) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const client = 1 + Math.floor(random() * OTHER_CLIENTS.length)
+      const busy = clientBusy.get(client) ?? []
+      // Nobody gets a haircut every day: at most one visit a week
+      const tooSoon = busy.some(
+        (b) => Math.abs(b.startsAt.getTime() - startsAt.getTime()) < DAYS_BETWEEN_VISITS * 86_400_000,
+      )
+      if (!tooSoon) {
+        clientBusy.set(client, [...busy, { startsAt, endsAt }])
+        return client
+      }
+    }
+    return null
+  }
+
+  for (let dayOffset = -PAST_DAYS; dayOffset <= FUTURE_DAYS; dayOffset++) {
+    const day = addDays(today, dayOffset)
+    const hours = WEEK[weekdayOf(day)]
+    if (!hours) continue
+
+    const opens = timeToMinutes(hours.opensAt)
+    const closes = timeToMinutes(hours.closesAt)
+    const lunch = hours.breakStartsAt
+      ? { start: timeToMinutes(hours.breakStartsAt), end: timeToMinutes(hours.breakEndsAt!) }
+      : null
+
+    PROFESSIONALS.forEach((pro, professional) => {
+      const options = SERVICES.filter((s) => pro.services.includes(s.key))
+      let t = opens
+
+      while (t < closes) {
+        if (lunch && t >= lunch.start && t < lunch.end) {
+          t = lunch.end
+          continue
+        }
+        if (random() >= occupancy(dayOffset)) {
+          t += 30 // free time
+          continue
+        }
+
+        const service = pickWeighted(options, random)
+        const end = t + service.durationMinutes
+        const crossesLunch = lunch && t < lunch.end && end > lunch.start
+        if (end > closes || crossesLunch) {
+          t += 15
+          continue
+        }
+
+        const startsAt = zonedToUtc(day, minutesToTime(t), TIMEZONE)
+        const endsAt = zonedToUtc(day, minutesToTime(end), TIMEZONE)
+        const client = pickFreeClient(startsAt, endsAt)
+        if (client === null) {
+          t += 30 // every client is busy around this time: leave it free
+          continue
+        }
+        planned.push({
+          professional,
+          service,
+          day,
+          dayOffset,
+          start: t,
+          startsAt,
+          endsAt,
+          status: pickStatus(startsAt, endsAt, now, dayOffset, random),
+          client,
+        })
+        t = end
+      }
+    })
+  }
+
+  giveSomeToMainClient(planned, now)
+
+  await prisma.appointment.createMany({
+    data: planned.map((p) => ({
+      establishmentId: establishment.id,
+      clientId: clients[p.client].id,
+      professionalId: professionalIds[p.professional],
+      serviceId: serviceIds[p.service.key],
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+      status: p.status,
+      priceCents: p.service.priceCents,
+      // Booked some days before (never in the future)
+      createdAt: new Date(Math.min(now.getTime(), p.startsAt.getTime() - (1 + p.start % 4) * 86_400_000)),
+    })),
+  })
+
+  return {
+    slug: DEMO_SLUG,
+    clients: clients.length,
+    appointments: planned.length,
+    upcoming: planned.filter((p) => p.endsAt > now && p.status === 'CONFIRMED').length,
+  }
+}
+
+function pickWeighted<T extends { weight: number }>(options: readonly T[], random: () => number): T {
+  const total = options.reduce((sum, o) => sum + o.weight, 0)
+  let r = random() * total
+  for (const option of options) {
+    r -= option.weight
+    if (r < 0) return option
+  }
+  return options[options.length - 1]
+}
+
+function pickStatus(startsAt: Date, endsAt: Date, now: Date, dayOffset: number, random: () => number): AppointmentStatus {
+  const r = random()
+  if (endsAt <= now) {
+    // Today the owner hasn't marked everything yet: shows the "Concluído" buttons
+    if (dayOffset === 0) return r < 0.5 ? 'COMPLETED' : 'CONFIRMED'
+    if (r < 0.06) return 'CANCELLED'
+    if (r < 0.12) return 'NO_SHOW'
+    return 'COMPLETED'
+  }
+  if (startsAt <= now) return 'CONFIRMED' // happening now
+  return r < 0.07 ? 'CANCELLED' : 'CONFIRMED'
+}
+
+/**
+ * The demo client (the one in the README) gets a few bookings of their own:
+ * 2 coming up and 3 in the history (one of them cancelled).
+ */
+function giveSomeToMainClient(planned: Planned[], now: Date) {
+  const adult = (p: Planned) => p.service.key !== 'infantil'
+  const take = (filter: (p: Planned) => boolean) => {
+    const found = planned.find((p) => p.client !== 0 && adult(p) && filter(p))
+    if (found) found.client = 0
+    return found
+  }
+
+  // Coming up: tomorrow (or the next open day) and a few days later
+  const first = take((p) => p.dayOffset >= 1 && p.status === 'CONFIRMED' && p.start >= timeToMinutes('10:00'))
+  take((p) => p.dayOffset >= (first?.dayOffset ?? 1) + 3 && p.status === 'CONFIRMED' && p.professional === 0)
+
+  // History, most recent first
+  const past = [...planned].reverse()
+  const pastFind = (filter: (p: Planned) => boolean) => {
+    const found = past.find((p) => p.client !== 0 && adult(p) && p.endsAt <= now && p.dayOffset < 0 && filter(p))
+    if (found) found.client = 0
+  }
+  pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -5)
+  pastFind((p) => p.status === 'CANCELLED')
+  pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -15)
+}

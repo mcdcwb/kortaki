@@ -5,6 +5,8 @@ import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
 import { PasswordField, TextField } from '../components/TextField'
+import { ApiError } from '../lib/api'
+import { DEMO_CLIENT_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD } from '../lib/demo'
 import { useFormSubmit } from '../lib/use-form-submit'
 
 export function LoginPage() {
@@ -73,6 +75,52 @@ export function LoginPage() {
           Entrar
         </Button>
       </form>
+
+      <DemoButtons />
     </AuthLayout>
+  )
+}
+
+/** Try the app without signing up: logs in with the demo accounts. */
+function DemoButtons() {
+  const { login } = useAuth()
+  const [loading, setLoading] = useState<'owner' | 'client' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function enter(who: 'owner' | 'client') {
+    setError(null)
+    setLoading(who)
+    try {
+      // After login, <GuestOnly> sends the user to the right page
+      await login(who === 'owner' ? DEMO_OWNER_EMAIL : DEMO_CLIENT_EMAIL, DEMO_PASSWORD)
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? 'A demonstração ainda não foi preparada neste servidor (npm run db:seed).'
+          : err instanceof ApiError
+            ? err.message
+            : 'Não foi possível entrar. Tente novamente.',
+      )
+      setLoading(null)
+    }
+  }
+
+  return (
+    <section className="mt-8">
+      <div className="mb-4 flex items-center gap-3 text-sm text-zinc-500">
+        <span className="h-px flex-1 bg-zinc-200" />
+        ou experimente sem cadastro
+        <span className="h-px flex-1 bg-zinc-200" />
+      </div>
+      <div className="space-y-3">
+        <FormAlert message={error} />
+        <Button variant="secondary" loading={loading === 'owner'} disabled={loading !== null} onClick={() => enter('owner')}>
+          Entrar como dono (demo)
+        </Button>
+        <Button variant="secondary" loading={loading === 'client'} disabled={loading !== null} onClick={() => enter('client')}>
+          Entrar como cliente (demo)
+        </Button>
+      </div>
+    </section>
   )
 }

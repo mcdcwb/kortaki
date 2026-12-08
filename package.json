@@ -11,6 +11,7 @@
     "db:down": "docker compose down",
     "db:migrate": "npm run prisma:migrate -w apps/api",
     "db:studio": "npm run prisma:studio -w apps/api",
+    "db:seed": "npm run seed -w apps/api",
     "test": "npm run test -w apps/api"
   },
   "allowScripts": {

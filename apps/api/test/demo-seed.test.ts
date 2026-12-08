@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { DEMO_CLIENT_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from '../src/demo/demo-accounts.js'
+import { seedDemo } from '../src/demo/seed-demo.js'
+import { prisma } from '../src/lib/prisma.js'
+import { addDays, nowInZone } from '../src/lib/timezone.js'
+import { api, bearer, book, createBusinessWithTeam, createClient } from './helpers.js'
+
+const login = async (email: string) =>
+  (await api().post('/auth/login').send({ email, password: DEMO_PASSWORD }).expect(200)).body.token as string
+
+describe('dados de demonstração', () => {
+  it('cria a barbearia completa, com as contas demo funcionando', async () => {
+    const result = await seedDemo(prisma)
+
+    const page = await api().get(`/public/establishments/${DEMO_SLUG}`).expect(200)
+    expect(page.body.establishment).toMatchObject({ name: 'Barbearia Pinheiro', city: 'Curitiba', state: 'PR' })
+    expect(page.body.services).toHaveLength(5)
+    expect(page.body.professionals).toHaveLength(3)
+    expect(page.body.businessHours.filter((d: { open: boolean }) => d.open)).toHaveLength(6) // domingo fechado
+
+    const ownerToken = await login(DEMO_OWNER_EMAIL)
+    const today = await api().get('/owner/appointments').set(bearer(ownerToken)).expect(200)
+    expect(today.body.date).toBe(nowInZone(new Date(), 'America/Sao_Paulo').date)
+
+    const clientToken = await login(DEMO_CLIENT_EMAIL)
+    const mine = await api().get('/appointments').set(bearer(clientToken)).expect(200)
+    expect(mine.body.upcoming).toHaveLength(2)
+    expect(mine.body.past).toHaveLength(3)
+    expect(mine.body.past.map((a: { status: string }) => a.status)).toContain('CANCELLED')
+
+    expect(result.appointments).toBeGreaterThan(200)
+    expect(result.upcoming).toBeGreaterThan(30)
+  })
+
+  it('os agendamentos ficam em volta de hoje (3 semanas para trás, 2 para frente)', async () => {
+    const now = new Date()
+    await seedDemo(prisma, now)
+
+    const all = await prisma.appointment.findMany({ select: { startsAt: true, endsAt: true, status: true } })
+    const today = nowInZone(now, 'America/Sao_Paulo').date
+    const first = all.reduce((min, a) => (a.startsAt < min ? a.startsAt : min), all[0].startsAt)
+    const last = all.reduce((max, a) => (a.startsAt > max ? a.startsAt : max), all[0].startsAt)
+
+    expect(first.toISOString().slice(0, 10) >= addDays(today, -22)).toBe(true)
+    expect(last.toISOString().slice(0, 10) <= addDays(today, 14)).toBe(true)
+    // Nada no futuro já "concluído" ou "faltou"
+    const futureDone = all.filter((a) => a.startsAt > now && (a.status === 'COMPLETED' || a.status === 'NO_SHOW'))
+    expect(futureDone).toHaveLength(0)
+  })
+
+  it('com outra data de "hoje", os agendamentos andam junto', async () => {
+    await seedDemo(prisma, new Date('2030-03-12T15:00:00Z'))
+    const upcoming = await prisma.appointment.count({ where: { startsAt: { gt: new Date('2030-03-12T15:00:00Z') } } })
+    const before2030 = await prisma.appointment.count({ where: { startsAt: { lt: new Date('2030-02-01T00:00:00Z') } } })
+    expect(upcoming).toBeGreaterThan(30)
+    expect(before2030).toBe(0)
+  })
+
+  it('rodar de novo recria do zero e não mexe nas outras contas', async () => {
+    // Uma barbearia de verdade, com um cliente de verdade que também agendou na demo
+    const real = await createBusinessWithTeam('Barbearia de Verdade')
+    const realClient = await createClient()
+    const tomorrow = addDays(nowInZone(new Date(), 'America/Sao_Paulo').date, 1)
+    await book(realClient.token, { serviceId: real.corte, professionalId: null, date: tomorrow, time: '10:00' }).expect(201)
+
+    const first = await seedDemo(prisma)
+    const demoService = (await api().get(`/public/establishments/${DEMO_SLUG}`)).body.services[0].id as string
+    // First free time at the demo barbershop in the next days (Sunday is closed)
+    let booked = false
+    for (let i = 1; i <= 3 && !booked; i++) {
+      const date = addDays(nowInZone(new Date(), 'America/Sao_Paulo').date, i)
+      const { times } = (
+        await api().get(`/public/establishments/${DEMO_SLUG}/availability`).query({ serviceId: demoService, date })
+      ).body
+      if (times.length) {
+        await book(realClient.token, { serviceId: demoService, professionalId: null, date, time: times[0] }).expect(201)
+        booked = true
+      }
+    }
+    expect(booked).toBe(true)
+    expect((await api().get('/appointments').set(bearer(realClient.token))).body.upcoming).toHaveLength(2)
+
+    const second = await seedDemo(prisma)
+
+    expect(second.appointments).toBe(first.appointments)
+    expect(await prisma.establishment.count({ where: { slug: DEMO_SLUG } })).toBe(1)
+    expect(await prisma.user.count({ where: { email: { endsWith: '@kortaki.demo' } } })).toBe(first.clients + 1)
+
+    // A conta e o agendamento de verdade continuam lá
+    const mine = await api().get('/appointments').set(bearer(realClient.token)).expect(200)
+    expect(mine.body.upcoming.map((a: { establishment: { name: string } }) => a.establishment.name)).toEqual([
+      'Barbearia de Verdade',
+    ])
+    await api().get(`/public/establishments/${real.slug}`).expect(200)
+  })
+
+  it('não toma o link de um estabelecimento de verdade', async () => {
+    const real = await createBusinessWithTeam('Barbearia Demo') // ganha o link "barbearia-demo"
+    expect(real.slug).toBe(DEMO_SLUG)
+    await expect(seedDemo(prisma)).rejects.toThrow(/já é de um estabelecimento de verdade/)
+    await api().get(`/public/establishments/${DEMO_SLUG}`).expect(200)
+  })
+
+  it('ninguém consegue criar conta com email @kortaki.demo', async () => {
+    const res = await api()
+      .post('/auth/register/client')
+      .send({ name: 'Fulano', email: 'fulano@kortaki.demo', phone: '41999990000', password: 'senha12345' })
+      .expect(400)
+    expect(res.body.fieldErrors.email).toMatch(/reservado/)
+  })
+})

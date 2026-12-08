@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { DEMO_DOMAIN } from '../demo/demo-accounts.js'
 import type { User } from '../generated/prisma/client.js'
 import { HttpError } from '../lib/http-error.js'
 import { signToken } from '../lib/jwt.js'
@@ -77,6 +78,10 @@ function authResponse(user: User) {
 }
 
 async function ensureEmailIsFree(email: string) {
+  // Demo accounts are recreated by "npm run db:seed": a real account can't use that domain
+  if (email.endsWith(DEMO_DOMAIN)) {
+    throw new HttpError(400, 'Confira os dados informados', { email: 'Este email é reservado para a demonstração' })
+  }
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } })
   if (existing) throw new HttpError(409, EMAIL_TAKEN)
 }
