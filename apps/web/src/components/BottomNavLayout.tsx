@@ -52,6 +52,7 @@ export function BottomNav({ tabs, label, activeTab }: BottomNavProps) {
   return (
     <nav
       aria-label={label}
+      data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-10 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>

@@ -11,8 +11,9 @@ export default defineConfig({
     // that keeps the app's files on the phone, so it opens even offline.
     // Only active in the build (npm run build / preview), not in "npm run dev".
     VitePWA({
-      // A new version is installed by itself the next time the app opens
-      registerType: 'autoUpdate',
+      // A new version waits until the person taps "Atualizar" (components/UpdateBanner.tsx),
+      // so a page that is open is never swapped in the middle of a booking
+      registerType: 'prompt',
       manifest: {
         id: '/',
         name: 'Kortakí',

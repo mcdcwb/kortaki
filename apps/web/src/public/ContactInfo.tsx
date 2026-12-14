@@ -171,7 +171,7 @@ function SocialRow({ links, name }: { links: SocialLinks; name: string }) {
   ].filter((item) => !!item)
 
   return (
-    <ul className="flex gap-2" aria-label={`Redes sociais de ${name}`}>
+    <ul className="flex justify-center gap-2" aria-label={`Redes sociais de ${name}`}>
       {items.map((item) => (
         <li key={item.label}>
           <a

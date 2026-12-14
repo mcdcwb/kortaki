@@ -63,7 +63,8 @@ function Page({ data }: { data: PublicPage }) {
         />
       </div>
       <div className="px-5">
-        <div className="-mt-12 size-24 overflow-hidden rounded-full bg-white ring-4 ring-zinc-50">
+        {/* relative z-10: drawn above the cover (which is relative because of the heart) */}
+        <div className="relative z-10 -mt-12 size-24 overflow-hidden rounded-full bg-white ring-4 ring-zinc-50">
           {e.logoUrl ? (
             <img src={e.logoUrl} alt={`Logo de ${e.name}`} className="size-full object-cover" />
           ) : (

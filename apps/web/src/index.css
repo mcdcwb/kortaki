@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+/* Height of the fixed menu at the bottom, so floating bars sit above it */
+:root {
+  --bottom-nav-height: 0px;
+}
+body:has([data-bottom-nav]) {
+  --bottom-nav-height: 4rem;
+}
