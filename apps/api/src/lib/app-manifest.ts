@@ -1,0 +1,59 @@
+// Installable app (PWA) with the face of one business: when a client installs
+// the app from kortaki.com/<slug>, the icon on the phone has the business's
+// name and logo, and opens straight on its page.
+//
+// The web app serves this manifest from its own address (/manifests/<slug>,
+// a rewrite to the API on Vercel), so relative icon paths like
+// "/pwa-192x192.png" are the web app's own files.
+
+type ManifestIcon = { src: string; sizes: string; type: string; purpose: string }
+
+/** Kortakí's "K" icons, used when the business has no logo (files of the web app). */
+const DEFAULT_ICONS: ManifestIcon[] = [
+  { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+  { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+  { src: '/maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+]
+
+const CLOUDINARY_UPLOAD = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.+)$/
+
+/**
+ * The logo cut to a square PNG of `size` pixels, made by Cloudinary from the
+ * address itself. null when the image is not on Cloudinary (it can't be resized).
+ */
+export function squareLogoUrl(logoUrl: string, size: number): string | null {
+  const match = CLOUDINARY_UPLOAD.exec(logoUrl)
+  if (!match) return null
+  return `${match[1]}c_fill,g_center,w_${size},h_${size},f_png/${match[2]}`
+}
+
+/** Icons of the business's app: its logo when on Cloudinary, otherwise the "K". */
+export function manifestIcons(logoUrl: string | null): ManifestIcon[] {
+  const small = logoUrl && squareLogoUrl(logoUrl, 192)
+  const large = logoUrl && squareLogoUrl(logoUrl, 512)
+  if (!small || !large) return DEFAULT_ICONS
+  return [
+    { src: small, sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: large, sizes: '512x512', type: 'image/png', purpose: 'any' },
+  ]
+}
+
+export function establishmentManifest(establishment: { name: string; slug: string; logoUrl: string | null }) {
+  const home = `/${establishment.slug}`
+  return {
+    // A different id and scope for each business: Chrome treats each one as
+    // its own app, so the same phone can install more than one.
+    id: home,
+    name: establishment.name,
+    short_name: establishment.name, // under the icon: the phone itself shortens long names
+    description: `Agende seu horário em ${establishment.name}.`,
+    lang: 'pt-BR',
+    start_url: home,
+    scope: home,
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#fafafa',
+    theme_color: '#ffffff',
+    icons: manifestIcons(establishment.logoUrl),
+  }
+}

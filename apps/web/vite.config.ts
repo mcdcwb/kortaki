@@ -3,6 +3,16 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Each business's app manifest (/manifests/<slug>) comes from the API.
+// In production the same is done by vercel.json; here, for npm run dev / preview.
+const manifestProxy = {
+  '/manifests': {
+    target: process.env.VITE_API_URL ?? 'http://localhost:3333',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/manifests\/([^/?]+)/, '/public/establishments/$1/manifest'),
+  },
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -39,7 +49,7 @@ export default defineConfig({
         // Any screen of the app (/painel, /barbearia-do-ze...) opens from the saved index.html.
         // API data is not saved: it always comes fresh from the internet.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/manifests\//],
         // Shows the booking reminders and opens the app when one is tapped
         importScripts: ['push-handler.js'],
       },
@@ -47,5 +57,9 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    proxy: manifestProxy,
+  },
+  preview: {
+    proxy: manifestProxy,
   },
 })

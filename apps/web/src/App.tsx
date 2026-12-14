@@ -24,6 +24,7 @@ import { SettingsPage } from './owner/pages/SettingsPage'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterBusinessPage, RegisterClientPage } from './pages/RegisterPages'
 import { BookingPage } from './public/BookingPage'
+import { EstablishmentApp } from './public/EstablishmentApp'
 import { EstablishmentPage } from './public/EstablishmentPage'
 
 export default function App() {
@@ -72,8 +73,11 @@ export default function App() {
             </Route>
 
             {/* Establishment's public page and booking (the app's own pages above win over a slug) */}
-            <Route path="/:slug" element={<ClientMenuIfLoggedIn><EstablishmentPage /></ClientMenuIfLoggedIn>} />
-            <Route path="/:slug/agendar" element={<ClientMenuIfLoggedIn><BookingPage /></ClientMenuIfLoggedIn>} />
+            {/* EstablishmentApp: installing the app here gives it the business's name and logo */}
+            <Route path="/:slug" element={<EstablishmentApp />}>
+              <Route index element={<ClientMenuIfLoggedIn><EstablishmentPage /></ClientMenuIfLoggedIn>} />
+              <Route path="agendar" element={<ClientMenuIfLoggedIn><BookingPage /></ClientMenuIfLoggedIn>} />
+            </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { establishmentManifest } from '../lib/app-manifest.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { readWeek } from '../lib/business-hours.js'
 import { HttpError } from '../lib/http-error.js'
@@ -73,6 +74,16 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
     // The days the client can choose, in the establishment's time zone
     bookingWindow: { firstDay: today.date, lastDay },
   })
+})
+
+/** Installable app with the business's name and logo (see lib/app-manifest.ts). */
+publicRouter.get('/establishments/:slug/manifest', async (req, res) => {
+  const establishment = await findBySlug(req.params.slug)
+  res
+    .type('application/manifest+json')
+    // Short cache: a new logo or name reaches the phone soon
+    .set('Cache-Control', 'public, max-age=300')
+    .send(JSON.stringify(establishmentManifest(establishment)))
 })
 
 const availabilityQuery = z.object({
