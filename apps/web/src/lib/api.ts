@@ -1,5 +1,8 @@
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(/\/+$/, '')
 
+/** Full address of something in the API, for plain links (e.g. the .ics file). */
+export const apiUrl = (path: string) => `${API_URL}${path}`
+
 // ─── "Server waking up" ──────────────────────────────────
 // The free API server sleeps when nobody uses it and takes up to ~1 minute
 // to wake up. A request taking longer than this shows a message on screen.

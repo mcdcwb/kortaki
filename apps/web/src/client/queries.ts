@@ -22,6 +22,8 @@ export type ClientAppointment = {
     state: string | null
     timezone: string
   }
+  /** .ics file for "Adicionar à agenda" (only on upcoming bookings) */
+  calendarPath?: string
 }
 
 export type RecentEstablishment = {
@@ -74,5 +76,84 @@ export function useUpdateProfile() {
     mutationFn: (data: { name: string; phone: string }) =>
       request<{ user: User }>('/auth/me', { method: 'PATCH', body: data }),
     onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+// ─── Profile photo ───────────────────────────────────────
+
+export function useUploadAvatar() {
+  const request = useAuthedRequest()
+  const { updateUser } = useAuth()
+
+  return useMutation({
+    mutationFn: (image: Blob) => {
+      const formData = new FormData()
+      formData.append('image', image, image.type === 'image/webp' ? 'foto.webp' : 'foto.jpg')
+      return request<{ user: User }>('/auth/me/avatar', { method: 'POST', formData })
+    },
+    onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+export function useRemoveAvatar() {
+  const request = useAuthedRequest()
+  const { updateUser } = useAuth()
+
+  return useMutation({
+    mutationFn: () => request<{ user: User }>('/auth/me/avatar', { method: 'DELETE' }),
+    onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+// ─── Favorites ───────────────────────────────────────────
+
+export type FavoriteEstablishment = {
+  name: string
+  slug: string
+  logoUrl: string | null
+  city: string | null
+  state: string | null
+}
+
+type FavoritesData = { establishments: FavoriteEstablishment[] }
+
+const favoritesKey = ['client', 'favorites']
+
+/** The client's favorites. Only asks the API when a client is logged in. */
+export function useFavorites() {
+  const request = useAuthedRequest()
+  const { user } = useAuth()
+
+  return useQuery({
+    queryKey: favoritesKey,
+    queryFn: () => request<FavoritesData>('/favorites'),
+    enabled: user?.role === 'CLIENT',
+  })
+}
+
+/**
+ * Adds or removes a favorite. The heart changes at once on screen; if the
+ * API fails, it goes back to how it was.
+ */
+export function useToggleFavorite() {
+  const request = useAuthedRequest()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ establishment, favorite }: { establishment: FavoriteEstablishment; favorite: boolean }) =>
+      request(`/favorites/${establishment.slug}`, { method: favorite ? 'PUT' : 'DELETE' }),
+    onMutate: async ({ establishment, favorite }) => {
+      await queryClient.cancelQueries({ queryKey: favoritesKey })
+      const previous = queryClient.getQueryData<FavoritesData>(favoritesKey)
+      queryClient.setQueryData<FavoritesData>(favoritesKey, (current) => {
+        const others = (current?.establishments ?? []).filter((e) => e.slug !== establishment.slug)
+        return { establishments: favorite ? [establishment, ...others] : others }
+      })
+      return { previous }
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(favoritesKey, context.previous)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: favoritesKey }),
   })
 }

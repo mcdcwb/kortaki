@@ -7,6 +7,8 @@ import { signToken } from '../lib/jwt.js'
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../lib/password.js'
 import { isUniqueViolation, prisma } from '../lib/prisma.js'
 import { generateUniqueSlug } from '../lib/slug.js'
+import { deleteImage, saveImage } from '../lib/storage.js'
+import { uploadImage } from '../lib/upload.js'
 import { getAuthUser, requireAuth } from '../middlewares/auth.js'
 
 export const authRouter = Router()
@@ -66,6 +68,7 @@ function toPublicUser(user: User) {
     name: user.name,
     email: user.email,
     phone: user.phone,
+    avatarUrl: user.avatarUrl,
     role: user.role,
   }
 }
@@ -184,5 +187,34 @@ authRouter.patch('/me', requireAuth, async (req, res) => {
   if (!exists) throw new HttpError(401, 'Faça login para continuar')
 
   const user = await prisma.user.update({ where: { id }, data })
+  res.json({ user: toPublicUser(user) })
+})
+
+// ─── Profile photo ───────────────────────────────────────
+
+/** Sends or replaces the profile photo (multipart/form-data, field "image"). */
+authRouter.post('/me/avatar', requireAuth, uploadImage, async (req, res) => {
+  const { id } = getAuthUser(req)
+  if (!req.file) throw new HttpError(400, 'Envie uma imagem')
+
+  const current = await prisma.user.findUnique({ where: { id }, select: { avatarUrl: true } })
+  if (!current) throw new HttpError(401, 'Faça login para continuar')
+
+  const avatarUrl = await saveImage(req.file.buffer)
+  const user = await prisma.user.update({ where: { id }, data: { avatarUrl } })
+  await deleteImage(current.avatarUrl)
+
+  res.json({ user: toPublicUser(user) })
+})
+
+authRouter.delete('/me/avatar', requireAuth, async (req, res) => {
+  const { id } = getAuthUser(req)
+
+  const current = await prisma.user.findUnique({ where: { id }, select: { avatarUrl: true } })
+  if (!current) throw new HttpError(401, 'Faça login para continuar')
+
+  const user = await prisma.user.update({ where: { id }, data: { avatarUrl: null } })
+  await deleteImage(current.avatarUrl)
+
   res.json({ user: toPublicUser(user) })
 })

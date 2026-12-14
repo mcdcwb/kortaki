@@ -4,7 +4,7 @@ import { prisma } from '../src/lib/prisma.js'
 // Every test starts with an empty database.
 beforeEach(async () => {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "users", "establishments", "services", "professionals", "business_hours", "appointments", "_ProfessionalToService" CASCADE',
+    'TRUNCATE "users", "establishments", "services", "professionals", "business_hours", "appointments", "favorites", "push_subscriptions", "establishment_contacts", "_ProfessionalToService" CASCADE',
   )
 })
 

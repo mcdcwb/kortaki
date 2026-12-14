@@ -37,6 +37,13 @@ describe('variáveis de ambiente', () => {
     expect(result.success).toBe(true)
   })
 
+  it('chaves VAPID: as duas ou nenhuma; CRON_SECRET curto dá erro', () => {
+    expect(envSchema.safeParse({ ...base, VAPID_PUBLIC_KEY: 'abc' }).success).toBe(false)
+    expect(envSchema.safeParse({ ...base, VAPID_PUBLIC_KEY: 'abc', VAPID_PRIVATE_KEY: 'def' }).success).toBe(true)
+    expect(envSchema.parse({ ...base, VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '' }).VAPID_PUBLIC_KEY).toBeUndefined()
+    expect(envSchema.safeParse({ ...base, CRON_SECRET: 'curto' }).success).toBe(false)
+  })
+
   it('CLOUDINARY_URL vazio = pasta local; formato errado = erro', () => {
     expect(envSchema.parse({ ...base, CLOUDINARY_URL: '' }).CLOUDINARY_URL).toBeUndefined()
     expect(envSchema.safeParse({ ...base, CLOUDINARY_URL: 'https://cloudinary.com' }).success).toBe(false)

@@ -159,12 +159,22 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       slug: DEMO_SLUG,
       description:
         'Barbearia tradicional no Centro de Curitiba desde 2015. Corte, barba e aquele café enquanto você espera.',
-      phone: '4133330000',
       address: 'Rua XV de Novembro, 1000 - Sala 3, Centro',
       city: 'Curitiba',
       state: 'PR',
       zipCode: '80020310',
       timezone: TIMEZONE,
+      // Fictional profiles (".demo") and a reserved example domain: no real account is linked
+      instagram: 'barbeariapinheiro.demo',
+      facebook: 'barbeariapinheiro.demo',
+      tiktok: 'barbeariapinheiro.demo',
+      website: 'https://www.example.com',
+      contacts: {
+        create: [
+          { position: 1, phone: '4133330000', type: 'LANDLINE' },
+          { position: 2, phone: '41991110001', type: 'MOBILE', whatsapp: true },
+        ],
+      },
     },
   })
 

@@ -16,7 +16,6 @@ describe('dados do estabelecimento', () => {
       .send({
         name: 'Barbearia Nova',
         description: 'Cortes e barba',
-        phone: '(41) 3333-4444',
         address: 'Rua das Flores, 100',
         city: 'Curitiba',
         state: 'pr',
@@ -26,7 +25,6 @@ describe('dados do estabelecimento', () => {
 
     expect(res.body.establishment).toMatchObject({
       name: 'Barbearia Nova',
-      phone: '4133334444',
       state: 'PR',
       zipCode: '80000000',
     })
@@ -34,23 +32,22 @@ describe('dados do estabelecimento', () => {
     const cleared = await api()
       .patch('/owner/establishment')
       .set(bearer(token))
-      .send({ description: '', phone: '' })
+      .send({ description: '' })
       .expect(200)
 
     expect(cleared.body.establishment.description).toBeNull()
-    expect(cleared.body.establishment.phone).toBeNull()
     expect(cleared.body.establishment.city).toBe('Curitiba') // not sent = unchanged
   })
 
-  it('valida UF, CEP e telefone', async () => {
+  it('valida UF e CEP', async () => {
     const { token } = await createOwner()
     const res = await api()
       .patch('/owner/establishment')
       .set(bearer(token))
-      .send({ state: 'Paraná', zipCode: '123', phone: '99' })
+      .send({ state: 'Paraná', zipCode: '123' })
       .expect(400)
 
-    expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['phone', 'state', 'zipCode'])
+    expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['state', 'zipCode'])
   })
 
   it('mostra quantos serviços, profissionais e horários já existem', async () => {
@@ -180,5 +177,139 @@ describe('logo e capa', () => {
   it('recusa envio sem arquivo', async () => {
     const { token } = await createOwner()
     await api().post('/owner/establishment/logo').set(bearer(token)).expect(400)
+  })
+})
+
+describe('contatos', () => {
+  const patch = (token: string, body: object) => api().patch('/owner/establishment').set(bearer(token)).send(body)
+
+  it('salva até 2 números (fixo e celular com WhatsApp), na ordem enviada', async () => {
+    const { token } = await createOwner()
+
+    const res = await patch(token, {
+      contacts: [
+        { phone: '(41) 3333-4444', type: 'LANDLINE' },
+        { phone: '(41) 99999-8888', type: 'MOBILE', whatsapp: true },
+      ],
+    }).expect(200)
+
+    expect(res.body.establishment.contacts).toEqual([
+      { phone: '4133334444', type: 'LANDLINE', whatsapp: false },
+      { phone: '41999998888', type: 'MOBILE', whatsapp: true },
+    ])
+
+    // Not sent = unchanged; trocar a ordem funciona
+    await patch(token, { name: 'Outro nome' }).expect(200)
+    const swapped = await patch(token, {
+      contacts: [
+        { phone: '41999998888', type: 'MOBILE', whatsapp: true },
+        { phone: '4133334444', type: 'LANDLINE' },
+      ],
+    }).expect(200)
+    expect(swapped.body.establishment.contacts.map((c: { type: string }) => c.type)).toEqual(['MOBILE', 'LANDLINE'])
+
+    // [] removes all
+    const cleared = await patch(token, { contacts: [] }).expect(200)
+    expect(cleared.body.establishment.contacts).toEqual([])
+  })
+
+  it('telefone fixo nunca é WhatsApp', async () => {
+    const { token } = await createOwner()
+    const res = await patch(token, { contacts: [{ phone: '4133334444', type: 'LANDLINE', whatsapp: true }] }).expect(200)
+    expect(res.body.establishment.contacts[0].whatsapp).toBe(false)
+  })
+
+  it('valida o número conforme o tipo', async () => {
+    const { token } = await createOwner()
+
+    const res = await patch(token, {
+      contacts: [
+        { phone: '41999998888', type: 'LANDLINE' }, // celular marcado como fixo
+        { phone: '4133334444', type: 'MOBILE' }, // fixo marcado como celular
+      ],
+    }).expect(400)
+    expect(res.body.fieldErrors).toEqual({
+      'contacts.0.phone': 'Telefone fixo inválido. Informe DDD + 8 números',
+      'contacts.1.phone': 'Celular inválido. Informe DDD + 9 números',
+    })
+
+    const empty = await patch(token, { contacts: [{ phone: '', type: 'MOBILE' }] }).expect(400)
+    expect(empty.body.fieldErrors).toEqual({ 'contacts.0.phone': 'Informe o número' })
+
+    const noType = await patch(token, { contacts: [{ phone: '41999998888' }] }).expect(400)
+    expect(noType.body.fieldErrors).toEqual({ 'contacts.0.type': 'Escolha fixo ou celular' })
+  })
+
+  it('no máximo 2 números, sem repetir', async () => {
+    const { token } = await createOwner()
+    const mobile = { phone: '41999998888', type: 'MOBILE' }
+
+    const three = await patch(token, { contacts: [mobile, { ...mobile, phone: '41999997777' }, { ...mobile, phone: '41999996666' }] }).expect(400)
+    expect(three.body.fieldErrors).toEqual({ contacts: 'Informe no máximo 2 números' })
+
+    const repeated = await patch(token, { contacts: [mobile, mobile] }).expect(400)
+    expect(repeated.body.fieldErrors).toEqual({ 'contacts.1.phone': 'Este número já foi informado' })
+  })
+})
+
+describe('redes sociais', () => {
+  const patch = (token: string, body: object) => api().patch('/owner/establishment').set(bearer(token)).send(body)
+
+  it('aceita @usuario ou o link e guarda só o usuário; limpa com vazio', async () => {
+    const { token } = await createOwner()
+
+    const res = await patch(token, {
+      instagram: 'https://www.instagram.com/Barbearia.Do_Ze/?hl=pt-br',
+      facebook: '@barbeariadoze',
+      tiktok: 'tiktok.com/@barbeariadoze',
+      website: 'barbeariadoze.com.br',
+    }).expect(200)
+
+    expect(res.body.establishment).toMatchObject({
+      instagram: 'barbearia.do_ze',
+      facebook: 'barbeariadoze',
+      tiktok: 'barbeariadoze',
+      website: 'https://barbeariadoze.com.br',
+    })
+
+    const cleared = await patch(token, { instagram: '', website: '' }).expect(200)
+    expect(cleared.body.establishment).toMatchObject({ instagram: null, website: null, tiktok: 'barbeariadoze' })
+  })
+
+  it('recusa valores inválidos', async () => {
+    const { token } = await createOwner()
+    const res = await patch(token, {
+      instagram: 'nome com espaço',
+      facebook: 'https://site-estranho.com/pagina',
+      tiktok: '@x',
+      website: 'javascript:alert(1)',
+    }).expect(400)
+
+    expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['facebook', 'instagram', 'tiktok', 'website'])
+  })
+})
+
+describe('página pública com contatos e redes', () => {
+  it('mostra os contatos na ordem e as redes cadastradas', async () => {
+    const { token } = await createOwner()
+    const saved = await api()
+      .patch('/owner/establishment')
+      .set(bearer(token))
+      .send({
+        contacts: [
+          { phone: '41999998888', type: 'MOBILE', whatsapp: true },
+          { phone: '4133334444', type: 'LANDLINE' },
+        ],
+        instagram: '@barbeariadoze',
+      })
+      .expect(200)
+
+    const page = await api().get(`/public/establishments/${saved.body.establishment.slug}`).expect(200)
+    expect(page.body.establishment.contacts).toEqual([
+      { phone: '41999998888', type: 'MOBILE', whatsapp: true },
+      { phone: '4133334444', type: 'LANDLINE', whatsapp: false },
+    ])
+    expect(page.body.establishment).toMatchObject({ instagram: 'barbeariadoze', facebook: null, tiktok: null, website: null })
+    expect(page.body.establishment.phone).toBeUndefined()
   })
 })

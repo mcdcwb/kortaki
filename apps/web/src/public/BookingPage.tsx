@@ -2,6 +2,7 @@ import { CalendarCheck, ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { AddToCalendarButton } from '../client/AddToCalendarButton'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
@@ -539,6 +540,17 @@ function Success({ data, appointment, day, time }: SuccessProps) {
       <p className="mt-1 text-sm text-zinc-500">{data.establishment.name}</p>
 
       <div className="mt-8 w-full space-y-3">
+        <AddToCalendarButton
+          className="h-12 w-full text-base"
+          calendarPath={appointment.calendarPath}
+          event={{
+            startsAt: appointment.startsAt,
+            endsAt: appointment.endsAt,
+            serviceName: appointment.service.name,
+            professionalName: appointment.professional.name,
+            establishment: data.establishment,
+          }}
+        />
         <Link
           to="/agendamentos"
           className="flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-base font-semibold text-white hover:bg-zinc-800"

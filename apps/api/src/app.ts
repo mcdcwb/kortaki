@@ -4,8 +4,12 @@ import { env } from './env.js'
 import { errorHandler } from './middlewares/error-handler.js'
 import { appointmentsRouter } from './routes/appointments.js'
 import { authRouter } from './routes/auth.js'
+import { calendarRouter } from './routes/calendar.js'
+import { favoritesRouter } from './routes/favorites.js'
 import { ownerRouter } from './routes/owner/index.js'
 import { publicRouter } from './routes/public.js'
+import { pushRouter } from './routes/push.js'
+import { remindersRouter } from './routes/reminders.js'
 
 export const app = express()
 
@@ -30,6 +34,10 @@ app.use('/auth', authRouter)
 app.use('/owner', ownerRouter)
 app.use('/public', publicRouter)
 app.use('/appointments', appointmentsRouter)
+app.use('/favorites', favoritesRouter)
+app.use('/push', pushRouter)
+app.use('/reminders', remindersRouter)
+app.use('/calendar', calendarRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Rota não encontrada' })

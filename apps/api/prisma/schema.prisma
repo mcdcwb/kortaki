@@ -11,7 +11,12 @@ datasource db {
 
 enum UserRole {
   CLIENT // cliente que agenda
-  OWNER  // dono de estabelecimento
+  OWNER // dono de estabelecimento
+}
+
+enum PhoneType {
+  LANDLINE // fixo
+  MOBILE // celular
 }
 
 enum AppointmentStatus {
@@ -29,13 +34,16 @@ model User {
   name         String
   email        String   @unique
   phone        String?
+  avatarUrl    String?  @map("avatar_url") // foto de perfil
   passwordHash String   @map("password_hash")
   role         UserRole @default(CLIENT)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  establishment Establishment? // quando role = OWNER (um estabelecimento por dono)
-  appointments  Appointment[] // quando role = CLIENT
+  establishment     Establishment? // quando role = OWNER (um estabelecimento por dono)
+  appointments      Appointment[] // quando role = CLIENT
+  favorites         Favorite[] // quando role = CLIENT
+  pushSubscriptions PushSubscription[] // aparelhos que recebem lembretes
 
   @@map("users")
 }
@@ -50,22 +58,45 @@ model Establishment {
   description String?
   logoUrl     String?  @map("logo_url")
   coverUrl    String?  @map("cover_url") // foto de capa
-  phone       String?
   address     String?
   city        String?
   state       String?
   zipCode     String?  @map("zip_code")
+  // Redes sociais (só o usuário/caminho; o link completo é montado na tela)
+  instagram   String? // ex.: "barbeariadoze"
+  facebook    String? // ex.: "barbeariadoze" ou "profile.php?id=123"
+  tiktok      String? // ex.: "barbeariadoze"
+  website     String? // endereço completo, ex.: "https://barbeariadoze.com.br"
   timezone    String   @default("America/Sao_Paulo")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner         User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   services      Service[]
   professionals Professional[]
   businessHours BusinessHour[]
   appointments  Appointment[]
+  favoritedBy   Favorite[]
+  contacts      EstablishmentContact[]
 
   @@map("establishments")
+}
+
+// ─── Contatos ────────────────────────────────────────────
+// Até 2 números por estabelecimento (a API confere o limite).
+
+model EstablishmentContact {
+  id              String    @id @default(uuid())
+  establishmentId String    @map("establishment_id")
+  position        Int // 1 ou 2: ordem em que aparece na página
+  phone           String // só números, com DDD
+  type            PhoneType
+  whatsapp        Boolean   @default(false) // só para celular
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@unique([establishmentId, position])
+  @@map("establishment_contacts")
 }
 
 // ─── Serviços ────────────────────────────────────────────
@@ -136,18 +167,22 @@ model BusinessHour {
 // confere antes de salvar, para devolver uma mensagem amigável.
 
 model Appointment {
-  id              String            @id @default(uuid())
-  establishmentId String            @map("establishment_id")
-  clientId        String            @map("client_id")
-  professionalId  String            @map("professional_id")
-  serviceId       String            @map("service_id")
-  startsAt        DateTime          @map("starts_at")
-  endsAt          DateTime          @map("ends_at")
-  status          AppointmentStatus @default(PENDING)
-  priceCents      Int               @map("price_cents") // preço congelado no momento do agendamento
-  notes           String?
-  createdAt       DateTime          @default(now()) @map("created_at")
-  updatedAt       DateTime          @updatedAt @map("updated_at")
+  id                 String            @id @default(uuid())
+  establishmentId    String            @map("establishment_id")
+  clientId           String            @map("client_id")
+  professionalId     String            @map("professional_id")
+  serviceId          String            @map("service_id")
+  startsAt           DateTime          @map("starts_at")
+  endsAt             DateTime          @map("ends_at")
+  status             AppointmentStatus @default(PENDING)
+  priceCents         Int               @map("price_cents") // preço congelado no momento do agendamento
+  notes              String?
+  // Lembretes por notificação: preenchido quando o lembrete foi enviado,
+  // para nunca mandar o mesmo duas vezes
+  dayReminderSentAt  DateTime?         @map("day_reminder_sent_at") // 1 dia antes
+  soonReminderSentAt DateTime?         @map("soon_reminder_sent_at") // 2 horas antes
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
 
   establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   client        User          @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -158,4 +193,38 @@ model Appointment {
   @@index([professionalId, startsAt])
   @@index([clientId])
   @@map("appointments")
+}
+
+// ─── Favoritos ───────────────────────────────────────────
+// Estabelecimentos que o cliente marcou com o coração.
+
+model Favorite {
+  userId          String   @map("user_id")
+  establishmentId String   @map("establishment_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, establishmentId]) // o mesmo estabelecimento só uma vez por cliente
+  @@index([establishmentId])
+  @@map("favorites")
+}
+
+// ─── Notificações ────────────────────────────────────────
+// Cada aparelho (celular, navegador) onde o cliente ativou os lembretes.
+// "endpoint" é o endereço do serviço de push (Google, Apple...) daquele aparelho.
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  endpoint  String   @unique
+  p256dh    String // chave do aparelho, para criptografar a mensagem
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }

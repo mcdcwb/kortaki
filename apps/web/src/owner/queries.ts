@@ -1,16 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest as useOwnerRequest } from '../lib/use-authed-request'
 
 // ─── Types ───────────────────────────────────────────────
 
-export type Establishment = {
+export type Establishment = SocialLinks & {
   id: string
   name: string
   slug: string
   description: string | null
   logoUrl: string | null
   coverUrl: string | null
-  phone: string | null
+  /** Up to 2 numbers, in the order shown on the page */
+  contacts: Contact[]
   address: string | null
   city: string | null
   state: string | null

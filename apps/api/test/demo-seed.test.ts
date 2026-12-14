@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEMO_CLIENT_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from '../src/demo/demo-accounts.js'
 import { seedDemo } from '../src/demo/seed-demo.js'
 import { prisma } from '../src/lib/prisma.js'
-import { addDays, nowInZone } from '../src/lib/timezone.js'
+import { addDays, nowInZone, weekdayOf } from '../src/lib/timezone.js'
 import { api, bearer, book, createBusinessWithTeam, createClient } from './helpers.js'
 
 const login = async (email: string) =>
@@ -14,6 +14,16 @@ describe('dados de demonstração', () => {
 
     const page = await api().get(`/public/establishments/${DEMO_SLUG}`).expect(200)
     expect(page.body.establishment).toMatchObject({ name: 'Barbearia Pinheiro', city: 'Curitiba', state: 'PR' })
+    expect(page.body.establishment.contacts).toEqual([
+      { phone: '4133330000', type: 'LANDLINE', whatsapp: false },
+      { phone: '41991110001', type: 'MOBILE', whatsapp: true },
+    ])
+    expect(page.body.establishment).toMatchObject({
+      instagram: 'barbeariapinheiro.demo',
+      facebook: 'barbeariapinheiro.demo',
+      tiktok: 'barbeariapinheiro.demo',
+      website: 'https://www.example.com',
+    })
     expect(page.body.services).toHaveLength(5)
     expect(page.body.professionals).toHaveLength(3)
     expect(page.body.businessHours.filter((d: { open: boolean }) => d.open)).toHaveLength(6) // domingo fechado
@@ -60,8 +70,10 @@ describe('dados de demonstração', () => {
     // Uma barbearia de verdade, com um cliente de verdade que também agendou na demo
     const real = await createBusinessWithTeam('Barbearia de Verdade')
     const realClient = await createClient()
-    const tomorrow = addDays(nowInZone(new Date(), 'America/Sao_Paulo').date, 1)
-    await book(realClient.token, { serviceId: real.corte, professionalId: null, date: tomorrow, time: '10:00' }).expect(201)
+    // Next open day (the test business is closed on Sundays)
+    let day = addDays(nowInZone(new Date(), 'America/Sao_Paulo').date, 1)
+    if (weekdayOf(day) === 0) day = addDays(day, 1)
+    await book(realClient.token, { serviceId: real.corte, professionalId: null, date: day, time: '10:00' }).expect(201)
 
     const first = await seedDemo(prisma)
     const demoService = (await api().get(`/public/establishments/${DEMO_SLUG}`)).body.services[0].id as string

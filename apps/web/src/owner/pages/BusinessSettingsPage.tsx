@@ -1,4 +1,4 @@
-import { Camera, ImageIcon, Trash2 } from 'lucide-react'
+import { Camera, ImageIcon, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import { SelectField, TextAreaField } from '../../components/fields'
@@ -6,8 +6,10 @@ import { FormAlert } from '../../components/FormAlert'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { SavedMessage } from '../../components/SavedMessage'
+import { Switch } from '../../components/Switch'
 import { TextField } from '../../components/TextField'
 import { ApiError } from '../../lib/api'
+import { PHONE_TYPE_LABEL, type PhoneType } from '../../lib/contacts'
 import { BRAZILIAN_STATES, formatSlug, formatZipCode } from '../../lib/format'
 import { resizeImage } from '../../lib/image'
 import { formatPhone } from '../../lib/phone'
@@ -189,35 +191,75 @@ function ImagesSection({ establishment }: { establishment: Establishment }) {
 
 // ─── Text fields ─────────────────────────────────────────
 
+type ContactForm = { phone: string; type: PhoneType; whatsapp: boolean }
+
+const emptyContact = (): ContactForm => ({ phone: '', type: 'MOBILE', whatsapp: false })
+
 function toFormValues(e: Establishment) {
   return {
     name: e.name,
     slug: e.slug,
     description: e.description ?? '',
-    phone: e.phone ? formatPhone(e.phone) : '',
     address: e.address ?? '',
     city: e.city ?? '',
     state: e.state ?? '',
     zipCode: e.zipCode ? formatZipCode(e.zipCode) : '',
+    instagram: e.instagram ? `@${e.instagram}` : '',
+    facebook: e.facebook ?? '',
+    tiktok: e.tiktok ? `@${e.tiktok}` : '',
+    website: e.website ?? '',
   }
 }
 
 type FormValues = ReturnType<typeof toFormValues>
 
+/** Start with one empty number to fill in, when there is none yet. */
+function toContactForms(e: Establishment): ContactForm[] {
+  return e.contacts.length
+    ? e.contacts.map((c) => ({ phone: formatPhone(c.phone), type: c.type, whatsapp: c.whatsapp }))
+    : [emptyContact()]
+}
+
+const MAX_CONTACTS = 2
+
 function BusinessForm({ establishment }: { establishment: Establishment }) {
   const update = useUpdateEstablishment()
   const [values, setValues] = useState(() => toFormValues(establishment))
+  const [contacts, setContacts] = useState(() => toContactForms(establishment))
   const [savedAt, setSavedAt] = useState<number | null>(null)
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
-    const { establishment: saved } = await update.mutateAsync(values)
+    const { establishment: saved } = await update.mutateAsync({
+      ...values,
+      // Numbers left blank are simply not saved
+      contacts: contacts.filter((c) => c.phone.trim()),
+    })
     setValues(toFormValues(saved)) // shows the values as the API saved them
+    setContacts(toContactForms(saved))
     setSavedAt(Date.now())
   })
 
   function set(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
     clearFieldError(field)
+  }
+
+  function clearContactErrors() {
+    clearFieldError('contacts')
+    for (let i = 0; i < MAX_CONTACTS; i++) {
+      clearFieldError(`contacts.${i}.phone`)
+      clearFieldError(`contacts.${i}.type`)
+    }
+  }
+
+  function setContact(index: number, changes: Partial<ContactForm>) {
+    setContacts((current) => current.map((c, i) => (i === index ? { ...c, ...changes } : c)))
+    clearContactErrors()
+  }
+
+  function removeContact(index: number) {
+    setContacts((current) => current.filter((_, i) => i !== index))
+    clearContactErrors()
   }
 
   const slugChanged = values.slug !== establishment.slug
@@ -244,14 +286,77 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         hint={`${values.description.length}/500`}
       />
 
+      <h2 className="pt-4 text-lg font-semibold text-zinc-900">Contatos</h2>
+      <p className="-mt-2 text-sm text-zinc-500">Até {MAX_CONTACTS} números. Eles aparecem na sua página.</p>
+
+      {contacts.map((contact, i) => (
+        <ContactEditor
+          key={i}
+          index={i}
+          contact={contact}
+          onChange={(changes) => setContact(i, changes)}
+          onRemove={() => removeContact(i)}
+          phoneError={fieldErrors[`contacts.${i}.phone`]}
+          typeError={fieldErrors[`contacts.${i}.type`]}
+        />
+      ))}
+      {fieldErrors.contacts && <p className="text-sm text-red-600">{fieldErrors.contacts}</p>}
+
+      {contacts.length < MAX_CONTACTS && (
+        <button
+          type="button"
+          onClick={() => setContacts((current) => [...current, emptyContact()])}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-zinc-900 hover:bg-zinc-100"
+        >
+          <Plus className="size-4" aria-hidden />
+          {contacts.length === 0 ? 'Adicionar número' : 'Adicionar outro número'}
+        </button>
+      )}
+
+      <h2 className="pt-4 text-lg font-semibold text-zinc-900">Redes sociais</h2>
+      <p className="-mt-2 text-sm text-zinc-500">Opcional. Pode colar o link do perfil ou só o usuário.</p>
+
       <TextField
-        label="Telefone"
-        type="tel"
-        inputMode="tel"
-        placeholder="(41) 3333-4444"
-        value={values.phone}
-        onChange={(e) => set('phone', formatPhone(e.target.value))}
-        error={fieldErrors.phone}
+        label="Instagram"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="@barbeariadoze"
+        value={values.instagram}
+        onChange={(e) => set('instagram', e.target.value)}
+        error={fieldErrors.instagram}
+      />
+      <TextField
+        label="Facebook"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="facebook.com/barbeariadoze"
+        value={values.facebook}
+        onChange={(e) => set('facebook', e.target.value)}
+        error={fieldErrors.facebook}
+      />
+      <TextField
+        label="TikTok"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="@barbeariadoze"
+        value={values.tiktok}
+        onChange={(e) => set('tiktok', e.target.value)}
+        error={fieldErrors.tiktok}
+      />
+      <TextField
+        label="Site"
+        type="url"
+        inputMode="url"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="barbeariadoze.com.br"
+        value={values.website}
+        onChange={(e) => set('website', e.target.value)}
+        error={fieldErrors.website}
       />
 
       <h2 className="pt-4 text-lg font-semibold text-zinc-900">Endereço</h2>
@@ -327,5 +432,77 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         <SavedMessage savedAt={savedAt} />
       </div>
     </form>
+  )
+}
+
+// ─── One phone number ────────────────────────────────────
+
+type ContactEditorProps = {
+  index: number
+  contact: ContactForm
+  onChange: (changes: Partial<ContactForm>) => void
+  onRemove: () => void
+  phoneError?: string
+  typeError?: string
+}
+
+function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeError }: ContactEditorProps) {
+  const label = `Número ${index + 1}`
+
+  return (
+    <div role="group" aria-label={label} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-zinc-800">{label}</p>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remover ${label.toLowerCase()}`}
+          className="-my-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
+        >
+          <Trash2 className="size-4" aria-hidden />
+          Remover
+        </button>
+      </div>
+
+      {/* Fixo / Celular */}
+      <div role="radiogroup" aria-label={`Tipo do ${label.toLowerCase()}`} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
+        {(['LANDLINE', 'MOBILE'] as const).map((type) => (
+          <button
+            key={type}
+            type="button"
+            role="radio"
+            aria-checked={contact.type === type}
+            onClick={() => onChange({ type, whatsapp: type === 'MOBILE' ? contact.whatsapp : false })}
+            className={`h-9 rounded-lg text-sm font-semibold transition ${
+              contact.type === type ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'
+            }`}
+          >
+            {PHONE_TYPE_LABEL[type]}
+          </button>
+        ))}
+      </div>
+      {typeError && <p className="text-sm text-red-600">{typeError}</p>}
+
+      <TextField
+        label={contact.type === 'MOBILE' ? 'Celular' : 'Telefone fixo'}
+        type="tel"
+        inputMode="tel"
+        placeholder={contact.type === 'MOBILE' ? '(41) 99999-0000' : '(41) 3333-4444'}
+        value={contact.phone}
+        onChange={(e) => onChange({ phone: formatPhone(e.target.value) })}
+        error={phoneError}
+      />
+
+      {contact.type === 'MOBILE' && (
+        <label className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium text-zinc-800">Também é WhatsApp</span>
+          <Switch
+            checked={contact.whatsapp}
+            onChange={(whatsapp) => onChange({ whatsapp })}
+            label={`${label} também é WhatsApp`}
+          />
+        </label>
+      )}
+    </div>
   )
 }

@@ -1,18 +1,45 @@
-import { CalendarDays } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarDays, History, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
 import { FormAlert } from '../../components/FormAlert'
-import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
+import { AddToCalendarButton } from '../AddToCalendarButton'
 import { AppointmentCard } from '../AppointmentCard'
 import { useCancelAppointment, useMyAppointments, type ClientAppointment } from '../queries'
+import { ClientHeader } from '../ClientHeader'
+
+/** Address of one booking on this screen, e.g. /agendamentos#agendamento-123 (used by the reminders). */
+const anchorOf = (id: string) => `agendamento-${id}`
+
+/** Opened from a reminder: scroll to the booking and highlight it for a moment. */
+function useHighlightFromAddress(ready: boolean) {
+  const { hash } = useLocation()
+  const [highlighted, setHighlighted] = useState<string | null>(null)
+
+  useEffect(() => {
+    const target = hash.slice(1)
+    if (!ready || !target) return
+    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setHighlighted(target)
+    const timer = setTimeout(() => setHighlighted(null), 3000)
+    return () => clearTimeout(timer)
+  }, [hash, ready])
+
+  return (id: string) =>
+    `scroll-mt-6 rounded-2xl transition-shadow duration-500 ${
+      highlighted === anchorOf(id) ? 'ring-2 ring-zinc-900 ring-offset-2 ring-offset-zinc-50' : ''
+    }`
+}
 
 export function AppointmentsPage() {
   const { data, isPending, error, refetch } = useMyAppointments()
+  const highlightClass = useHighlightFromAddress(Boolean(data))
+  const [cancelledNotice, setCancelledNotice] = useState(0)
 
   return (
     <>
-      <PageHeader title="Agendamentos" />
+      <ClientHeader title="Agendamentos" backTo="/inicio" />
       {isPending ? (
         <LoadingBlock />
       ) : error ? (
@@ -30,29 +57,62 @@ export function AppointmentsPage() {
             ) : (
               <div className="space-y-3">
                 {data.upcoming.map((a) => (
-                  <UpcomingCard key={a.id} appointment={a} />
+                  <div key={a.id} id={anchorOf(a.id)} className={highlightClass(a.id)}>
+                    <UpcomingCard appointment={a} onCancelled={() => setCancelledNotice(Date.now())} />
+                  </div>
                 ))}
               </div>
             )}
           </section>
 
-          {data.past.length > 0 && (
-            <section>
-              <h2 className="mb-3 text-lg font-semibold text-zinc-900">Histórico</h2>
+          <section>
+            <h2 className="mb-3 text-lg font-semibold text-zinc-900">Histórico</h2>
+            {data.past.length === 0 ? (
+              <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
+                <History className="size-10 text-zinc-300" aria-hidden />
+                <p className="mt-3 text-sm text-zinc-500">Seus agendamentos concluídos e cancelados aparecerão aqui.</p>
+              </div>
+            ) : (
               <div className="space-y-3">
                 {data.past.map((a) => (
-                  <AppointmentCard key={a.id} appointment={a} past />
+                  <div key={a.id} id={anchorOf(a.id)} className={highlightClass(a.id)}>
+                    <AppointmentCard appointment={a} past />
+                  </div>
                 ))}
               </div>
-            </section>
-          )}
+            )}
+          </section>
         </div>
       )}
+
+      {cancelledNotice > 0 && <CancelledNotice key={cancelledNotice} onClose={() => setCancelledNotice(0)} />}
     </>
   )
 }
 
-function UpcomingCard({ appointment }: { appointment: ClientAppointment }) {
+/** After cancelling: a reminder to also remove the event from the phone's calendar. */
+function CancelledNotice({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 10_000)
+    return () => clearTimeout(timer)
+  }, [onClose])
+
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[calc(100%-2.5rem)] max-w-md items-start gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg"
+    >
+      <p className="flex-1">
+        <span className="font-semibold">Agendamento cancelado.</span> Lembre de apagar o evento da sua agenda.
+      </p>
+      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-m-1 rounded-full p-1 hover:bg-white/10">
+        <X className="size-4" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+function UpcomingCard({ appointment, onCancelled }: { appointment: ClientAppointment; onCancelled: () => void }) {
   const cancel = useCancelAppointment()
   const [error, setError] = useState<string | null>(null)
   // Once it has started it can't be cancelled (the API also checks)
@@ -63,6 +123,7 @@ function UpcomingCard({ appointment }: { appointment: ClientAppointment }) {
     setError(null)
     try {
       await cancel.mutateAsync(appointment.id)
+      onCancelled()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível cancelar. Tente novamente.')
     }
@@ -76,14 +137,29 @@ function UpcomingCard({ appointment }: { appointment: ClientAppointment }) {
           started ? (
             <p className="flex h-10 flex-1 items-center text-sm font-medium text-emerald-700">Acontecendo agora</p>
           ) : (
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={cancel.isPending}
-              className="flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-300 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
-            >
-              {cancel.isPending ? 'Cancelando...' : 'Cancelar'}
-            </button>
+            <>
+              {appointment.calendarPath && (
+                <AddToCalendarButton
+                  className="flex-1"
+                  calendarPath={appointment.calendarPath}
+                  event={{
+                    startsAt: appointment.startsAt,
+                    endsAt: appointment.endsAt,
+                    serviceName: appointment.service.name,
+                    professionalName: appointment.professional.name,
+                    establishment: appointment.establishment,
+                  }}
+                />
+              )}
+              <button
+                type="button"
+                onClick={handleCancel}
+                disabled={cancel.isPending}
+                className="flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-300 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+              >
+                {cancel.isPending ? 'Cancelando...' : 'Cancelar'}
+              </button>
+            </>
           )
         }
       />

@@ -28,3 +28,11 @@ services:
         sync: false
       - key: WEB_URL # endereço do site na Vercel, ex.: https://kortaki.vercel.app
         sync: false
+      # Lembretes por notificação (opcional: vazio = lembretes desligados).
+      # Crie as chaves com: npx -w apps/api web-push generate-vapid-keys
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: CRON_SECRET # senha do GitHub Action dos lembretes (copie para o GitHub)
+        generateValue: true

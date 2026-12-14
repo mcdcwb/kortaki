@@ -39,6 +39,8 @@ export default defineConfig({
         // API data is not saved: it always comes fresh from the internet.
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
+        // Shows the booking reminders and opens the app when one is tapped
+        importScripts: ['push-handler.js'],
       },
     }),
   ],

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../lib/api'
+import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest } from '../lib/use-authed-request'
 
 // Data of the public establishment page and of booking (client side).
@@ -26,13 +27,13 @@ export type PublicService = {
 export type PublicProfessional = { id: string; name: string; avatarUrl: string | null }
 
 export type PublicPage = {
-  establishment: {
+  establishment: SocialLinks & {
     name: string
     slug: string
     description: string | null
     logoUrl: string | null
     coverUrl: string | null
-    phone: string | null
+    contacts: Contact[]
     address: string | null
     city: string | null
     state: string | null
@@ -79,6 +80,8 @@ export type BookedAppointment = {
   priceCents: number
   service: { id: string; name: string; durationMinutes: number }
   professional: { id: string; name: string }
+  /** .ics file for "Adicionar à agenda" */
+  calendarPath: string
 }
 
 export type BookingInput = {

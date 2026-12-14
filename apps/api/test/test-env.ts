@@ -18,4 +18,8 @@ export const testEnv = {
   JWT_SECRET: 'test-secret-that-is-at-least-32-characters-long',
   API_PUBLIC_URL: 'http://localhost:3333',
   UPLOADS_DIR: path.join(os.tmpdir(), 'kortaki-test-uploads'),
+  // Test-only keys (nothing is really sent: the tests replace the sender)
+  VAPID_PUBLIC_KEY: 'BMyiw-VXshbxiE2H--qrqcNYbQhobK_TdAwDmNrmqAJ2ugEfOOzc78x8X2bBDMlB-zEhotkobNSI1BJxslS1h2k',
+  VAPID_PRIVATE_KEY: 'PC1Lg2_MgO8cHeuPkMxv3nuv8pBXGuQGfZDAXyCs1jg',
+  CRON_SECRET: 'segredo-dos-testes-com-mais-de-20-letras',
 }

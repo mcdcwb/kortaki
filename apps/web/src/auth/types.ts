@@ -5,6 +5,8 @@ export type User = {
   name: string
   email: string
   phone: string | null
+  /** Profile photo */
+  avatarUrl: string | null
   role: UserRole
 }
 

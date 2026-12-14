@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
+import { calendarPath } from '../lib/calendar.js'
 import { HttpError } from '../lib/http-error.js'
 import { isOverlapViolation, prisma } from '../lib/prisma.js'
 import { isValidDate, timeToMinutes, zonedToUtc } from '../lib/timezone.js'
@@ -34,6 +35,12 @@ const clientAppointmentSelect = {
   },
 } as const
 
+/** Adds the link of the .ics file ("Adicionar à agenda"). */
+const withCalendar = <T extends { id: string }>(appointment: T) => ({
+  ...appointment,
+  calendarPath: calendarPath(appointment.id),
+})
+
 /** Statuses of a booking that is still going to happen. */
 const ACTIVE_STATUSES = ['PENDING', 'CONFIRMED'] as const
 
@@ -64,7 +71,7 @@ appointmentsRouter.get('/', async (req, res) => {
     }),
   ])
 
-  res.json({ upcoming, past })
+  res.json({ upcoming: upcoming.map(withCalendar), past })
 })
 
 /** Places where the client has booked, most recently used first, without repeats. */
@@ -179,7 +186,7 @@ appointmentsRouter.post('/', async (req, res) => {
       select: clientAppointmentSelect,
     })
 
-    res.status(201).json({ appointment })
+    res.status(201).json({ appointment: withCalendar(appointment) })
   } catch (error) {
     // Someone else booked the same time a moment ago (the database blocks it)
     if (isOverlapViolation(error)) throw TIME_TAKEN

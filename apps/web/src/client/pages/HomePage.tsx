@@ -1,9 +1,12 @@
 import { ChevronRight, Store } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
+import { Avatar } from '../../components/Avatar'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { AppointmentCard } from '../AppointmentCard'
+import { ClientHeader } from '../ClientHeader'
 import { EstablishmentLogo } from '../EstablishmentLogo'
+import { FavoriteButton } from '../FavoriteButton'
 import { useMyAppointments, useRecentEstablishments } from '../queries'
 
 export function HomePage() {
@@ -12,10 +15,14 @@ export function HomePage() {
 
   return (
     <>
-      <header className="mb-6">
-        <p className="text-sm font-bold tracking-tight text-zinc-900">Kortakí</p>
-        <h1 className="mt-4 text-2xl font-semibold text-zinc-900">Olá, {firstName}!</h1>
-      </header>
+      <ClientHeader
+        title={`Olá, ${firstName}!`}
+        leading={
+          <Link to="/perfil" aria-label="Abrir perfil" className="shrink-0 rounded-full">
+            <Avatar name={user?.name ?? ''} url={user?.avatarUrl} />
+          </Link>
+        }
+      />
 
       <NextAppointment />
       <RecentPlaces />
@@ -61,18 +68,25 @@ function RecentPlaces() {
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
           {data.establishments.map((e) => (
-            <li key={e.slug}>
+            <li key={e.slug} className="relative">
               <Link to={`/${e.slug}`} className="flex items-center gap-4 px-4 py-3 hover:bg-zinc-50">
                 <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-zinc-900">{e.name}</p>
-                  {(e.city || e.state) && (
-                    <p className="truncate text-sm text-zinc-500">{[e.city, e.state].filter(Boolean).join(' - ')}</p>
-                  )}
+                  {/* Room on the right for the heart */}
+                  <p className="truncate pr-10 font-medium text-zinc-900">{e.name}</p>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-sm text-zinc-500">
+                      {[e.city, e.state].filter(Boolean).join(' - ')}
+                    </p>
+                    <span className="flex shrink-0 items-center text-sm font-semibold text-zinc-900">
+                      Agendar
+                      <ChevronRight className="size-5 text-zinc-400" aria-hidden />
+                    </span>
+                  </div>
                 </div>
-                <span className="shrink-0 text-sm font-semibold text-zinc-900">Agendar</span>
-                <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
               </Link>
+              {/* Outside the link: tapping the heart doesn't open the page */}
+              <FavoriteButton establishment={e} className="absolute top-1 right-1" />
             </li>
           ))}
         </ul>

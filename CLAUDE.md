@@ -75,3 +75,6 @@ kortaki/
 - Login por código no celular
 - Assistente com IA (conversa por áudio)
 - Lista de vários estabelecimentos com busca
+- Busca de estabelecimentos com mapa, pelos mais próximos do usuário, com filtros por
+  distância, preço e tipo (barbearia, cabeleireiro, manicure etc.)
+- Sistema de avaliação de estabelecimentos

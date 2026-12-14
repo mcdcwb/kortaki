@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import multer from 'multer'
 import { z } from 'zod'
 import { HttpError } from '../../lib/http-error.js'
 import { isUniqueViolation, prisma } from '../../lib/prisma.js'
@@ -9,8 +8,10 @@ import {
   SLUG_MIN_LENGTH,
   SLUG_PATTERN,
 } from '../../lib/slug.js'
-import { deleteImage, MAX_IMAGE_SIZE_BYTES, saveImage } from '../../lib/storage.js'
-import { optionalPhone, optionalText } from '../../lib/validation.js'
+import { deleteImage, saveImage } from '../../lib/storage.js'
+import { uploadImage } from '../../lib/upload.js'
+import { normalizeFacebook, normalizeInstagram, normalizeTiktok, normalizeWebsite } from '../../lib/social.js'
+import { contactsField, optionalSocial, optionalText } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
 export const establishmentRouter = Router()
@@ -22,11 +23,15 @@ const establishmentSelect = {
   description: true,
   logoUrl: true,
   coverUrl: true,
-  phone: true,
   address: true,
   city: true,
   state: true,
   zipCode: true,
+  instagram: true,
+  facebook: true,
+  tiktok: true,
+  website: true,
+  contacts: { select: { phone: true, type: true, whatsapp: true }, orderBy: { position: 'asc' } },
 } as const
 
 const updateSchema = z.object({
@@ -46,7 +51,11 @@ const updateSchema = z.object({
     .refine((slug) => !isReservedSlug(slug), 'Este link não está disponível')
     .optional(),
   description: optionalText(500, 'A descrição pode ter no máximo 500 caracteres'),
-  phone: optionalPhone,
+  contacts: contactsField,
+  instagram: optionalSocial(normalizeInstagram, 'Instagram inválido. Informe o usuário, ex.: @barbeariadoze'),
+  facebook: optionalSocial(normalizeFacebook, 'Facebook inválido. Informe o usuário ou o link da página'),
+  tiktok: optionalSocial(normalizeTiktok, 'TikTok inválido. Informe o usuário, ex.: @barbeariadoze'),
+  website: optionalSocial(normalizeWebsite, 'Site inválido, ex.: barbeariadoze.com.br'),
   address: optionalText(200),
   city: optionalText(100),
   state: z
@@ -83,7 +92,7 @@ establishmentRouter.get('/', async (req, res) => {
 
 establishmentRouter.patch('/', async (req, res) => {
   const id = getEstablishmentId(req)
-  const data = updateSchema.parse(req.body)
+  const { contacts, ...data } = updateSchema.parse(req.body)
 
   if (data.slug) {
     const taken = await prisma.establishment.findFirst({
@@ -94,10 +103,15 @@ establishmentRouter.patch('/', async (req, res) => {
   }
 
   try {
-    const establishment = await prisma.establishment.update({
-      where: { id },
-      data,
-      select: establishmentSelect,
+    const establishment = await prisma.$transaction(async (tx) => {
+      // Contacts sent: they replace the current ones, in the order received
+      if (contacts) {
+        await tx.establishmentContact.deleteMany({ where: { establishmentId: id } })
+        await tx.establishmentContact.createMany({
+          data: contacts.map((contact, i) => ({ ...contact, establishmentId: id, position: i + 1 })),
+        })
+      }
+      return tx.establishment.update({ where: { id }, data, select: establishmentSelect })
     })
     res.json({ establishment })
   } catch (error) {
@@ -108,16 +122,11 @@ establishmentRouter.patch('/', async (req, res) => {
 
 // ─── Logo and cover photo ────────────────────────────────
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_IMAGE_SIZE_BYTES, files: 1 },
-})
-
 const imageFields = { logo: 'logoUrl', cover: 'coverUrl' } as const
 
 for (const [route, field] of Object.entries(imageFields)) {
   // Send the file as multipart/form-data, in a field named "image"
-  establishmentRouter.post(`/${route}`, upload.single('image'), async (req, res) => {
+  establishmentRouter.post(`/${route}`, uploadImage, async (req, res) => {
     const id = getEstablishmentId(req)
     if (!req.file) throw new HttpError(400, 'Envie uma imagem')
 

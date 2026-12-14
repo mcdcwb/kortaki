@@ -2,10 +2,12 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { GuestOnly, HomeRedirect, RequireRole } from './auth/guards'
-import { ClientLayout } from './client/ClientLayout'
+import { ClientLayout, ClientMenuIfLoggedIn } from './client/ClientLayout'
 import { AppointmentsPage } from './client/pages/AppointmentsPage'
+import { FavoritesPage } from './client/pages/FavoritesPage'
 import { HomePage } from './client/pages/HomePage'
 import { ProfilePage } from './client/pages/ProfilePage'
+import { NotificationNavigation } from './components/NotificationNavigation'
 import { OfflineBanner } from './components/OfflineBanner'
 import { ServerWakingBanner } from './components/ServerWakingBanner'
 import { queryClient } from './lib/query-client'
@@ -30,6 +32,7 @@ export default function App() {
         <OfflineBanner />
         <ServerWakingBanner />
         <BrowserRouter>
+          <NotificationNavigation />
           <Routes>
             <Route path="/" element={<HomeRedirect />} />
 
@@ -45,6 +48,7 @@ export default function App() {
               <Route path="/inicio" element={<HomePage />} />
               <Route path="/agendamentos" element={<AppointmentsPage />} />
               <Route path="/perfil" element={<ProfilePage />} />
+              <Route path="/perfil/favoritos" element={<FavoritesPage />} />
             </Route>
 
             {/* Owner dashboard, with the bottom menu */}
@@ -66,8 +70,8 @@ export default function App() {
             </Route>
 
             {/* Establishment's public page and booking (the app's own pages above win over a slug) */}
-            <Route path="/:slug" element={<EstablishmentPage />} />
-            <Route path="/:slug/agendar" element={<BookingPage />} />
+            <Route path="/:slug" element={<ClientMenuIfLoggedIn><EstablishmentPage /></ClientMenuIfLoggedIn>} />
+            <Route path="/:slug/agendar" element={<ClientMenuIfLoggedIn><BookingPage /></ClientMenuIfLoggedIn>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

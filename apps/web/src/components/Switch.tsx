@@ -3,18 +3,20 @@ type SwitchProps = {
   onChange: (checked: boolean) => void
   /** Read by screen readers */
   label: string
+  disabled?: boolean
 }
 
 /** On/off switch, like the phone's settings. */
-export function Switch({ checked, onChange, label }: SwitchProps) {
+export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition disabled:opacity-50 ${
         checked ? 'bg-zinc-900' : 'bg-zinc-300'
       }`}
     >

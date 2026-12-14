@@ -133,7 +133,40 @@ e não precisa de nenhuma configuração.
 
 ---
 
-## 7. Conferir se está tudo certo
+## 7. Lembretes por notificação
+
+Os clientes podem receber um lembrete 1 dia antes e 2 horas antes do horário.
+Quem manda é a Action [`reminders.yml`](../.github/workflows/reminders.yml): a cada
+15 minutos ela acorda a API e pede o envio dos lembretes pendentes.
+
+1. **Crie as chaves de notificação** no seu computador, na pasta do projeto:
+   ```bash
+   npx -w apps/api web-push generate-vapid-keys
+   ```
+   Aparecem duas chaves, `Public Key` e `Private Key`.
+2. **No Render**, abra o serviço `kortaki-api` → **Environment** e adicione:
+   - `VAPID_PUBLIC_KEY` = a Public Key
+   - `VAPID_PRIVATE_KEY` = a Private Key
+   - `CRON_SECRET`: se ainda não existir, crie com um valor aleatório
+     (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`).
+     Se o Blueprint já criou, copie o valor.
+3. **No GitHub**, em **Settings → Secrets and variables → Actions**, crie:
+   - `API_URL` = o endereço da API (ex.: `https://kortaki-api.onrender.com`, sem `/` no final)
+   - `CRON_SECRET` = o mesmo valor do Render
+4. Rode a primeira vez na mão: **Actions → Lembretes → Run workflow**. Tem que ficar verde
+   e mostrar algo como `{"reminders":0,"notifications":0,"removedDevices":0}`.
+
+> **Não troque as chaves VAPID depois de publicar**: os aparelhos já cadastrados param
+> de receber, e cada cliente precisa desligar e ligar os lembretes de novo no Perfil.
+
+> **Horas do Render:** acordar a API a cada 15 minutos deixa ela ligada quase o mês
+> inteiro (~744 horas). O plano grátis dá 750 horas por mês **somadas entre todos os
+> serviços grátis da sua conta**. Se você tiver outro serviço grátis no Render, as
+> horas podem acabar antes do fim do mês.
+
+---
+
+## 8. Conferir se está tudo certo
 
 Abra o endereço da Vercel e teste:
 
@@ -147,6 +180,9 @@ Abra o endereço da Vercel e teste:
 - [ ] **No celular:** abra o site no Chrome (Android) e use **Instalar app**, ou no
       Safari (iPhone) use **Compartilhar → Adicionar à Tela de Início**. O app abre
       com o ícone K e sem a barra do navegador.
+- [ ] **Lembretes:** no app instalado, entre como cliente, vá em **Perfil** e ligue
+      **Lembretes de agendamento**. Marque um horário para daqui a 2h30: cerca de
+      30 minutos depois chega o lembrete "Daqui a pouco". Tocar nele abre os agendamentos.
 
 ---
 
@@ -169,5 +205,9 @@ Abra o endereço da Vercel e teste:
 | Render | `DIRECT_URL` | Neon, sem `-pooler` |
 | Render | `CLOUDINARY_URL` | `cloudinary://...` |
 | Render | `WEB_URL` | endereço da Vercel (mais de um: separe com vírgula) |
+| Render | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | chaves das notificações (passo 7) |
+| Render | `CRON_SECRET` | senha da Action dos lembretes |
 | Vercel | `VITE_API_URL` | endereço do Render |
 | GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |
+| GitHub (secret) | `API_URL` | endereço do Render |
+| GitHub (secret) | `CRON_SECRET` | o mesmo do Render |

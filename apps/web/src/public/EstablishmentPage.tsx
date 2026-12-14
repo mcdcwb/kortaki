@@ -1,11 +1,14 @@
-import { ChevronRight, Clock, MapPin, Phone, Store } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { ChevronDown, ChevronRight, Clock, Store } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { FAVORITE_AFTER_LOGIN, FavoriteButton } from '../client/FavoriteButton'
+import { useToggleFavorite } from '../client/queries'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
 import { ApiError } from '../lib/api'
-import { formatDuration, formatPrice, formatZipCode, weekdayOfDay } from '../lib/format'
-import { formatPhone } from '../lib/phone'
+import { formatDuration, formatPrice, weekdayOfDay } from '../lib/format'
 import { usePublicPage, type BusinessDay, type PublicPage } from './api'
+import { ContactInfo } from './ContactInfo'
 
 /** Public page of a business: kortaki.com/<slug>. Opens without login. */
 export function EstablishmentPage() {
@@ -46,13 +49,18 @@ export function NotFoundPage() {
 function Page({ data }: { data: PublicPage }) {
   const { establishment: e, services } = data
   const bookingPath = `/${e.slug}/agendar`
-  const cityLine = [e.city, e.state].filter(Boolean).join(' - ')
+  useFavoriteAfterLogin(e)
 
   return (
     <>
       {/* Cover + logo */}
-      <div className="aspect-[16/7] bg-gradient-to-br from-zinc-700 to-zinc-900 sm:rounded-b-2xl sm:overflow-hidden">
+      <div className="relative aspect-[16/7] bg-gradient-to-br from-zinc-700 to-zinc-900 sm:rounded-b-2xl sm:overflow-hidden">
         {e.coverUrl && <img src={e.coverUrl} alt="" className="size-full object-cover" />}
+        <FavoriteButton
+          establishment={e}
+          variant="light"
+          className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-3"
+        />
       </div>
       <div className="px-5">
         <div className="-mt-12 size-24 overflow-hidden rounded-full bg-white ring-4 ring-zinc-50">
@@ -68,25 +76,7 @@ function Page({ data }: { data: PublicPage }) {
         <h1 className="mt-3 text-2xl font-semibold text-zinc-900">{e.name}</h1>
         {e.description && <p className="mt-1 whitespace-pre-line text-zinc-600">{e.description}</p>}
 
-        <div className="mt-4 space-y-2 text-sm text-zinc-700">
-          {(e.address || cityLine) && (
-            <p className="flex gap-2">
-              <MapPin className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
-              <span>
-                {e.address}
-                {e.address && cityLine && <br />}
-                {cityLine}
-                {e.zipCode && ` · CEP ${formatZipCode(e.zipCode)}`}
-              </span>
-            </p>
-          )}
-          {e.phone && (
-            <a href={`tel:+55${e.phone}`} className="flex gap-2 hover:text-zinc-900">
-              <Phone className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
-              {formatPhone(e.phone)}
-            </a>
-          )}
-        </div>
+        <ContactInfo establishment={e} />
 
         {services.length > 0 && (
           <Link
@@ -97,34 +87,7 @@ function Page({ data }: { data: PublicPage }) {
           </Link>
         )}
 
-        {/* Services */}
-        <section className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold text-zinc-900">Serviços</h2>
-          {services.length === 0 ? (
-            <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
-              Este estabelecimento ainda não abriu a agenda online.
-            </p>
-          ) : (
-            <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
-              {services.map((service) => (
-                <li key={service.id}>
-                  <Link
-                    to={`${bookingPath}?servico=${service.id}`}
-                    className="flex items-center gap-4 px-5 py-4 hover:bg-zinc-50"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-zinc-900">{service.name}</p>
-                      {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
-                      <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
-                    </div>
-                    <span className="shrink-0 font-semibold text-zinc-900">{formatPrice(service.priceCents)}</span>
-                    <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <ServicesSection services={services} bookingPath={bookingPath} />
 
         <WeekHours days={data.businessHours} today={weekdayOfDay(data.bookingWindow.firstDay)} />
 
@@ -132,6 +95,83 @@ function Page({ data }: { data: PublicPage }) {
       </div>
     </>
   )
+}
+
+/** "Serviços" opens and closes with the arrow on the right. Starts open. */
+function ServicesSection({ services, bookingPath }: { services: PublicPage['services']; bookingPath: string }) {
+  const [open, setOpen] = useState(true)
+  const listId = useId()
+
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3">
+        <button
+          type="button"
+          onClick={() => setOpen((current) => !current)}
+          aria-expanded={open}
+          aria-controls={listId}
+          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1 text-lg font-semibold text-zinc-900 hover:bg-zinc-100"
+        >
+          Serviços
+          <ChevronDown
+            className={`size-5 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+            aria-hidden
+          />
+        </button>
+      </h2>
+      <div id={listId} hidden={!open}>
+        {services.length === 0 ? (
+          <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
+            Este estabelecimento ainda não abriu a agenda online.
+          </p>
+        ) : (
+          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+            {services.map((service) => (
+              <li key={service.id}>
+                <Link
+                  to={`${bookingPath}?servico=${service.id}`}
+                  className="flex items-center gap-4 px-5 py-4 hover:bg-zinc-50"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-zinc-900">{service.name}</p>
+                    {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
+                    <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
+                  </div>
+                  <span className="shrink-0 font-semibold text-zinc-900">{formatPrice(service.priceCents)}</span>
+                  <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * A visitor who tapped the heart logs in and comes back with "?favoritar=1":
+ * favorite the business for them and clean the address.
+ */
+function useFavoriteAfterLogin(establishment: PublicPage['establishment']) {
+  const [params, setParams] = useSearchParams()
+  const { user, loading } = useAuth()
+  const toggle = useToggleFavorite()
+  const done = useRef(false)
+  const wanted = params.get(FAVORITE_AFTER_LOGIN) !== null
+
+  useEffect(() => {
+    if (!wanted || loading || done.current) return
+    done.current = true
+    if (user?.role === 'CLIENT') toggle.mutate({ establishment, favorite: true })
+    setParams(
+      (current) => {
+        current.delete(FAVORITE_AFTER_LOGIN)
+        return current
+      },
+      { replace: true },
+    )
+  }, [wanted, loading, user, establishment, toggle, setParams])
 }
 
 const DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']

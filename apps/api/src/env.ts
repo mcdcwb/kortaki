@@ -2,6 +2,12 @@ import 'dotenv/config'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 
+/** Optional text: empty = not set. */
+const optionalSecret = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || undefined)
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -37,8 +43,30 @@ export const envSchema = z
         (value) => value === undefined || /^cloudinary:\/\/[^:]+:[^@]+@.+$/.test(value),
         'CLOUDINARY_URL deve ter o formato cloudinary://<api_key>:<api_secret>@<cloud_name>',
       ),
+    /**
+     * Keys for push notifications (reminders). Create them with:
+     * npx -w apps/api web-push generate-vapid-keys
+     * Empty: reminders are turned off (the rest of the app works normally).
+     */
+    VAPID_PUBLIC_KEY: optionalSecret,
+    VAPID_PRIVATE_KEY: optionalSecret,
+    /** Contact sent to Google/Apple with each notification (https: or mailto:). */
+    VAPID_SUBJECT: z.string().default('https://github.com/mcdcwb/kortaki'),
+    /** Password of the GitHub Action that sends the reminders. Empty: the route is off. */
+    CRON_SECRET: optionalSecret.refine(
+      (value) => value === undefined || value.length >= 20,
+      'CRON_SECRET precisa ter pelo menos 20 caracteres',
+    ),
   })
   .superRefine((env, ctx) => {
+    if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [env.VAPID_PUBLIC_KEY ? 'VAPID_PRIVATE_KEY' : 'VAPID_PUBLIC_KEY'],
+        message: 'Preencha as duas chaves VAPID (pública e privada), ou deixe as duas vazias',
+      })
+    }
+
     // In production, fail on start instead of running with a broken setup
     if (env.NODE_ENV !== 'production') return
 
