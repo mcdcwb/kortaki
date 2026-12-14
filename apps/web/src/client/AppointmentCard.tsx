@@ -1,6 +1,7 @@
 import { MapPin, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Avatar } from '../components/Avatar'
 import { dayInZone, formatDayLong, formatPrice, timeInZone } from '../lib/format'
 import { EstablishmentLogo } from './EstablishmentLogo'
 import type { AppointmentStatus, ClientAppointment } from './queries'
@@ -46,10 +47,15 @@ export function AppointmentCard({ appointment: a, past, actions }: Props) {
         )}
       </div>
 
-      <p className={`mt-3 ${a.status === 'CANCELLED' ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
-        {a.service.name} <span className="text-zinc-500">com {a.professional.name}</span>
-      </p>
-      <p className="text-sm text-zinc-500">{formatPrice(a.priceCents)}</p>
+      <div className="mt-3 flex items-center gap-3">
+        <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-10" textSize="text-base" />
+        <div className="min-w-0">
+          <p className={a.status === 'CANCELLED' ? 'text-zinc-500 line-through' : 'text-zinc-900'}>
+            {a.service.name} <span className="text-zinc-500">com {a.professional.name}</span>
+          </p>
+          <p className="text-sm text-zinc-500">{formatPrice(a.priceCents)}</p>
+        </div>
+      </div>
 
       <Link to={`/${a.establishment.slug}`} className="mt-3 flex items-center gap-3 border-t border-zinc-100 pt-3">
         <EstablishmentLogo name={a.establishment.name} logoUrl={a.establishment.logoUrl} size="size-9" />

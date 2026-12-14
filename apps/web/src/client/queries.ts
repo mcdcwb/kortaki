@@ -12,7 +12,7 @@ export type ClientAppointment = {
   status: AppointmentStatus
   priceCents: number
   service: { id: string; name: string; durationMinutes: number }
-  professional: { id: string; name: string }
+  professional: { id: string; name: string; avatarUrl: string | null }
   establishment: {
     name: string
     slug: string

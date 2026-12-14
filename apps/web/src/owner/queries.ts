@@ -139,6 +139,8 @@ export type Service = {
   active: boolean
   /** Active professionals who do this service */
   professionalCount: number
+  /** Everyone linked to this service, deactivated professionals included */
+  professionalIds: string[]
 }
 
 export type ServiceInput = {
@@ -146,6 +148,8 @@ export type ServiceInput = {
   description: string | null
   priceCents: number
   durationMinutes: number
+  /** Replaces the whole list of professionals who do this service */
+  professionalIds?: string[]
   active?: boolean
 }
 
@@ -207,6 +211,9 @@ const basePath = { services: '/owner/services', professionals: '/owner/professio
 
 type Inputs = { services: ServiceInput; professionals: ProfessionalInput }
 
+/** What the API answers: { service } or { professional } */
+type SaveResult = { service?: Service; professional?: Professional }
+
 /** Creates (no id) or edits (with id) a service or professional. */
 export function useSaveItem<K extends keyof Inputs>(kind: K) {
   const request = useOwnerRequest()
@@ -214,7 +221,7 @@ export function useSaveItem<K extends keyof Inputs>(kind: K) {
 
   return useMutation({
     mutationFn: ({ id, data }: { id?: string; data: Inputs[K] }) =>
-      request(id ? `${basePath[kind]}/${id}` : basePath[kind], {
+      request<SaveResult>(id ? `${basePath[kind]}/${id}` : basePath[kind], {
         method: id ? 'PATCH' : 'POST',
         body: data,
       }),
@@ -232,6 +239,31 @@ export function useDeleteItem(kind: keyof Inputs) {
   })
 }
 
+// ─── Professional's photo ────────────────────────────────
+
+/**
+ * Sends (image) or removes (null) a professional's photo. Reloads the team
+ * and the schedule, which show the photo too.
+ */
+export function useProfessionalPhoto() {
+  const request = useOwnerRequest()
+  const refresh = useRefreshTeamData()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, image }: { id: string; image: Blob | null }) => {
+      const path = `/owner/professionals/${id}/avatar`
+      if (!image) return request<{ professional: Professional }>(path, { method: 'DELETE' })
+
+      const formData = new FormData()
+      formData.append('image', image, image.type === 'image/webp' ? 'foto.webp' : 'foto.jpg')
+      return request<{ professional: Professional }>(path, { method: 'POST', formData })
+    },
+    onSuccess: () =>
+      Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: appointmentsKey })]),
+  })
+}
+
 // ─── Schedule (appointments of a day) ────────────────────
 
 export type OwnerAppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW'
@@ -244,7 +276,7 @@ export type OwnerAppointment = {
   priceCents: number
   client: { name: string; phone: string | null }
   service: { id: string; name: string }
-  professional: { id: string; name: string }
+  professional: { id: string; name: string; avatarUrl: string | null }
 }
 
 type DayResponse = {

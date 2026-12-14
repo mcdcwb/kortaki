@@ -15,17 +15,32 @@ const serviceSelect = {
   durationMinutes: true,
   active: true,
   _count: { select: { professionals: { where: { active: true } } } },
+  // Everyone linked, deactivated included: the form keeps them when it saves
+  professionals: { select: { id: true } },
 } as const
 
 type ServiceRow = {
   _count: { professionals: number }
+  professionals: { id: string }[]
   [key: string]: unknown
 }
 
-/** Replaces Prisma's "_count" with a clearer "professionalCount". */
-function toResponse({ _count, ...service }: ServiceRow) {
-  return { ...service, professionalCount: _count.professionals }
+/**
+ * Replaces Prisma's "_count" with a clearer "professionalCount" and the
+ * professionals with just their ids ("professionalIds").
+ */
+function toResponse({ _count, professionals, ...service }: ServiceRow) {
+  return {
+    ...service,
+    professionalCount: _count.professionals,
+    professionalIds: professionals.map((p) => p.id),
+  }
 }
+
+const professionalIdsField = z
+  .array(z.string({ error: 'Profissional inválido' }), { error: 'Escolha os profissionais' })
+  .max(200)
+  .transform((ids) => [...new Set(ids)]) // ignore repeated ids
 
 const createSchema = z.object({
   name: z
@@ -44,11 +59,29 @@ const createSchema = z.object({
     .int('Duração inválida')
     .min(5, 'A duração mínima é 5 minutos')
     .max(600, 'A duração máxima é 10 horas'),
+  professionalIds: professionalIdsField.default([]),
 })
 
+// On edit, a field that is not sent keeps its current value
+// (no default here, or a missing professionalIds would remove everyone)
 const updateSchema = createSchema.partial().extend({
+  professionalIds: professionalIdsField.optional(),
   active: z.boolean({ error: 'Valor inválido' }).optional(),
 })
+
+/** Professionals must belong to the same establishment as the service. */
+async function ensureOwnedProfessionals(professionalIds: string[], establishmentId: string) {
+  if (professionalIds.length === 0) return
+
+  const count = await prisma.professional.count({
+    where: { id: { in: professionalIds }, establishmentId },
+  })
+  if (count !== professionalIds.length) {
+    throw new HttpError(400, 'Confira os dados informados', {
+      professionalIds: 'Um dos profissionais escolhidos não existe',
+    })
+  }
+}
 
 async function ensureOwnedService(id: string, establishmentId: string) {
   const service = await prisma.service.findFirst({
@@ -84,10 +117,15 @@ servicesRouter.get('/:id', async (req, res) => {
 
 servicesRouter.post('/', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
-  const data = createSchema.parse(req.body)
+  const { professionalIds, ...data } = createSchema.parse(req.body)
+  await ensureOwnedProfessionals(professionalIds, establishmentId)
 
   const service = await prisma.service.create({
-    data: { ...data, establishmentId },
+    data: {
+      ...data,
+      establishmentId,
+      professionals: { connect: professionalIds.map((id) => ({ id })) },
+    },
     select: serviceSelect,
   })
 
@@ -96,12 +134,17 @@ servicesRouter.post('/', async (req, res) => {
 
 servicesRouter.patch('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
-  const data = updateSchema.parse(req.body)
+  const { professionalIds, ...data } = updateSchema.parse(req.body)
   await ensureOwnedService(req.params.id, establishmentId)
+  if (professionalIds) await ensureOwnedProfessionals(professionalIds, establishmentId)
 
   const service = await prisma.service.update({
     where: { id: req.params.id },
-    data,
+    data: {
+      ...data,
+      // "set" replaces the whole list with the professionals that were checked
+      ...(professionalIds && { professionals: { set: professionalIds.map((id) => ({ id })) } }),
+    },
     select: serviceSelect,
   })
 

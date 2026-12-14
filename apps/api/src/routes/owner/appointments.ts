@@ -16,7 +16,7 @@ const ownerAppointmentSelect = {
   priceCents: true,
   client: { select: { name: true, phone: true } },
   service: { select: { id: true, name: true } },
-  professional: { select: { id: true, name: true } },
+  professional: { select: { id: true, name: true, avatarUrl: true } },
 } as const
 
 const dayQuery = z.object({

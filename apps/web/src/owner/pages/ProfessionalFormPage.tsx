@@ -1,8 +1,9 @@
-import { Check } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Button } from '../../components/Button'
+import { CheckRow } from '../../components/CheckRow'
 import { FormAlert } from '../../components/FormAlert'
+import { PhotoPicker } from '../../components/PhotoPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { TextField } from '../../components/TextField'
@@ -10,7 +11,14 @@ import { formatDuration } from '../../lib/format'
 import { formatPhone } from '../../lib/phone'
 import { useFormSubmit } from '../../lib/use-form-submit'
 import { ActiveField, DeleteSection, NotFound } from '../ItemParts'
-import { useProfessionals, useSaveItem, useServices, type Professional, type Service } from '../queries'
+import {
+  useProfessionalPhoto,
+  useProfessionals,
+  useSaveItem,
+  useServices,
+  type Professional,
+  type Service,
+} from '../queries'
 
 const LIST = '/painel/equipe'
 
@@ -68,12 +76,31 @@ function ProfessionalForm({ professional, services }: FormProps) {
   const [phone, setPhone] = useState(professional?.phone ? formatPhone(professional.phone) : '')
   const [serviceIds, setServiceIds] = useState<string[]>(professional?.services.map((s) => s.id) ?? [])
   const [active, setActive] = useState(professional?.active ?? true)
+  const photo = useProfessionalPhoto()
+  // New professional: the photo waits here (and shows as a preview) until they are created
+  const [pendingPhoto, setPendingPhoto] = useState<Blob | null>(null)
+  const preview = usePreviewUrl(pendingPhoto)
+  // Came here because the photo of a just-created professional failed to send
+  const [photoFailed, setPhotoFailed] = useState(
+    Boolean((useLocation().state as { photoFailed?: boolean } | null)?.photoFailed),
+  )
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
-    await save.mutateAsync({
+    const saved = await save.mutateAsync({
       id: professional?.id,
       data: { name, phone, serviceIds, ...(professional && { active }) },
     })
+    const createdId = saved.professional?.id
+    if (!professional && pendingPhoto && createdId) {
+      try {
+        await photo.mutateAsync({ id: createdId, image: pendingPhoto })
+      } catch {
+        // The professional exists already: open their page (not the form again,
+        // or a second submit would create them twice) and ask to try the photo again
+        navigate(`${LIST}/${createdId}`, { replace: true, state: { photoFailed: true } })
+        return
+      }
+    }
     navigate(LIST)
   })
 
@@ -94,6 +121,29 @@ function ProfessionalForm({ professional, services }: FormProps) {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <FormAlert message={formError} />
+      {photoFailed && (
+        <FormAlert message="Profissional cadastrado, mas a foto não foi enviada. Tente adicionar a foto de novo." />
+      )}
+
+      {professional ? (
+        <PhotoPicker
+          name={name || professional.name}
+          url={professional.avatarUrl}
+          onPick={async (image) => {
+            await photo.mutateAsync({ id: professional.id, image })
+            setPhotoFailed(false)
+          }}
+          onRemove={() => photo.mutateAsync({ id: professional.id, image: null })}
+        />
+      ) : (
+        <PhotoPicker
+          name={name}
+          url={preview}
+          onPick={async (image) => setPendingPhoto(image)}
+          onRemove={async () => setPendingPhoto(null)}
+          busy={submitting && Boolean(pendingPhoto)}
+        />
+      )}
 
       <TextField
         label="Nome"
@@ -148,29 +198,17 @@ function ProfessionalForm({ professional, services }: FormProps) {
               const checked = serviceIds.includes(service.id)
               return (
                 <li key={service.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-zinc-50">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggle(service.id)}
-                      className="peer sr-only"
-                    />
-                    <span
-                      className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 ${
-                        checked ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 bg-white'
-                      }`}
-                      aria-hidden
-                    >
-                      {checked && <Check className="size-4" strokeWidth={3} />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-zinc-900">
+                  <CheckRow
+                    checked={checked}
+                    onChange={() => toggle(service.id)}
+                    label={
+                      <>
                         {service.name}
                         {!service.active && <span className="text-zinc-500"> (desativado)</span>}
-                      </span>
-                      <span className="block text-sm text-zinc-500">{formatDuration(service.durationMinutes)}</span>
-                    </span>
-                  </label>
+                      </>
+                    }
+                    detail={formatDuration(service.durationMinutes)}
+                  />
                 </li>
               )
             })}
@@ -194,4 +232,19 @@ function ProfessionalForm({ professional, services }: FormProps) {
       </div>
     </form>
   )
+}
+
+/** A temporary address to show a photo that hasn't been sent yet. */
+function usePreviewUrl(image: Blob | null) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!image) {
+      setUrl(null)
+      return
+    }
+    const objectUrl = URL.createObjectURL(image)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [image])
+  return url
 }

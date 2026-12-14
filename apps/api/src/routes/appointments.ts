@@ -29,7 +29,7 @@ const clientAppointmentSelect = {
   status: true,
   priceCents: true,
   service: { select: { id: true, name: true, durationMinutes: true } },
-  professional: { select: { id: true, name: true } },
+  professional: { select: { id: true, name: true, avatarUrl: true } },
   establishment: {
     select: { name: true, slug: true, logoUrl: true, address: true, city: true, state: true, timezone: true },
   },

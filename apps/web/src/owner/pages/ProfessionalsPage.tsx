@@ -1,4 +1,5 @@
 import { AlertCircle, Users } from 'lucide-react'
+import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { formatPhone } from '../../lib/phone'
@@ -38,26 +39,13 @@ export function ProfessionalsPage() {
   )
 }
 
-function Avatar({ name, muted }: { name: string; muted?: boolean }) {
-  return (
-    <div
-      className={`flex size-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold ${
-        muted ? 'bg-zinc-100 text-zinc-400' : 'bg-zinc-200 text-zinc-700'
-      }`}
-      aria-hidden
-    >
-      {name.charAt(0).toUpperCase()}
-    </div>
-  )
-}
-
 function ProfessionalRow({ professional }: { professional: Professional }) {
   const services = professional.services.filter((s) => s.active)
 
   return (
     <ListRow to={`/painel/equipe/${professional.id}`}>
       <div className="flex items-center gap-3">
-        <Avatar name={professional.name} muted={!professional.active} />
+        <Avatar name={professional.name} url={professional.avatarUrl} size="size-11" muted={!professional.active} />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className={`truncate font-medium ${professional.active ? 'text-zinc-900' : 'text-zinc-500'}`}>

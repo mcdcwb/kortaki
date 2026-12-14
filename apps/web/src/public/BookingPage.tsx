@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { AddToCalendarButton } from '../client/AddToCalendarButton'
+import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
@@ -224,17 +225,6 @@ function ServiceStep({ services, onPick }: { services: PublicService[]; onPick: 
 
 // ─── 2. Professional ─────────────────────────────────────
 
-function Initial({ name }: { name: string }) {
-  return (
-    <div
-      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-lg font-semibold text-zinc-700"
-      aria-hidden
-    >
-      {name.charAt(0).toUpperCase()}
-    </div>
-  )
-}
-
 type ProfessionalStepProps = {
   data: PublicPage
   service: PublicService
@@ -265,7 +255,7 @@ function ProfessionalStep({ data, service, onPick }: ProfessionalStepProps) {
         {professionals.map((pro) => (
           <li key={pro.id}>
             <button type="button" onClick={() => onPick(pro.id)} className={rowClass}>
-              <Initial name={pro.name} />
+              <Avatar name={pro.name} url={pro.avatarUrl} size="size-11" />
               <p className="min-w-0 flex-1 font-medium text-zinc-900">{pro.name}</p>
               <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
             </button>

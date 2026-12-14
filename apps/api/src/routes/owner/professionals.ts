@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { HttpError } from '../../lib/http-error.js'
 import { isForeignKeyViolation, prisma } from '../../lib/prisma.js'
+import { deleteImage, saveImage } from '../../lib/storage.js'
+import { uploadImage } from '../../lib/upload.js'
 import { optionalPhone } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
@@ -59,12 +61,14 @@ async function ensureOwnedServices(serviceIds: string[], establishmentId: string
   }
 }
 
+/** 404 if the professional is from another establishment; returns the current photo. */
 async function ensureOwnedProfessional(id: string, establishmentId: string) {
   const professional = await prisma.professional.findFirst({
     where: { id, establishmentId },
-    select: { id: true },
+    select: { avatarUrl: true },
   })
   if (!professional) throw new HttpError(404, 'Profissional não encontrado')
+  return professional
 }
 
 professionalsRouter.get('/', async (req, res) => {
@@ -131,7 +135,7 @@ professionalsRouter.patch('/:id', async (req, res) => {
 // the history). In that case the owner deactivates them instead.
 professionalsRouter.delete('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
-  await ensureOwnedProfessional(req.params.id, establishmentId)
+  const { avatarUrl } = await ensureOwnedProfessional(req.params.id, establishmentId)
 
   try {
     await prisma.professional.delete({ where: { id: req.params.id } })
@@ -144,6 +148,41 @@ professionalsRouter.delete('/:id', async (req, res) => {
     }
     throw error
   }
+  await deleteImage(avatarUrl) // only once the professional is really gone
 
   res.status(204).end()
+})
+
+// ─── Profile photo ───────────────────────────────────────
+
+// Send the file as multipart/form-data, in a field named "image"
+professionalsRouter.post('/:id/avatar', uploadImage, async (req, res) => {
+  const establishmentId = getEstablishmentId(req)
+  const { id } = req.params as { id: string } // multer in front hides the type of :id
+  const current = await ensureOwnedProfessional(id, establishmentId)
+  if (!req.file) throw new HttpError(400, 'Envie uma imagem')
+
+  const avatarUrl = await saveImage(req.file.buffer)
+  const professional = await prisma.professional.update({
+    where: { id },
+    data: { avatarUrl },
+    select: professionalSelect,
+  })
+  await deleteImage(current.avatarUrl)
+
+  res.json({ professional })
+})
+
+professionalsRouter.delete('/:id/avatar', async (req, res) => {
+  const establishmentId = getEstablishmentId(req)
+  const current = await ensureOwnedProfessional(req.params.id, establishmentId)
+
+  const professional = await prisma.professional.update({
+    where: { id: req.params.id },
+    data: { avatarUrl: null },
+    select: professionalSelect,
+  })
+  await deleteImage(current.avatarUrl)
+
+  res.json({ professional })
 })

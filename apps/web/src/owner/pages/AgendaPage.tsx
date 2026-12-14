@@ -1,6 +1,7 @@
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { Avatar } from '../../components/Avatar'
 import { FormAlert } from '../../components/FormAlert'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
@@ -279,9 +280,15 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
               </span>
             )}
           </div>
-          <p className="text-sm text-zinc-600">
-            {a.service.name}
-            {showProfessional && <> · {a.professional.name}</>}
+          <p className="flex items-center gap-1.5 text-sm text-zinc-600">
+            <span className="min-w-0 truncate">{a.service.name}</span>
+            {showProfessional && (
+              <>
+                <span aria-hidden>·</span>
+                <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-5" textSize="text-[0.625rem]" />
+                <span className="shrink-0">{a.professional.name}</span>
+              </>
+            )}
           </p>
           {a.client.phone && !cancelled && (
             <a
