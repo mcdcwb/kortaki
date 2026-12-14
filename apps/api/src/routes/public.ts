@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { establishmentManifest } from '../lib/app-manifest.js'
+import { PAGE_SIZE, pageQuery, publicReviewSelect, ratingSummary, toPublicReview } from '../lib/reviews.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { readWeek } from '../lib/business-hours.js'
 import { HttpError } from '../lib/http-error.js'
@@ -36,10 +37,13 @@ async function findBySlug(slug: string) {
   return establishment
 }
 
+/** How many reviews the page shows; the others are in "Ver todas". */
+const LATEST_REVIEWS = 3
+
 publicRouter.get('/establishments/:slug', async (req, res) => {
   const { id, timezone, ...establishment } = await findBySlug(req.params.slug)
 
-  const [businessHours, services, professionals] = await Promise.all([
+  const [businessHours, services, professionals, rating, latestReviews] = await Promise.all([
     readWeek(id),
     // Only services that someone active can do (the others can't be booked)
     prisma.service.findMany({
@@ -59,6 +63,13 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
       select: { id: true, name: true, avatarUrl: true },
       orderBy: { name: 'asc' },
     }),
+    ratingSummary(id),
+    prisma.review.findMany({
+      where: { establishmentId: id },
+      select: publicReviewSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: LATEST_REVIEWS,
+    }),
   ])
 
   const { today, lastDay } = bookingWindow(timezone, new Date())
@@ -71,8 +82,34 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
       professionalIds: professionals.map((p) => p.id),
     })),
     professionals,
+    rating,
+    latestReviews: latestReviews.map(toPublicReview),
     // The days the client can choose, in the establishment's time zone
     bookingWindow: { firstDay: today.date, lastDay },
+  })
+})
+
+/** Every review of the business, most recent first, 20 per page. */
+publicRouter.get('/establishments/:slug/reviews', async (req, res) => {
+  const { page } = pageQuery.parse(req.query)
+  const { id, name, slug } = await findBySlug(req.params.slug)
+
+  const [rating, reviews] = await Promise.all([
+    ratingSummary(id),
+    prisma.review.findMany({
+      where: { establishmentId: id },
+      select: publicReviewSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ])
+
+  res.json({
+    establishment: { name, slug },
+    rating,
+    reviews: reviews.map(toPublicReview),
+    hasMore: page * PAGE_SIZE < rating.count,
   })
 })
 

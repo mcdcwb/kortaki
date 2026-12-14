@@ -10,6 +10,7 @@ import { ownerRouter } from './routes/owner/index.js'
 import { publicRouter } from './routes/public.js'
 import { pushRouter } from './routes/push.js'
 import { remindersRouter } from './routes/reminders.js'
+import { reviewsRouter } from './routes/reviews.js'
 
 export const app = express()
 
@@ -38,6 +39,7 @@ app.use('/favorites', favoritesRouter)
 app.use('/push', pushRouter)
 app.use('/reminders', remindersRouter)
 app.use('/calendar', calendarRouter)
+app.use('/reviews', reviewsRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Rota não encontrada' })

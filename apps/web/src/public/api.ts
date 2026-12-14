@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ReviewView } from '../components/ReviewItem'
 import { apiRequest } from '../lib/api'
 import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest } from '../lib/use-authed-request'
@@ -42,8 +43,34 @@ export type PublicPage = {
   businessHours: BusinessDay[]
   services: PublicService[]
   professionals: PublicProfessional[]
+  /** Average stars (null without reviews) and how many */
+  rating: RatingSummary
+  /** The 3 most recent reviews */
+  latestReviews: PublicReview[]
   /** Days open for booking, e.g. "2026-12-07" to "2027-01-05" */
   bookingWindow: { firstDay: string; lastDay: string }
+}
+
+export type RatingSummary = { average: number | null; count: number }
+
+export type PublicReview = ReviewView & { repliedAt: string | null }
+
+type ReviewsPage = {
+  establishment: { name: string; slug: string }
+  rating: RatingSummary
+  reviews: PublicReview[]
+  hasMore: boolean
+}
+
+/** Every review of the business, 20 at a time ("Carregar mais"). */
+export function usePublicReviews(slug: string) {
+  return useInfiniteQuery({
+    queryKey: ['public', 'reviews', slug],
+    queryFn: ({ pageParam }) =>
+      apiRequest<ReviewsPage>(`/public/establishments/${encodeURIComponent(slug)}/reviews?page=${pageParam}`),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.length + 1 : undefined),
+  })
 }
 
 export function usePublicPage(slug: string) {

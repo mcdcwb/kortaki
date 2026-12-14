@@ -63,9 +63,14 @@ ownerAppointmentsRouter.patch('/:id', async (req, res) => {
 
   const appointment = await prisma.appointment.findFirst({
     where: { id: req.params.id, establishmentId },
-    select: { id: true, status: true, startsAt: true, endsAt: true },
+    select: { id: true, status: true, startsAt: true, endsAt: true, review: { select: { id: true } } },
   })
   if (!appointment) throw new HttpError(404, 'Agendamento não encontrado')
+
+  // Otherwise switching to "não compareceu" would be a way to remove a review
+  if (appointment.review && status !== 'COMPLETED') {
+    throw new HttpError(400, 'Este atendimento já foi avaliado pelo cliente e não pode mais ser alterado.')
+  }
 
   const now = new Date()
 

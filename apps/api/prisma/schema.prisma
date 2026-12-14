@@ -43,6 +43,7 @@ model User {
   establishment     Establishment? // quando role = OWNER (um estabelecimento por dono)
   appointments      Appointment[] // quando role = CLIENT
   favorites         Favorite[] // quando role = CLIENT
+  reviews           Review[] // quando role = CLIENT
   pushSubscriptions PushSubscription[] // aparelhos que recebem lembretes
 
   @@map("users")
@@ -78,6 +79,7 @@ model Establishment {
   appointments  Appointment[]
   favoritedBy   Favorite[]
   contacts      EstablishmentContact[]
+  reviews       Review[]
 
   @@map("establishments")
 }
@@ -188,6 +190,7 @@ model Appointment {
   client        User          @relation(fields: [clientId], references: [id], onDelete: Restrict)
   professional  Professional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
   service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  review        Review?
 
   @@index([establishmentId, startsAt])
   @@index([professionalId, startsAt])
@@ -209,6 +212,31 @@ model Favorite {
   @@id([userId, establishmentId]) // o mesmo estabelecimento só uma vez por cliente
   @@index([establishmentId])
   @@map("favorites")
+}
+
+// ─── Avaliações ──────────────────────────────────────────
+// O cliente avalia um atendimento CONCLUÍDO (uma avaliação por agendamento,
+// até 30 dias depois). O dono pode responder, mas não apagar.
+
+model Review {
+  id              String    @id @default(uuid())
+  appointmentId   String    @unique @map("appointment_id") // uma avaliação por agendamento
+  establishmentId String    @map("establishment_id")
+  clientId        String    @map("client_id")
+  rating          Int // 1 a 5 estrelas
+  comment         String? // até 500 caracteres
+  reply           String? // resposta do dono
+  repliedAt       DateTime? @map("replied_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  appointment   Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  client        User          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([establishmentId, createdAt])
+  @@index([clientId])
+  @@map("reviews")
 }
 
 // ─── Notificações ────────────────────────────────────────

@@ -16,6 +16,7 @@ import { OwnerLayout } from './owner/OwnerLayout'
 import { AgendaPage } from './owner/pages/AgendaPage'
 import { BusinessHoursPage } from './owner/pages/BusinessHoursPage'
 import { BusinessSettingsPage } from './owner/pages/BusinessSettingsPage'
+import { OwnerReviewsPage } from './owner/pages/ReviewsPage'
 import { ProfessionalFormPage } from './owner/pages/ProfessionalFormPage'
 import { ProfessionalsPage } from './owner/pages/ProfessionalsPage'
 import { ServiceFormPage } from './owner/pages/ServiceFormPage'
@@ -26,6 +27,7 @@ import { RegisterBusinessPage, RegisterClientPage } from './pages/RegisterPages'
 import { BookingPage } from './public/BookingPage'
 import { EstablishmentApp } from './public/EstablishmentApp'
 import { EstablishmentPage } from './public/EstablishmentPage'
+import { ReviewsPage } from './public/ReviewsPage'
 
 export default function App() {
   return (
@@ -70,6 +72,7 @@ export default function App() {
               <Route path="ajustes" element={<SettingsPage />} />
               <Route path="ajustes/negocio" element={<BusinessSettingsPage />} />
               <Route path="ajustes/horarios" element={<BusinessHoursPage />} />
+              <Route path="ajustes/avaliacoes" element={<OwnerReviewsPage />} />
             </Route>
 
             {/* Establishment's public page and booking (the app's own pages above win over a slug) */}
@@ -77,6 +80,7 @@ export default function App() {
             <Route path="/:slug" element={<EstablishmentApp />}>
               <Route index element={<ClientMenuIfLoggedIn><EstablishmentPage /></ClientMenuIfLoggedIn>} />
               <Route path="agendar" element={<ClientMenuIfLoggedIn><BookingPage /></ClientMenuIfLoggedIn>} />
+              <Route path="avaliacoes" element={<ClientMenuIfLoggedIn><ReviewsPage /></ClientMenuIfLoggedIn>} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

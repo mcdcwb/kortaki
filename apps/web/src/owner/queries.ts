@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest as useOwnerRequest } from '../lib/use-authed-request'
 
@@ -308,5 +308,54 @@ export function useSetAppointmentStatus() {
     mutationFn: ({ id, status }: { id: string; status: 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' }) =>
       request<{ appointment: OwnerAppointment }>(`/owner/appointments/${id}`, { method: 'PATCH', body: { status } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: appointmentsKey }),
+  })
+}
+
+// ─── Reviews ─────────────────────────────────────────────
+
+export type OwnerReview = {
+  id: string
+  rating: number
+  comment: string | null
+  reply: string | null
+  repliedAt: string | null
+  createdAt: string
+  /** Full name (the public page shows only "Lucas A.") */
+  clientName: string
+  clientAvatarUrl: string | null
+  serviceName: string
+  appointmentStartsAt: string
+}
+
+type OwnerReviewsPage = {
+  summary: { average: number | null; count: number }
+  reviews: OwnerReview[]
+  hasMore: boolean
+}
+
+const reviewsKey = ['owner', 'reviews']
+
+/** Average and reviews, 20 at a time ("Carregar mais"). */
+export function useOwnerReviews() {
+  const request = useOwnerRequest()
+  return useInfiniteQuery({
+    queryKey: reviewsKey,
+    queryFn: ({ pageParam }) => request<OwnerReviewsPage>(`/owner/reviews?page=${pageParam}`),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.length + 1 : undefined),
+  })
+}
+
+/** Replies to a review (the first time) or edits the reply. */
+export function useReplyReview() {
+  const request = useOwnerRequest()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reply }: { id: string; reply: string }) =>
+      request(`/owner/reviews/${id}/reply`, { method: 'PUT', body: { reply } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: reviewsKey })
+      queryClient.invalidateQueries({ queryKey: ['public'] })
+    },
   })
 }

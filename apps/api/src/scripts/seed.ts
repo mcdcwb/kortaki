@@ -11,6 +11,7 @@ Dados de demonstração criados!
 
   Página:        /${result.slug}
   Agendamentos:  ${result.appointments} (${result.upcoming} próximos)
+  Avaliações:    ${result.reviews}
 
   Dono:          ${DEMO_OWNER_EMAIL} / ${DEMO_PASSWORD}
   Cliente:       ${DEMO_CLIENT_EMAIL} / ${DEMO_PASSWORD}

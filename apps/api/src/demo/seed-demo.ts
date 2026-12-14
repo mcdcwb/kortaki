@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { AppointmentStatus, PrismaClient } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password.js'
 import { addDays, minutesToTime, nowInZone, timeToMinutes, weekdayOf, zonedToUtc } from '../lib/timezone.js'
@@ -282,8 +283,11 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
 
   giveSomeToMainClient(planned, now)
 
+  // Ids made here, so the reviews below can point to the bookings
+  const appointmentIds = planned.map(() => randomUUID())
   await prisma.appointment.createMany({
-    data: planned.map((p) => ({
+    data: planned.map((p, i) => ({
+      id: appointmentIds[i],
       establishmentId: establishment.id,
       clientId: clients[p.client].id,
       professionalId: professionalIds[p.professional],
@@ -297,10 +301,26 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
     })),
   })
 
+  // ─── Reviews of past services ───
+  const reviews = planReviews(planned, now)
+  await prisma.review.createMany({
+    data: reviews.map((r) => ({
+      appointmentId: appointmentIds[r.index],
+      establishmentId: establishment.id,
+      clientId: clients[planned[r.index].client].id,
+      rating: r.rating,
+      comment: r.comment,
+      reply: r.reply,
+      repliedAt: r.repliedAt,
+      createdAt: r.createdAt,
+    })),
+  })
+
   return {
     slug: DEMO_SLUG,
     clients: clients.length,
     appointments: planned.length,
+    reviews: reviews.length,
     upcoming: planned.filter((p) => p.endsAt > now && p.status === 'CONFIRMED').length,
   }
 }
@@ -353,4 +373,102 @@ function giveSomeToMainClient(planned: Planned[], now: Date) {
   pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -5)
   pastFind((p) => p.status === 'CANCELLED')
   pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -15)
+}
+
+// ─── Reviews ─────────────────────────────────────────────
+
+/** Mostly good, a few bad ones (with a reply from the owner). */
+const RATING_WEIGHTS = [
+  { rating: 5, weight: 55 },
+  { rating: 4, weight: 27 },
+  { rating: 3, weight: 10 },
+  { rating: 2, weight: 5 },
+  { rating: 1, weight: 3 },
+]
+
+const COMMENTS: Record<number, string[]> = {
+  5: [
+    'Melhor barbearia de Curitiba! Atendimento nota 10.',
+    'Corte impecável, saí de lá outro homem. Recomendo demais.',
+    'Ambiente top, café bom e o barbeiro super caprichoso.',
+    'Pontuais e atenciosos. Já marquei o próximo.',
+    'A barba ficou perfeita, toalha quente faz toda a diferença.',
+    'Levei meu filho e ele adorou. Muito paciente com criança.',
+  ],
+  4: [
+    'Gostei bastante do corte, só esperei uns 10 minutos.',
+    'Bom atendimento e preço justo.',
+    'Ficou muito bom, voltarei com certeza.',
+    'Ótimo serviço, só achei o lugar um pouco barulhento.',
+  ],
+  3: ['Corte ok, mas ficou um pouco diferente do que pedi.', 'Atendimento bom, mas atrasou para começar.'],
+  2: ['Esperei mais de 20 minutos além do horário marcado.', 'A barba ficou irregular de um lado.'],
+  1: ['Cheguei no horário e não tinha ninguém para me atender.'],
+}
+
+const REPLIES: Record<number, string[]> = {
+  5: ['Valeu demais pela confiança! Te esperamos na próxima.', 'Obrigado! Ficamos felizes que gostou.'],
+  4: ['Obrigado pelo retorno! Vamos melhorar esse detalhe.', 'Valeu! Até a próxima.'],
+  3: ['Obrigado pelo retorno. Na próxima, fale com o barbeiro durante o corte que a gente ajusta na hora.'],
+  2: ['Sentimos muito pelo atraso. Já reorganizamos a agenda para não acontecer de novo.'],
+  1: ['Pedimos desculpas! Entre em contato pelo WhatsApp que vamos resolver e oferecer um corte por nossa conta.'],
+}
+
+type PlannedReview = {
+  index: number // in the planned list
+  rating: number
+  comment: string | null
+  reply: string | null
+  repliedAt: Date | null
+  createdAt: Date
+}
+
+/**
+ * About 1 in 7 completed services gets a review. The demo client reviewed an
+ * older visit (with a reply) and still has the most recent one to review,
+ * so the "Como foi seu atendimento?" card shows on their home.
+ */
+function planReviews(planned: Planned[], now: Date): PlannedReview[] {
+  const random = createRandom(20261214) // its own sequence: doesn't change the bookings
+  const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)]
+  const hours = (date: Date, h: number) => new Date(Math.min(now.getTime(), date.getTime() + h * 3_600_000))
+
+  const reviews: PlannedReview[] = []
+  const mainClientVisits = planned
+    .map((p, index) => ({ p, index }))
+    .filter(({ p }) => p.client === 0 && p.status === 'COMPLETED')
+    .sort((a, b) => a.p.startsAt.getTime() - b.p.startsAt.getTime())
+
+  planned.forEach((p, index) => {
+    if (p.status !== 'COMPLETED' || p.client === 0 || random() >= 0.15) return
+    const rating = pickWeighted(RATING_WEIGHTS, random).rating
+    const comment = random() < 0.7 ? pick(COMMENTS[rating]) : null
+    // The owner always answers the bad ones and about half of the others
+    const replied = rating <= 3 || random() < 0.45
+    const createdAt = hours(p.endsAt, 1 + Math.floor(random() * 30))
+    reviews.push({
+      index,
+      rating,
+      comment,
+      reply: replied ? pick(REPLIES[rating]) : null,
+      repliedAt: replied ? hours(createdAt, 2 + Math.floor(random() * 20)) : null,
+      createdAt,
+    })
+  })
+
+  // The demo client's oldest completed visit (the newest one stays waiting for a review)
+  if (mainClientVisits.length >= 2) {
+    const { p, index } = mainClientVisits[0]
+    const createdAt = hours(p.endsAt, 3)
+    reviews.push({
+      index,
+      rating: 5,
+      comment: 'O Rafael manda muito bem no degradê. Ambiente tranquilo e pontual.',
+      reply: 'Valeu, Lucas! Te esperamos na próxima.',
+      repliedAt: hours(createdAt, 5),
+      createdAt,
+    })
+  }
+
+  return reviews
 }

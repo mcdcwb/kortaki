@@ -38,6 +38,19 @@ describe('dados de demonstração', () => {
     expect(mine.body.past).toHaveLength(3)
     expect(mine.body.past.map((a: { status: string }) => a.status)).toContain('CANCELLED')
 
+    // Avaliações variadas, algumas respondidas; uma é do cliente demo, e o
+    // atendimento concluído mais recente dele ainda espera avaliação
+    expect(page.body.rating.count).toBe(result.reviews)
+    expect(result.reviews).toBeGreaterThan(20)
+    const all = await prisma.review.findMany({ select: { rating: true, reply: true } })
+    expect(new Set(all.map((r) => r.rating)).size).toBeGreaterThanOrEqual(3)
+    expect(all.some((r) => r.reply)).toBe(true)
+    expect(all.some((r) => !r.reply)).toBe(true)
+    const reviewed = mine.body.past.filter((a: { review: unknown }) => a.review)
+    expect(reviewed).toHaveLength(1)
+    const pending = await api().get('/reviews/pending').set(bearer(clientToken)).expect(200)
+    expect(pending.body.appointment).not.toBeNull()
+
     expect(result.appointments).toBeGreaterThan(200)
     expect(result.upcoming).toBeGreaterThan(30)
   })

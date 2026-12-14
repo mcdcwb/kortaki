@@ -1,4 +1,5 @@
-import { ChevronRight, Heart, Store } from 'lucide-react'
+import { ChevronRight, Heart, Star, Store } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
 import { Avatar } from '../../components/Avatar'
@@ -6,8 +7,16 @@ import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { AppointmentCard } from '../AppointmentCard'
 import { ClientHeader } from '../ClientHeader'
 import { EstablishmentLogo } from '../EstablishmentLogo'
+import { ReviewSheet } from '../ReviewSheet'
+import { dayInZone, formatDayLong } from '../../lib/format'
 import { FavoriteButton } from '../FavoriteButton'
-import { type FavoriteEstablishment, useFavorites, useMyAppointments, useRecentEstablishments } from '../queries'
+import {
+  type FavoriteEstablishment,
+  useFavorites,
+  useMyAppointments,
+  usePendingReview,
+  useRecentEstablishments,
+} from '../queries'
 
 export function HomePage() {
   const { user } = useAuth()
@@ -24,10 +33,57 @@ export function HomePage() {
         }
       />
 
+      <ReviewPrompt />
       <NextAppointment />
       <Favorites />
       <RecentPlaces />
     </>
+  )
+}
+
+/** "Como foi seu atendimento na ...?" for the latest completed visit not reviewed yet. */
+function ReviewPrompt() {
+  const { data } = usePendingReview()
+  const [rating, setRating] = useState(0)
+  const appointment = data?.appointment
+  if (!appointment) return null
+
+  const e = appointment.establishment
+  const day = formatDayLong(dayInZone(appointment.startsAt, e.timezone))
+
+  return (
+    <section className="mb-8 rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+      <div className="flex items-center gap-3">
+        <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} size="size-10" />
+        <div className="min-w-0">
+          <h2 className="font-semibold text-zinc-900">Como foi seu atendimento na {e.name}?</h2>
+          <p className="text-sm text-zinc-500 first-letter:uppercase">
+            {appointment.service.name} com {appointment.professional.name} · {day}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex justify-center gap-1" aria-label="Toque para dar sua nota">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => setRating(n)}
+            aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'}`}
+            className="rounded-lg p-1.5 active:scale-95"
+          >
+            <Star className="size-8 fill-white text-zinc-300" aria-hidden />
+          </button>
+        ))}
+      </div>
+      <ReviewSheet
+        open={rating > 0}
+        onClose={() => setRating(0)}
+        appointmentId={appointment.id}
+        establishmentName={e.name}
+        subtitle={`${appointment.service.name} com ${appointment.professional.name}`}
+        initialRating={rating}
+      />
+    </section>
   )
 }
 

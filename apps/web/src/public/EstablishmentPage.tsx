@@ -1,10 +1,12 @@
-import { ChevronDown, ChevronRight, Clock, Store } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, Star, Store } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { FAVORITE_AFTER_LOGIN, FavoriteButton } from '../client/FavoriteButton'
 import { useToggleFavorite } from '../client/queries'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
+import { ReviewItem } from '../components/ReviewItem'
+import { formatRating, reviewCountLabel } from '../components/Stars'
 import { ApiError } from '../lib/api'
 import { formatDuration, formatPrice, weekdayOfDay } from '../lib/format'
 import { usePublicPage, type BusinessDay, type PublicPage } from './api'
@@ -75,6 +77,7 @@ function Page({ data }: { data: PublicPage }) {
         </div>
 
         <h1 className="mt-3 text-2xl font-semibold text-zinc-900">{e.name}</h1>
+        <RatingLine rating={data.rating} />
         {e.description && <p className="mt-1 whitespace-pre-line text-zinc-600">{e.description}</p>}
 
         <ContactInfo establishment={e} />
@@ -92,9 +95,56 @@ function Page({ data }: { data: PublicPage }) {
 
         <WeekHours days={data.businessHours} today={weekdayOfDay(data.bookingWindow.firstDay)} />
 
+        <ReviewsSection data={data} />
+
         <ClientFooter slug={e.slug} />
       </div>
     </>
+  )
+}
+
+/** "★ 4,8 · 23 avaliações" under the name; jumps to the "Avaliações" section. */
+function RatingLine({ rating }: { rating: PublicPage['rating'] }) {
+  if (rating.count === 0 || rating.average === null) return null
+  return (
+    <a href="#avaliacoes" className="mt-1 inline-flex items-center gap-1.5 text-sm text-zinc-700 hover:underline">
+      <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden />
+      <span className="font-semibold text-zinc-900">{formatRating(rating.average)}</span>
+      <span className="text-zinc-500">· {reviewCountLabel(rating.count)}</span>
+    </a>
+  )
+}
+
+/** The latest reviews and "Ver todas". */
+function ReviewsSection({ data }: { data: PublicPage }) {
+  const { rating, latestReviews, establishment } = data
+  if (rating.count === 0 || rating.average === null) return null
+
+  return (
+    <section id="avaliacoes" className="mt-8 scroll-mt-6">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+          <Star className="size-5 fill-amber-400 text-amber-400" aria-hidden />
+          Avaliações
+          <span className="text-base font-normal text-zinc-500">
+            {formatRating(rating.average)} · {reviewCountLabel(rating.count)}
+          </span>
+        </h2>
+      </div>
+      <div className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+        {latestReviews.map((review) => (
+          <ReviewItem key={review.id} review={review} />
+        ))}
+      </div>
+      {rating.count > latestReviews.length && (
+        <Link
+          to={`/${establishment.slug}/avaliacoes`}
+          className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 bg-white text-sm font-semibold text-zinc-900 hover:bg-zinc-50"
+        >
+          Ver todas as {reviewCountLabel(rating.count)}
+        </Link>
+      )}
+    </section>
   )
 }
 

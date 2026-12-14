@@ -4,6 +4,7 @@ import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { calendarPath } from '../lib/calendar.js'
 import { HttpError } from '../lib/http-error.js'
 import { isOverlapViolation, prisma } from '../lib/prisma.js'
+import { canStillReview } from '../lib/reviews.js'
 import { isValidDate, timeToMinutes, zonedToUtc } from '../lib/timezone.js'
 import { timeField } from '../lib/validation.js'
 import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
@@ -33,6 +34,7 @@ const clientAppointmentSelect = {
   establishment: {
     select: { name: true, slug: true, logoUrl: true, address: true, city: true, state: true, timezone: true },
   },
+  review: { select: { id: true, rating: true, comment: true, reply: true, repliedAt: true } },
 } as const
 
 /** Adds the link of the .ics file ("Adicionar à agenda"). */
@@ -71,7 +73,11 @@ appointmentsRouter.get('/', async (req, res) => {
     }),
   ])
 
-  res.json({ upcoming: upcoming.map(withCalendar), past })
+  res.json({
+    upcoming: upcoming.map(withCalendar),
+    // "Avaliar" (or editing the review) only while it can still be done
+    past: past.map((appointment) => ({ ...appointment, canReview: canStillReview(appointment, now) })),
+  })
 })
 
 /** Places where the client has booked, most recently used first, without repeats. */

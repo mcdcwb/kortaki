@@ -67,14 +67,21 @@ kortaki/
 - Horário de funcionamento: dias da semana, abertura, fechamento e intervalo
 - Dados do estabelecimento: nome, endereço, logo, capa, slug
 
+### Já feito depois da primeira versão
+- App instalado por estabelecimento: instalando a partir de /:slug, o ícone tem o nome
+  e o logo do estabelecimento e abre direto na página dele (manifesto em
+  /manifests/:slug, que a Vercel repassa para a API). Cores próprias ainda não.
+- Avaliações: o cliente avalia um agendamento CONCLUÍDO (1 a 5 estrelas, comentário
+  opcional de até 500 caracteres), uma vez por agendamento, até 30 dias depois; pode
+  editar (dentro dos 30 dias) ou apagar. O dono responde (e edita a resposta), mas não
+  apaga avaliações nem tira o "Concluído" de um atendimento já avaliado.
+
 ## Depois (NÃO fazer agora)
 
 - Pagamento online com cartão
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)
-- App instalado com nome, logo e cores de cada estabelecimento
 - Login por código no celular
 - Assistente com IA (conversa por áudio)
 - Lista de vários estabelecimentos com busca
 - Busca de estabelecimentos com mapa, pelos mais próximos do usuário, com filtros por
   distância, preço e tipo (barbearia, cabeleireiro, manicure etc.)
-- Sistema de avaliação de estabelecimentos

@@ -24,6 +24,18 @@ export type ClientAppointment = {
   }
   /** .ics file for "Adicionar à agenda" (only on upcoming bookings) */
   calendarPath?: string
+  /** The client's review of this booking, if any */
+  review: OwnReview | null
+  /** History: can still review (or edit the review) — completed, up to 30 days after */
+  canReview?: boolean
+}
+
+export type OwnReview = {
+  id: string
+  rating: number
+  comment: string | null
+  reply: string | null
+  repliedAt: string | null
 }
 
 export type RecentEstablishment = {
@@ -155,5 +167,58 @@ export function useToggleFavorite() {
       if (context?.previous) queryClient.setQueryData(favoritesKey, context.previous)
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: favoritesKey }),
+  })
+}
+
+// ─── Reviews ─────────────────────────────────────────────
+
+/** The latest completed visit not reviewed yet (card on "Início"). */
+export type PendingReview = {
+  id: string
+  startsAt: string
+  endsAt: string
+  service: { name: string }
+  professional: { name: string; avatarUrl: string | null }
+  establishment: { name: string; slug: string; logoUrl: string | null; timezone: string }
+}
+
+const pendingReviewKey = ['client', 'pending-review']
+
+export function usePendingReview() {
+  const request = useAuthedRequest()
+  return useQuery({
+    queryKey: pendingReviewKey,
+    queryFn: () => request<{ appointment: PendingReview | null }>('/reviews/pending'),
+  })
+}
+
+export type ReviewInput = { rating: number; comment: string }
+
+/** Creates, edits or deletes the review; then refreshes the lists and the business's page. */
+export function useSaveReview() {
+  const request = useAuthedRequest()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (
+      action:
+        | { kind: 'create'; appointmentId: string; data: ReviewInput }
+        | { kind: 'update'; reviewId: string; data: ReviewInput }
+        | { kind: 'delete'; reviewId: string },
+    ) => {
+      if (action.kind === 'create') {
+        return request('/reviews', { method: 'POST', body: { appointmentId: action.appointmentId, ...action.data } })
+      }
+      if (action.kind === 'update') {
+        return request(`/reviews/${action.reviewId}`, { method: 'PATCH', body: action.data })
+      }
+      return request(`/reviews/${action.reviewId}`, { method: 'DELETE' })
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: appointmentsKey })
+      queryClient.invalidateQueries({ queryKey: pendingReviewKey })
+      queryClient.invalidateQueries({ queryKey: ['public', 'page'] })
+      queryClient.invalidateQueries({ queryKey: ['public', 'reviews'] })
+    },
   })
 }

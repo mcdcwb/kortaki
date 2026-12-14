@@ -1,13 +1,15 @@
-import { CalendarDays, History, X } from 'lucide-react'
+import { CalendarDays, History, Star, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { FormAlert } from '../../components/FormAlert'
+import { Stars } from '../../components/Stars'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { AddToCalendarButton } from '../AddToCalendarButton'
 import { AppointmentCard } from '../AppointmentCard'
 import { useCancelAppointment, useMyAppointments, type ClientAppointment } from '../queries'
 import { ClientHeader } from '../ClientHeader'
+import { ReviewSheet } from '../ReviewSheet'
 
 /** Address of one booking on this screen, e.g. /agendamentos#agendamento-123 (used by the reminders). */
 const anchorOf = (id: string) => `agendamento-${id}`
@@ -76,7 +78,7 @@ export function AppointmentsPage() {
               <div className="space-y-3">
                 {data.past.map((a) => (
                   <div key={a.id} id={anchorOf(a.id)} className={highlightClass(a.id)}>
-                    <AppointmentCard appointment={a} past />
+                    <PastCard appointment={a} />
                   </div>
                 ))}
               </div>
@@ -169,5 +171,55 @@ function UpcomingCard({ appointment, onCancelled }: { appointment: ClientAppoint
         </div>
       )}
     </div>
+  )
+}
+
+/** History: completed visits get "Avaliar" (or the stars given, to edit). */
+function PastCard({ appointment }: { appointment: ClientAppointment }) {
+  const [reviewing, setReviewing] = useState(false)
+  const { review, canReview } = appointment
+  const showReview = appointment.status === 'COMPLETED' && Boolean(review || canReview)
+
+  return (
+    <>
+      <AppointmentCard
+        appointment={appointment}
+        past
+        actions={
+          showReview &&
+          (review ? (
+            <button
+              type="button"
+              onClick={() => setReviewing(true)}
+              disabled={!canReview}
+              aria-label={canReview ? `Sua nota: ${review.rating} de 5. Editar avaliação` : undefined}
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-300 text-sm font-semibold text-zinc-900 hover:bg-zinc-50 disabled:border-transparent disabled:hover:bg-transparent"
+            >
+              <Stars rating={review.rating} size="size-3.5" />
+              {canReview && <span>Editar</span>}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setReviewing(true)}
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
+            >
+              <Star className="size-4" aria-hidden />
+              Avaliar
+            </button>
+          ))
+        }
+      />
+      {showReview && (
+        <ReviewSheet
+          open={reviewing}
+          onClose={() => setReviewing(false)}
+          appointmentId={appointment.id}
+          establishmentName={appointment.establishment.name}
+          subtitle={`${appointment.service.name} com ${appointment.professional.name}`}
+          review={review}
+        />
+      )}
+    </>
   )
 }
