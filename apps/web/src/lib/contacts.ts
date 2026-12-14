@@ -17,7 +17,10 @@ export const PHONE_TYPE_LABEL: Record<PhoneType, string> = { LANDLINE: 'Fixo', M
 /** Opens the phone app, ready to call. Numbers are saved with DDD, without +55. */
 export const callLink = (phone: string) => `tel:+55${phone}`
 
-/** Opens a chat in the WhatsApp app (or WhatsApp Web on a computer). */
+/**
+ * Opens a chat in the WhatsApp app (or WhatsApp Web on a computer).
+ * Works for celular (DDD + 9 digits) and fixo (DDD + 8 digits, WhatsApp Business).
+ */
 export const whatsappLink = (phone: string) => `https://wa.me/55${phone}`
 
 export const socialLinks = {

@@ -213,10 +213,26 @@ describe('contatos', () => {
     expect(cleared.body.establishment.contacts).toEqual([])
   })
 
-  it('telefone fixo nunca é WhatsApp', async () => {
+  it('telefone fixo também pode ser WhatsApp', async () => {
     const { token } = await createOwner()
-    const res = await patch(token, { contacts: [{ phone: '4133334444', type: 'LANDLINE', whatsapp: true }] }).expect(200)
-    expect(res.body.establishment.contacts[0].whatsapp).toBe(false)
+    const res = await patch(token, {
+      contacts: [
+        { phone: '(41) 3333-4444', type: 'LANDLINE', whatsapp: true },
+        { phone: '(41) 99999-8888', type: 'MOBILE', whatsapp: false },
+      ],
+    }).expect(200)
+    expect(res.body.establishment.contacts).toEqual([
+      { phone: '4133334444', type: 'LANDLINE', whatsapp: true },
+      { phone: '41999998888', type: 'MOBILE', whatsapp: false },
+    ])
+
+    // The public page shows the landline as WhatsApp too
+    const pub = await api().get(`/public/establishments/${res.body.establishment.slug}`).expect(200)
+    expect(pub.body.establishment.contacts[0]).toEqual({ phone: '4133334444', type: 'LANDLINE', whatsapp: true })
+
+    // Unchecking it is saved as well
+    const off = await patch(token, { contacts: [{ phone: '4133334444', type: 'LANDLINE', whatsapp: false }] }).expect(200)
+    expect(off.body.establishment.contacts[0].whatsapp).toBe(false)
   })
 
   it('valida o número conforme o tipo', async () => {

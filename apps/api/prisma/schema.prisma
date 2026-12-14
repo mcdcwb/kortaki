@@ -91,7 +91,7 @@ model EstablishmentContact {
   position        Int // 1 ou 2: ordem em que aparece na página
   phone           String // só números, com DDD
   type            PhoneType
-  whatsapp        Boolean   @default(false) // só para celular
+  whatsapp        Boolean   @default(false) // fixo ou celular (WhatsApp Business aceita fixo)
 
   establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
 

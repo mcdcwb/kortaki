@@ -63,8 +63,6 @@ export const contactField = z
       ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Celular inválido. Informe DDD + 9 números' })
     }
   })
-  // Only a mobile number can be WhatsApp
-  .transform((contact) => ({ ...contact, whatsapp: contact.type === 'MOBILE' && contact.whatsapp }))
 
 export const MAX_CONTACTS = 2
 

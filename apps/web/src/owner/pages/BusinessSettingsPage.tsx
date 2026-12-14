@@ -472,7 +472,7 @@ function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeErr
             type="button"
             role="radio"
             aria-checked={contact.type === type}
-            onClick={() => onChange({ type, whatsapp: type === 'MOBILE' ? contact.whatsapp : false })}
+            onClick={() => onChange({ type })}
             className={`h-9 rounded-lg text-sm font-semibold transition ${
               contact.type === type ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'
             }`}
@@ -493,16 +493,15 @@ function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeErr
         error={phoneError}
       />
 
-      {contact.type === 'MOBILE' && (
-        <label className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium text-zinc-800">Também é WhatsApp</span>
-          <Switch
-            checked={contact.whatsapp}
-            onChange={(whatsapp) => onChange({ whatsapp })}
-            label={`${label} também é WhatsApp`}
-          />
-        </label>
-      )}
+      {/* Fixo or celular: WhatsApp Business also works on a landline */}
+      <label className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-zinc-800">Também é WhatsApp</span>
+        <Switch
+          checked={contact.whatsapp}
+          onChange={(whatsapp) => onChange({ whatsapp })}
+          label={`${label} também é WhatsApp`}
+        />
+      </label>
     </div>
   )
 }
