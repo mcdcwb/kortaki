@@ -75,10 +75,10 @@ function AddressButton({ establishment: e }: { establishment: Establishment }) {
       >
         <MapPin className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
         <span className="min-w-0 flex-1">
-          {e.address}
-          {e.address && cityLine && <br />}
-          {cityLine}
-          {e.zipCode && ` · CEP ${formatZipCode(e.zipCode)}`}
+          {/* One line each: street, "Cidade - UF", CEP (a missing one leaves no gap) */}
+          {e.address && <span className="block">{e.address}</span>}
+          {cityLine && <span className="block">{cityLine}</span>}
+          {e.zipCode && <span className="block">CEP {formatZipCode(e.zipCode)}</span>}
           <span className="mt-0.5 block font-semibold text-zinc-900">Como chegar</span>
         </span>
       </button>
