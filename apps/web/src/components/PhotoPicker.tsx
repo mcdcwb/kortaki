@@ -23,6 +23,8 @@ type PhotoPickerProps = {
    * "Cancelar") instead of the buttons beside it (client's Perfil).
    */
   menu?: boolean
+  /** Bigger photo (about 30%), centered, with the error below it (client's Perfil) */
+  large?: boolean
 }
 
 /**
@@ -36,6 +38,7 @@ export function PhotoPicker({
   onRemove,
   busy: busyOutside = false,
   menu = false,
+  large = false,
 }: PhotoPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -66,7 +69,7 @@ export function PhotoPicker({
   const remove = () => run(onRemove, 'Não foi possível remover a foto.')
 
   return (
-    <section className="mb-6 flex items-center gap-4">
+    <section className={large ? 'mb-6 flex flex-col items-center gap-3' : 'mb-6 flex items-center gap-4'}>
       <input
         ref={inputRef}
         type="file"
@@ -83,18 +86,31 @@ export function PhotoPicker({
         aria-haspopup={menu ? 'dialog' : undefined}
         className="relative shrink-0 rounded-full"
       >
-        <Avatar name={name || '?'} url={url} size="size-20" textSize="text-3xl" />
+        {/* large: 104px instead of 80px (+30%); the spinner and the camera grow along */}
+        <Avatar
+          name={name || '?'}
+          url={url}
+          size={large ? 'size-26' : 'size-20'}
+          textSize={large ? 'text-4xl' : 'text-3xl'}
+        />
         {busy && (
           <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/60">
-            <span className="size-6 animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900" />
+            <span
+              className={`animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900 ${large ? 'size-8' : 'size-6'}`}
+            />
           </span>
         )}
-        <span className="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full bg-zinc-900 text-white ring-4 ring-zinc-50">
-          <Camera className="size-4" aria-hidden />
+        <span
+          className={`absolute -right-1 -bottom-1 flex items-center justify-center rounded-full bg-zinc-900 text-white ring-4 ring-zinc-50 ${
+            large ? 'size-10' : 'size-8'
+          }`}
+        >
+          <Camera className={large ? 'size-5' : 'size-4'} aria-hidden />
         </span>
       </button>
 
-      <div className="min-w-0 flex-1">
+      {/* Centered: the error goes under the photo (and the box disappears when empty) */}
+      <div className={large ? 'w-full empty:hidden' : 'min-w-0 flex-1'}>
         {!menu && (
           <div className="flex flex-wrap gap-x-2 gap-y-1">
             <button

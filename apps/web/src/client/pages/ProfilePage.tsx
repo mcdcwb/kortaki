@@ -135,6 +135,7 @@ function ProfilePhoto() {
       onPick={(image) => upload.mutateAsync(image)}
       onRemove={() => remove.mutateAsync()}
       menu
+      large
     />
   )
 }
