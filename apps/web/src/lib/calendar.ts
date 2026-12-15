@@ -1,3 +1,4 @@
+import { fullAddress, type PlaceAddress } from './address'
 import { joinServiceNames } from './services'
 
 // "Adicionar à agenda": the booking as a calendar event.
@@ -8,12 +9,12 @@ export type CalendarEvent = {
   /** Every service of the booking (one event for all of them) */
   serviceNames: string[]
   professionalName: string
-  establishment: { name: string; address: string | null; city: string | null; state: string | null }
+  establishment: PlaceAddress & { name: string }
 }
 
-/** "Rua X, 100, Curitiba - PR" */
+/** "Rua X, 100 - Sala 2, Centro, Curitiba - PR" (the whole address, so the map finds the place) */
 export function eventLocation(e: CalendarEvent['establishment']): string {
-  return [e.address, [e.city, e.state].filter(Boolean).join(' - ')].filter(Boolean).join(', ')
+  return fullAddress(e)
 }
 
 /** "2026-12-10T13:00:00.000Z" -> "20261210T130000Z" (the format Google Agenda wants) */

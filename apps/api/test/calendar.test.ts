@@ -9,7 +9,7 @@ async function bookOne() {
   await api()
     .patch('/owner/establishment')
     .set(business.auth)
-    .send({ address: 'Rua das Flores, 100', city: 'Curitiba', state: 'PR' })
+    .send({ zipCode: '80000-000', street: 'Rua das Flores', number: '100', neighborhood: 'Centro', city: 'Curitiba', state: 'PR' })
     .expect(200)
   const client = await createClient()
 
@@ -33,7 +33,8 @@ describe('adicionar à agenda (.ics)', () => {
     const ics = res.text
     expect(ics).toContain('BEGIN:VEVENT')
     expect(ics).toContain('SUMMARY:Corte com Zé - Barbearia do Zé')
-    expect(ics).toContain('LOCATION:Rua das Flores\\, 100\\, Curitiba - PR')
+    // Endereço completo (com número e bairro), para o mapa do celular achar o lugar
+    expect(ics.replace(/\r\n /g, '')).toContain('LOCATION:Rua das Flores\\, 100\\, Centro\\, Curitiba - PR')
     expect(ics).toContain(`DTSTART:${appointment.startsAt.replace(/[-:]/g, '').replace('.000', '')}`)
     expect(ics).toContain('TRIGGER:-P1D')
     expect(ics).toContain('TRIGGER:-PT2H')
@@ -58,7 +59,15 @@ describe('adicionar à agenda (.ics)', () => {
       endsAt: new Date('2026-12-14T13:30:00Z'),
       serviceNames: ['Corte degradê navalhado; com acabamento'],
       professional: { name: 'José' },
-      establishment: { name: 'Barbearia com um nome bem comprido, de verdade', address: null, city: null, state: null },
+      establishment: {
+        name: 'Barbearia com um nome bem comprido, de verdade',
+        street: null,
+        number: null,
+        complement: null,
+        neighborhood: null,
+        city: null,
+        state: null,
+      },
     })
 
     expect(ics.endsWith('\r\n')).toBe(true)

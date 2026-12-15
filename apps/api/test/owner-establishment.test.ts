@@ -16,15 +16,20 @@ describe('dados do estabelecimento', () => {
       .send({
         name: 'Barbearia Nova',
         description: 'Cortes e barba',
-        address: 'Rua das Flores, 100',
+        zipCode: '80000-000',
+        street: 'Rua das Flores',
+        number: '100',
+        neighborhood: 'Centro',
         city: 'Curitiba',
         state: 'pr',
-        zipCode: '80000-000',
       })
       .expect(200)
 
     expect(res.body.establishment).toMatchObject({
       name: 'Barbearia Nova',
+      street: 'Rua das Flores',
+      number: '100',
+      complement: null,
       state: 'PR',
       zipCode: '80000000',
     })
@@ -44,7 +49,7 @@ describe('dados do estabelecimento', () => {
     const res = await api()
       .patch('/owner/establishment')
       .set(bearer(token))
-      .send({ state: 'Paraná', zipCode: '123' })
+      .send({ zipCode: '123', street: 'Rua das Flores', number: '100', neighborhood: 'Centro', city: 'Curitiba', state: 'Paraná' })
       .expect(400)
 
     expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['state', 'zipCode'])

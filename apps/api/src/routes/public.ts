@@ -6,6 +6,7 @@ import { paymentsEnabled } from '../lib/stripe.js'
 import { PAGE_SIZE, pageQuery, publicReviewSelect, ratingSummary, toPublicReview } from '../lib/reviews.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { readWeek } from '../lib/business-hours.js'
+import { establishmentAddressSelect, withStreetLine } from '../lib/address.js'
 import { HttpError } from '../lib/http-error.js'
 import { prisma } from '../lib/prisma.js'
 import { isValidDate } from '../lib/timezone.js'
@@ -23,10 +24,7 @@ async function findBySlug(slug: string) {
       description: true,
       logoUrl: true,
       coverUrl: true,
-      address: true,
-      city: true,
-      state: true,
-      zipCode: true,
+      ...establishmentAddressSelect,
       instagram: true,
       facebook: true,
       tiktok: true,
@@ -93,7 +91,7 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
   const { today, lastDay } = bookingWindow(timezone, new Date())
 
   res.json({
-    establishment,
+    establishment: withStreetLine(establishment),
     businessHours,
     services: services.map(({ professionals, ...service }) => ({
       ...service,

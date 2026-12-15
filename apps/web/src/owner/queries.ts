@@ -14,10 +14,13 @@ export type Establishment = SocialLinks & {
   coverUrl: string | null
   /** Up to 2 numbers, in the order shown on the page */
   contacts: Contact[]
-  address: string | null
+  zipCode: string | null
+  street: string | null
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
   city: string | null
   state: string | null
-  zipCode: string | null
   /** CPF or CNPJ without the mask (optional). Only the owner sees it, never the public page */
   taxId: string | null
 }

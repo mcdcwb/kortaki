@@ -38,7 +38,10 @@ export type PublicPage = {
     logoUrl: string | null
     coverUrl: string | null
     contacts: Contact[]
-    address: string | null
+    street: string | null
+    number: string | null
+    complement: string | null
+    neighborhood: string | null
     city: string | null
     state: string | null
     zipCode: string | null

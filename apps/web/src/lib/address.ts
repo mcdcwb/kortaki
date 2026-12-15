@@ -40,12 +40,16 @@ const REQUIRED: [keyof AddressForm, string][] = [
 ]
 
 /**
- * Error per field. The address is optional, but once the client starts
- * filling it in, everything except the complement is required.
+ * Error per field. The client's address is optional, but once they start
+ * filling it in, everything except the complement is required. The
+ * business's (`required`) always needs them.
  */
-export function addressErrors(form: AddressForm): Partial<Record<keyof AddressForm, string>> {
+export function addressErrors(
+  form: AddressForm,
+  { required = false } = {},
+): Partial<Record<keyof AddressForm, string>> {
   const started = Object.values(form).some((value) => value.trim())
-  if (!started) return {}
+  if (!started && !required) return {}
 
   const errors: Partial<Record<keyof AddressForm, string>> = {}
   for (const [field, message] of REQUIRED) {
@@ -61,4 +65,58 @@ export function addressErrors(form: AddressForm): Partial<Record<keyof AddressFo
 /** One line for the collapsed section: "Rua Luiz Delfino, 123 - Curitiba/PR". */
 export function addressSummary(address: Address): string {
   return `${address.street}, ${address.number} - ${address.city}/${address.state}`
+}
+
+/** Only the address fields of a bigger form (e.g. the business's data). */
+export function pickAddress(values: AddressForm): AddressForm {
+  const { zipCode, street, number, complement, neighborhood, city, state } = values
+  return { zipCode, street, number, complement, neighborhood, city, state }
+}
+
+// ─── A business's address on the screens ─────────────────
+
+/** Address fields of a business, as the API sends them. */
+export type PlaceAddress = {
+  street: string | null
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
+  city: string | null
+  state: string | null
+}
+
+/** "Rua Luiz Delfino, 123 - Sala 2" (old addresses may have everything in the street). */
+export function streetLine(a: PlaceAddress): string {
+  if (!a.street) return ''
+  return `${a.street}${a.number ? `, ${a.number}` : ''}${a.complement ? ` - ${a.complement}` : ''}`
+}
+
+/**
+ * "Rua Luiz Delfino, 123 - Sala 2, Centro, Curitiba - PR": shown on the page,
+ * the bookings and the calendar, and searched in the map apps (with number and
+ * neighborhood, so they find the right place).
+ */
+export function fullAddress(a: PlaceAddress): string {
+  return [streetLine(a), a.neighborhood, [a.city, a.state].filter(Boolean).join(' - ')].filter(Boolean).join(', ')
+}
+
+/**
+ * The business's saved address has everything required? (Old addresses,
+ * from before the separate fields, may lack the number or the neighborhood.)
+ */
+export function isAddressComplete(a: PlaceAddress & { zipCode: string | null }): boolean {
+  return Boolean(a.zipCode && a.street && a.number && a.neighborhood && a.city && a.state)
+}
+
+/** The business's saved address in the form (empty fields where there's nothing). */
+export function placeToAddressForm(a: PlaceAddress & { zipCode: string | null }): AddressForm {
+  return {
+    zipCode: a.zipCode ? formatZipCode(a.zipCode) : '',
+    street: a.street ?? '',
+    number: a.number ?? '',
+    complement: a.complement ?? '',
+    neighborhood: a.neighborhood ?? '',
+    city: a.city ?? '',
+    state: a.state ?? '',
+  }
 }

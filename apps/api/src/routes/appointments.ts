@@ -3,6 +3,7 @@ import type { Prisma } from '../generated/prisma/client.js'
 import { z } from 'zod'
 import { appointmentServicesSelect, chosenServices, serviceChoiceFields, withServiceLines } from '../lib/appointment-services.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
+import { establishmentAddressSelect, withStreetLine } from '../lib/address.js'
 import { calendarPath } from '../lib/calendar.js'
 import { CPF_REQUIRED_TO_BOOK } from '../lib/documents.js'
 import { HttpError } from '../lib/http-error.js'
@@ -38,7 +39,7 @@ const clientAppointmentSelect = {
   services: appointmentServicesSelect,
   professional: { select: { id: true, name: true, avatarUrl: true } },
   establishment: {
-    select: { name: true, slug: true, logoUrl: true, address: true, city: true, state: true, timezone: true },
+    select: { name: true, slug: true, logoUrl: true, timezone: true, ...establishmentAddressSelect },
   },
   review: { select: { id: true, rating: true, comment: true, reply: true, repliedAt: true } },
 } as const
@@ -48,6 +49,7 @@ type ClientAppointmentRow = Prisma.AppointmentGetPayload<{ select: typeof client
 /** Services as lines (with total and what's paid at the place), plus the .ics link ("Adicionar à agenda"). */
 const toResponse = (appointment: ClientAppointmentRow) => ({
   ...withServiceLines(appointment),
+  establishment: withStreetLine(appointment.establishment),
   calendarPath: calendarPath(appointment.id),
 })
 

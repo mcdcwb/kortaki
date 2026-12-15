@@ -189,7 +189,10 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       slug: DEMO_SLUG,
       description:
         'Barbearia tradicional no Centro de Curitiba desde 2015. Corte, barba e aquele café enquanto você espera.',
-      address: 'Rua XV de Novembro, 1000 - Sala 3, Centro',
+      street: 'Rua XV de Novembro',
+      number: '1000',
+      complement: 'Sala 3',
+      neighborhood: 'Centro',
       city: 'Curitiba',
       state: 'PR',
       zipCode: '80020310',

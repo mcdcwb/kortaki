@@ -12,6 +12,7 @@ import {
   type Contact,
   type SocialLinks,
 } from '../lib/contacts'
+import { fullAddress } from '../lib/address'
 import { formatZipCode } from '../lib/format'
 import { formatPhone } from '../lib/phone'
 import type { PublicPage } from './api'
@@ -20,7 +21,7 @@ type Establishment = PublicPage['establishment']
 
 /** Address, phone numbers and social networks, under the business's name. */
 export function ContactInfo({ establishment: e }: { establishment: Establishment }) {
-  const hasAddress = Boolean(e.address || e.city || e.state)
+  const hasAddress = Boolean(fullAddress(e))
   const hasSocial = Boolean(e.instagram || e.facebook || e.tiktok || e.website)
   if (!hasAddress && !e.contacts.length && !hasSocial) return null
 
@@ -41,11 +42,9 @@ export function ContactInfo({ establishment: e }: { establishment: Establishment
 
 // ─── Address ─────────────────────────────────────────────
 
-/** "Rua X, 100, Curitiba - PR, 80000-000": what the map apps search for. */
+/** "Rua X, 100 - Sala 2, Centro, Curitiba - PR, 80000-000": what the map apps search for. */
 function searchableAddress(e: Establishment): string {
-  return [e.address, [e.city, e.state].filter(Boolean).join(' - '), e.zipCode && formatZipCode(e.zipCode)]
-    .filter(Boolean)
-    .join(', ')
+  return [fullAddress(e), e.zipCode && formatZipCode(e.zipCode)].filter(Boolean).join(', ')
 }
 
 /**
@@ -55,7 +54,7 @@ function searchableAddress(e: Establishment): string {
  */
 function AddressButton({ establishment: e }: { establishment: Establishment }) {
   const [open, setOpen] = useState(false)
-  const cityLine = [e.city, e.state].filter(Boolean).join(' - ')
+  const line = fullAddress(e)
   const query = searchableAddress(e)
 
   function handleClick() {
@@ -75,9 +74,8 @@ function AddressButton({ establishment: e }: { establishment: Establishment }) {
       >
         <MapPin className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
         <span className="min-w-0 flex-1">
-          {/* One line each: street, "Cidade - UF", CEP (a missing one leaves no gap) */}
-          {e.address && <span className="block">{e.address}</span>}
-          {cityLine && <span className="block">{cityLine}</span>}
+          {/* "Rua X, 123 - Sala 2, Bairro, Cidade - UF", and the CEP on its own line */}
+          <span className="block">{line}</span>
           {e.zipCode && <span className="block">CEP {formatZipCode(e.zipCode)}</span>}
           <span className="mt-0.5 block font-semibold text-zinc-900">Como chegar</span>
         </span>

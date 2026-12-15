@@ -1,3 +1,4 @@
+import { fullAddress } from './address.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { env } from '../env.js'
 import { joinServiceNames } from './appointment-services.js'
@@ -31,12 +32,20 @@ export type CalendarEvent = {
   /** Every service of the booking (one event for all of them) */
   serviceNames: string[]
   professional: { name: string }
-  establishment: { name: string; address: string | null; city: string | null; state: string | null }
+  establishment: {
+    name: string
+    street: string | null
+    number: string | null
+    complement: string | null
+    neighborhood: string | null
+    city: string | null
+    state: string | null
+  }
 }
 
-/** "Rua X, 100, Curitiba - PR" */
+/** "Rua X, 100 - Sala 2, Centro, Curitiba - PR" (the whole address, so the map finds the place) */
 export function eventLocation(e: CalendarEvent['establishment']): string {
-  return [e.address, [e.city, e.state].filter(Boolean).join(' - ')].filter(Boolean).join(', ')
+  return fullAddress(e)
 }
 
 /** 2026-12-10T13:00:00Z -> "20261210T130000Z" */

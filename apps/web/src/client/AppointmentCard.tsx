@@ -1,3 +1,4 @@
+import { fullAddress } from '../lib/address'
 import { MapPin, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -27,7 +28,7 @@ export function AppointmentCard({ appointment: a, past, actions }: Props) {
   const tz = a.establishment.timezone
   const day = formatDayLong(dayInZone(a.startsAt, tz))
   const time = `${timeInZone(a.startsAt, tz)} – ${timeInZone(a.endsAt, tz)}`
-  const place = [a.establishment.address, a.establishment.city].filter(Boolean).join(', ')
+  const place = fullAddress(a.establishment)
   const status = STATUS[a.status]
 
   // Same services and professional already chosen (the booking page ignores

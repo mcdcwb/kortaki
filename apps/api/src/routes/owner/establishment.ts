@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { ADDRESS_FIELDS, checkEstablishmentAddress, establishmentAddressShape } from '../../lib/address.js'
 import { optionalTaxIdField } from '../../lib/documents.js'
 import { HttpError } from '../../lib/http-error.js'
 import { isUniqueViolation, prisma } from '../../lib/prisma.js'
@@ -24,10 +25,13 @@ const establishmentSelect = {
   description: true,
   logoUrl: true,
   coverUrl: true,
-  address: true,
+  zipCode: true,
+  street: true,
+  number: true,
+  complement: true,
+  neighborhood: true,
   city: true,
   state: true,
-  zipCode: true,
   instagram: true,
   facebook: true,
   tiktok: true,
@@ -60,20 +64,6 @@ const updateSchema = z.object({
   website: optionalSocial(normalizeWebsite, 'Site inválido, ex.: barbeariadoze.com.br'),
   /** CPF or CNPJ (optional) */
   taxId: optionalTaxIdField,
-  address: optionalText(200),
-  city: optionalText(100),
-  state: z
-    .string({ error: 'UF inválida' })
-    .trim()
-    .toUpperCase()
-    .nullish()
-    .transform((value) => (value == null ? value : value || null))
-    .refine((value) => value == null || /^[A-Z]{2}$/.test(value), 'UF inválida (ex.: PR)'),
-  zipCode: z
-    .string({ error: 'CEP inválido' })
-    .nullish()
-    .transform((value) => (value == null ? value : value.replace(/\D/g, '') || null))
-    .refine((value) => value == null || /^\d{8}$/.test(value), 'CEP inválido'),
 })
 
 const SLUG_TAKEN = new HttpError(409, 'Este link já está em uso', { slug: 'Este link já está em uso' })
@@ -96,7 +86,15 @@ establishmentRouter.get('/', async (req, res) => {
 
 establishmentRouter.patch('/', async (req, res) => {
   const id = getEstablishmentId(req)
-  const { contacts, ...data } = updateSchema.parse(req.body)
+  // The address goes together: once any of its fields is sent, CEP, street, number,
+  // neighborhood, city and state are required (not sent at all = keep the current one)
+  const body = (req.body ?? {}) as Record<string, unknown>
+  const withAddress = ADDRESS_FIELDS.some((field) => field in body)
+  const schema = withAddress
+    ? updateSchema.extend(establishmentAddressShape).superRefine(checkEstablishmentAddress)
+    : updateSchema
+  const { contacts, ...parsed } = schema.parse(body)
+  const data = 'complement' in parsed ? { ...parsed, complement: parsed.complement || null } : parsed
 
   if (data.slug) {
     const taken = await prisma.establishment.findFirst({

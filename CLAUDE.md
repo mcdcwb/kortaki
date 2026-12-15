@@ -132,6 +132,16 @@ kortaki/
   - Só o próprio cliente vê: nunca em rotas públicas, para o dono ou nos logs (erros do banco
     vão para o log só com o tipo do erro, sem os dados).
 
+- Endereço do estabelecimento nos mesmos campos do cliente (componente AddressFields, com a
+  busca de CEP). Em Ajustes > Dados do negócio, salva com "Salvar alterações"; CEP, rua,
+  número, bairro, cidade e estado obrigatórios (também na API).
+  - O texto antigo ("rua, número e complemento" num campo só) foi separado pela migração quando
+    o formato era claro; senão foi inteiro para a rua. O original fica em address_legacy.
+  - Endereço incompleto: aviso "Complete o endereço do seu estabelecimento" em Ajustes.
+  - Telas, links de mapa e "Adicionar à agenda" montam o endereço completo
+    ("Rua X, 123 - Sala 2, Bairro, Cidade - UF"). A API ainda manda "address" (a linha da rua)
+    para apps instalados antes da mudança.
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

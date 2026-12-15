@@ -1,6 +1,8 @@
 import { ChevronRight, Clock, LogOut, Star, Store, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
+import { isAddressComplete } from '../../lib/address'
+import { IncompleteAddressNotice } from '../IncompleteAddressNotice'
 import { useEstablishment } from '../queries'
 import { ShareLinkCard } from '../ShareLinkCard'
 
@@ -49,6 +51,19 @@ export function SettingsPage() {
           <p className="truncate text-sm text-zinc-500">{user?.email}</p>
         </div>
       </header>
+
+      {establishment && !isAddressComplete(establishment) && (
+        <div className="mb-4">
+          <IncompleteAddressNotice>
+            <Link
+              to="/painel/ajustes/negocio#endereco"
+              className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-amber-900 underline"
+            >
+              Completar endereço
+            </Link>
+          </IncompleteAddressNotice>
+        </div>
+      )}
 
       <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
         {items.map(({ to, label, description, icon: Icon }) => (

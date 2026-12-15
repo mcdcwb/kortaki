@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { AddToCalendarButton } from '../client/AddToCalendarButton'
+import { fullAddress } from '../lib/address'
 import { CpfForm } from '../client/CpfForm'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
@@ -756,7 +757,8 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
     ['Dia', formatDayLong(day)],
     ['Horário', `${time} (${formatDuration(choice.durationMinutes)})`],
   ]
-  if (e.address) rows.push(['Local', [e.address, e.city].filter(Boolean).join(', ')])
+  const place = fullAddress(e)
+  if (place) rows.push(['Local', place])
 
   return (
     <>

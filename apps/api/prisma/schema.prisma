@@ -71,27 +71,34 @@ model User {
 // ─── Estabelecimentos ────────────────────────────────────
 
 model Establishment {
-  id          String   @id @default(uuid())
-  ownerId     String   @unique @map("owner_id")
-  name        String
-  slug        String   @unique // usado na URL pública de agendamento
-  description String?
-  logoUrl     String?  @map("logo_url")
-  coverUrl    String?  @map("cover_url") // foto de capa
-  address     String?
-  city        String?
-  state       String?
-  zipCode     String?  @map("zip_code")
+  id            String   @id @default(uuid())
+  ownerId       String   @unique @map("owner_id")
+  name          String
+  slug          String   @unique // usado na URL pública de agendamento
+  description   String?
+  logoUrl       String?  @map("logo_url")
+  coverUrl      String?  @map("cover_url") // foto de capa
+  // Endereço em campos separados (CEP, rua, número e bairro obrigatórios ao salvar nos Ajustes)
+  street        String?
+  number        String?
+  complement    String?
+  neighborhood  String?
+  // Texto antigo de "rua, número e complemento" (antes de separar). Guardado só por segurança:
+  // a migração copiou tudo para os campos acima, e o app não usa mais
+  addressLegacy String?  @map("address_legacy")
+  city          String?
+  state         String?
+  zipCode       String?  @map("zip_code")
   // Redes sociais (só o usuário/caminho; o link completo é montado na tela)
-  instagram   String? // ex.: "barbeariadoze"
-  facebook    String? // ex.: "barbeariadoze" ou "profile.php?id=123"
-  tiktok      String? // ex.: "barbeariadoze"
-  website     String? // endereço completo, ex.: "https://barbeariadoze.com.br"
+  instagram     String? // ex.: "barbeariadoze"
+  facebook      String? // ex.: "barbeariadoze" ou "profile.php?id=123"
+  tiktok        String? // ex.: "barbeariadoze"
+  website       String? // endereço completo, ex.: "https://barbeariadoze.com.br"
   // CPF (11) ou CNPJ (14, pode ter letras no formato novo), sem máscara. Opcional
-  taxId       String?  @map("tax_id")
-  timezone    String   @default("America/Sao_Paulo")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  taxId         String?  @map("tax_id")
+  timezone      String   @default("America/Sao_Paulo")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   owner         User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   services      Service[]

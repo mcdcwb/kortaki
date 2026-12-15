@@ -1,7 +1,10 @@
 import { Camera, ImageIcon, Plus, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { Button } from '../../components/Button'
-import { SelectField, TextAreaField } from '../../components/fields'
+import { AddressFields } from '../../components/AddressFields'
+import { TextAreaField } from '../../components/fields'
+import { IncompleteAddressNotice } from '../IncompleteAddressNotice'
 import { FormAlert } from '../../components/FormAlert'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
@@ -10,7 +13,8 @@ import { Switch } from '../../components/Switch'
 import { TextField } from '../../components/TextField'
 import { ApiError } from '../../lib/api'
 import { PHONE_TYPE_LABEL, type PhoneType } from '../../lib/contacts'
-import { BRAZILIAN_STATES, formatSlug, formatZipCode } from '../../lib/format'
+import { addressErrors, isAddressComplete, pickAddress, placeToAddressForm } from '../../lib/address'
+import { formatSlug } from '../../lib/format'
 import { resizeImage } from '../../lib/image'
 import { formatPhone } from '../../lib/phone'
 import { checkFields, formatTaxId, isValidTaxId, TAX_ID_INVALID } from '../../lib/documents'
@@ -201,10 +205,7 @@ function toFormValues(e: Establishment) {
     name: e.name,
     slug: e.slug,
     description: e.description ?? '',
-    address: e.address ?? '',
-    city: e.city ?? '',
-    state: e.state ?? '',
-    zipCode: e.zipCode ? formatZipCode(e.zipCode) : '',
+    ...placeToAddressForm(e),
     instagram: e.instagram ? `@${e.instagram}` : '',
     facebook: e.facebook ?? '',
     tiktok: e.tiktok ? `@${e.tiktok}` : '',
@@ -226,12 +227,22 @@ const MAX_CONTACTS = 2
 
 function BusinessForm({ establishment }: { establishment: Establishment }) {
   const update = useUpdateEstablishment()
+  const { hash } = useLocation()
+
+  // "Completar endereço" (Ajustes) opens this page at the address
+  useEffect(() => {
+    if (hash === '#endereco') document.getElementById('endereco')?.scrollIntoView({ block: 'start' })
+  }, [hash])
   const [values, setValues] = useState(() => toFormValues(establishment))
   const [contacts, setContacts] = useState(() => toContactForms(establishment))
   const [savedAt, setSavedAt] = useState<number | null>(null)
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
-    checkFields({ taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID })
+    // Same rules as the API: the business's address is required (the complement isn't)
+    checkFields({
+      taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID,
+      ...addressErrors(pickAddress(values), { required: true }),
+    })
     const { establishment: saved } = await update.mutateAsync({
       ...values,
       // Numbers left blank are simply not saved
@@ -375,49 +386,19 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         error={fieldErrors.website}
       />
 
-      <h2 className="pt-4 text-lg font-semibold text-zinc-900">Endereço</h2>
+      <h2 id="endereco" className="scroll-mt-6 pt-4 text-lg font-semibold text-zinc-900">
+        Endereço
+      </h2>
+      {!isAddressComplete(establishment) && <IncompleteAddressNotice />}
 
-      <TextField
-        label="CEP"
-        inputMode="numeric"
-        autoComplete="postal-code"
-        placeholder="80000-000"
-        value={values.zipCode}
-        onChange={(e) => set('zipCode', formatZipCode(e.target.value))}
-        error={fieldErrors.zipCode}
+      <AddressFields
+        values={pickAddress(values)}
+        onChange={(changes) => {
+          setValues((current) => ({ ...current, ...changes }))
+          for (const field of Object.keys(changes)) clearFieldError(field)
+        }}
+        errors={fieldErrors}
       />
-
-      <TextField
-        label="Rua, número e complemento"
-        autoComplete="street-address"
-        placeholder="Rua das Flores, 100 - Sala 2"
-        value={values.address}
-        onChange={(e) => set('address', e.target.value)}
-        error={fieldErrors.address}
-      />
-
-      <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-        <TextField
-          label="Cidade"
-          autoComplete="address-level2"
-          value={values.city}
-          onChange={(e) => set('city', e.target.value)}
-          error={fieldErrors.city}
-        />
-        <SelectField
-          label="UF"
-          value={values.state}
-          onChange={(e) => set('state', e.target.value)}
-          error={fieldErrors.state}
-        >
-          <option value="">—</option>
-          {BRAZILIAN_STATES.map((uf) => (
-            <option key={uf} value={uf}>
-              {uf}
-            </option>
-          ))}
-        </SelectField>
-      </div>
 
       <h2 className="pt-4 text-lg font-semibold text-zinc-900">Link de agendamento</h2>
 

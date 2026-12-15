@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { establishmentAddressSelect } from '../lib/address.js'
 import { serviceNamesSelect } from '../lib/appointment-services.js'
 import { buildIcs, isValidCalendarSignature } from '../lib/calendar.js'
 import { HttpError } from '../lib/http-error.js'
@@ -25,7 +26,7 @@ calendarRouter.get('/:id.ics', async (req, res) => {
       status: true,
       services: serviceNamesSelect,
       professional: { select: { name: true } },
-      establishment: { select: { name: true, address: true, city: true, state: true } },
+      establishment: { select: { name: true, ...establishmentAddressSelect } },
     },
   })
   if (!appointment) throw new HttpError(404, 'Agendamento não encontrado')
