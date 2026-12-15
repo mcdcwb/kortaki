@@ -1,5 +1,5 @@
-import { CalendarDays, History, Star, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CalendarDays, ChevronDown, History, Star, X } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router'
 import { FormAlert } from '../../components/FormAlert'
 import { Stars } from '../../components/Stars'
@@ -68,28 +68,56 @@ export function AppointmentsPage() {
             )}
           </section>
 
-          <section>
-            <h2 className="mb-3 text-lg font-semibold text-zinc-900">Histórico</h2>
-            {data.past.length === 0 ? (
-              <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-                <History className="size-10 text-zinc-300" aria-hidden />
-                <p className="mt-3 text-sm text-zinc-500">Seus agendamentos concluídos e cancelados aparecerão aqui.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {data.past.map((a) => (
-                  <div key={a.id} id={anchorOf(a.id)} className={highlightClass(a.id)}>
-                    <PastCard appointment={a} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <HistorySection past={data.past} highlightClass={highlightClass} />
         </div>
       )}
 
       {cancelledNotice > 0 && <CancelledNotice key={cancelledNotice} onClose={() => setCancelledNotice(0)} />}
     </>
+  )
+}
+
+/** "Histórico" opens and closes with the arrow on the right. Starts closed. */
+function HistorySection({ past, highlightClass }: { past: ClientAppointment[]; highlightClass: (id: string) => string }) {
+  const { hash } = useLocation()
+  // Exception: opened from a reminder of a booking that is already in the history
+  const [open, setOpen] = useState(() => past.some((a) => `#${anchorOf(a.id)}` === hash))
+  const listId = useId()
+
+  return (
+    <section>
+      <h2 className="mb-3">
+        <button
+          type="button"
+          onClick={() => setOpen((current) => !current)}
+          aria-expanded={open}
+          aria-controls={listId}
+          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1 text-lg font-semibold text-zinc-900 hover:bg-zinc-100"
+        >
+          Histórico ({past.length})
+          <ChevronDown
+            className={`size-5 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+            aria-hidden
+          />
+        </button>
+      </h2>
+      <div id={listId} hidden={!open}>
+        {past.length === 0 ? (
+          <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
+            <History className="size-10 text-zinc-300" aria-hidden />
+            <p className="mt-3 text-sm text-zinc-500">Seus agendamentos concluídos e cancelados aparecerão aqui.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {past.map((a) => (
+              <div key={a.id} id={anchorOf(a.id)} className={highlightClass(a.id)}>
+                <PastCard appointment={a} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
