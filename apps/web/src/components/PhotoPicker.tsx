@@ -1,8 +1,9 @@
-import { Camera, Trash2 } from 'lucide-react'
+import { Camera, ImagePlus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { resizeImage } from '../lib/image'
 import { Avatar } from './Avatar'
+import { BottomSheet, SheetButton } from './BottomSheet'
 import { FormAlert } from './FormAlert'
 
 /** Max size (in pixels) of a profile photo after shrinking on the phone. */
@@ -17,14 +18,27 @@ type PhotoPickerProps = {
   onRemove: () => Promise<unknown>
   /** Something else is sending the photo (shows the spinner) */
   busy?: boolean
+  /**
+   * Tapping the photo opens a menu from the bottom ("Trocar foto", "Remover foto",
+   * "Cancelar") instead of the buttons beside it (client's Perfil).
+   */
+  menu?: boolean
 }
 
 /**
  * Round profile photo with "Adicionar foto" / "Trocar foto" and "Remover"
- * (client's Perfil and the owner's professional form).
+ * (owner's professional form), or with a menu when tapping it (client's Perfil).
  */
-export function PhotoPicker({ name, url, onPick, onRemove, busy: busyOutside = false }: PhotoPickerProps) {
+export function PhotoPicker({
+  name,
+  url,
+  onPick,
+  onRemove,
+  busy: busyOutside = false,
+  menu = false,
+}: PhotoPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const busy = working || busyOutside
@@ -49,6 +63,7 @@ export function PhotoPicker({ name, url, onPick, onRemove, busy: busyOutside = f
   }
 
   const pick = () => inputRef.current?.click()
+  const remove = () => run(onRemove, 'Não foi possível remover a foto.')
 
   return (
     <section className="mb-6 flex items-center gap-4">
@@ -62,9 +77,10 @@ export function PhotoPicker({ name, url, onPick, onRemove, busy: busyOutside = f
 
       <button
         type="button"
-        onClick={pick}
+        onClick={menu ? () => setMenuOpen(true) : pick}
         disabled={busy}
-        aria-label={hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
+        aria-label={menu ? 'Foto de perfil' : hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
+        aria-haspopup={menu ? 'dialog' : undefined}
         className="relative shrink-0 rounded-full"
       >
         <Avatar name={name || '?'} url={url} size="size-20" textSize="text-3xl" />
@@ -79,33 +95,68 @@ export function PhotoPicker({ name, url, onPick, onRemove, busy: busyOutside = f
       </button>
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap gap-x-2 gap-y-1">
-          <button
-            type="button"
-            onClick={pick}
-            disabled={busy}
-            className="rounded-lg px-2 py-1 text-sm font-semibold text-zinc-900 hover:bg-zinc-100"
-          >
-            {hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
-          </button>
-          {hasPhoto && (
+        {!menu && (
+          <div className="flex flex-wrap gap-x-2 gap-y-1">
             <button
               type="button"
-              onClick={() => run(onRemove, 'Não foi possível remover a foto.')}
+              onClick={pick}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
+              className="rounded-lg px-2 py-1 text-sm font-semibold text-zinc-900 hover:bg-zinc-100"
             >
-              <Trash2 className="size-4" aria-hidden />
-              Remover
+              {hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
             </button>
-          )}
-        </div>
+            {hasPhoto && (
+              <button
+                type="button"
+                onClick={remove}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
+              >
+                <Trash2 className="size-4" aria-hidden />
+                Remover
+              </button>
+            )}
+          </div>
+        )}
         {error && (
           <div className="mt-2">
             <FormAlert message={error} />
           </div>
         )}
       </div>
+
+      {menu && (
+        <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Foto de perfil">
+          <div className="space-y-1">
+            <SheetButton
+              icon={<ImagePlus className="size-5" aria-hidden />}
+              label={hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
+              onClick={() => {
+                setMenuOpen(false)
+                pick() // still inside the tap, so the browser opens the file picker
+              }}
+            />
+            {hasPhoto && (
+              <SheetButton
+                icon={<Trash2 className="size-5" aria-hidden />}
+                label="Remover foto"
+                danger
+                onClick={() => {
+                  setMenuOpen(false)
+                  if (window.confirm('Remover sua foto de perfil?')) remove()
+                }}
+              />
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 bg-white text-base font-semibold text-zinc-900 hover:bg-zinc-50"
+          >
+            Cancelar
+          </button>
+        </BottomSheet>
+      )}
     </section>
   )
 }

@@ -80,3 +80,31 @@ export function SheetOption({ href, icon, label, external, onClick }: SheetOptio
     </a>
   )
 }
+
+type SheetButtonProps = {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+  /** Red, for something that deletes (e.g. "Remover foto") */
+  danger?: boolean
+}
+
+/** One option of the card that does something on the spot (instead of opening a link). */
+export function SheetButton({ icon, label, onClick, danger = false }: SheetButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center gap-4 rounded-2xl px-3 py-3.5 text-left font-medium hover:bg-zinc-50 active:bg-zinc-100 ${
+        danger ? 'text-red-600' : 'text-zinc-900'
+      }`}
+    >
+      <span
+        className={`flex size-10 shrink-0 items-center justify-center rounded-full ${danger ? 'bg-red-50' : 'bg-zinc-100'}`}
+      >
+        {icon}
+      </span>
+      {label}
+    </button>
+  )
+}
