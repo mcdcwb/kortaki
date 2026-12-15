@@ -1,5 +1,5 @@
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle, Plus, Repeat } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle, Plus, Repeat } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { FormAlert } from '../../components/FormAlert'
@@ -7,14 +7,14 @@ import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDayLong, formatPrice, shiftDay, timeInZone } from '../../lib/format'
 import { formatPhone } from '../../lib/phone'
-import { namesOf } from '../../lib/services'
+import { namesOf, planLabel } from '../../lib/services'
+import { dayKind, splitAgenda, summaryBoxes, totalOf, type DayKind, type GroupTotal } from '../agenda-sections'
 import {
   useDayAppointments,
   useEstablishment,
   useProfessionals,
   useSetAppointmentStatus,
   type OwnerAppointment,
-  type OwnerAppointmentStatus,
   type Setup,
 } from '../queries'
 import { ShareLinkCard } from '../ShareLinkCard'
@@ -95,6 +95,7 @@ export function AgendaPage() {
           <DayList
             appointments={data.appointments.filter((a) => !professionalFilter || a.professional.id === professionalFilter)}
             timezone={data.timezone}
+            kind={dayKind(data.date, data.today)}
             showProfessional={!professionalFilter}
           />
         </>
@@ -200,17 +201,9 @@ function ProfessionalFilter({ professionals, selected, onChange }: ProfessionalF
 
 // ─── List of the day ─────────────────────────────────────
 
-type DayListProps = { appointments: OwnerAppointment[]; timezone: string; showProfessional: boolean }
+type DayListProps = { appointments: OwnerAppointment[]; timezone: string; kind: DayKind; showProfessional: boolean }
 
-function DayList({ appointments, timezone, showProfessional }: DayListProps) {
-  const active = appointments.filter((a) => a.status !== 'CANCELLED')
-  const cancelled = appointments.filter((a) => a.status === 'CANCELLED')
-  // Expected revenue: what is still going to happen or already happened
-  // Services covered by a plan: already paid in the monthly plan, not at the place
-  const expected = active
-    .filter((a) => a.status !== 'NO_SHOW')
-    .reduce((sum, a) => sum + a.payAtPlaceCents, 0)
-
+function DayList({ appointments, timezone, kind, showProfessional }: DayListProps) {
   if (appointments.length === 0) {
     return (
       <section className="flex flex-col items-center rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-zinc-200">
@@ -221,41 +214,119 @@ function DayList({ appointments, timezone, showProfessional }: DayListProps) {
     )
   }
 
+  const { upcoming, attended, noShows, cancelled } = splitAgenda(appointments, new Date())
+  const item = (a: OwnerAppointment, highlight?: 'next' | 'now') => (
+    <AppointmentItem
+      key={a.id}
+      appointment={a}
+      timezone={timezone}
+      showProfessional={showProfessional}
+      highlight={highlight}
+    />
+  )
+  // Today: the next one (or the one happening now) stands out
+  const first = kind === 'today' ? upcoming[0] : undefined
+  const firstHighlight = first && (new Date(first.startsAt) <= new Date() ? 'now' : 'next')
+
   return (
     <>
-      <p className="mb-3 text-sm text-zinc-600">
-        {active.length} {active.length === 1 ? 'agendamento' : 'agendamentos'} · {formatPrice(expected)} previstos
-      </p>
+      <DaySummary
+        kind={kind}
+        upcoming={totalOf(upcoming)}
+        attended={totalOf(attended)}
+        missed={noShows.length + cancelled.length}
+        cancelled={cancelled.length}
+      />
 
-      <div className="space-y-3">
-        {active.map((a) => (
-          <AppointmentItem key={a.id} appointment={a} timezone={timezone} showProfessional={showProfessional} />
-        ))}
+      <div className="space-y-8">
+        {upcoming.length > 0 && (
+          <ListSection title="A seguir" count={upcoming.length}>
+            {upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))}
+          </ListSection>
+        )}
+        {attended.length > 0 && (
+          <ListSection title="Atendidos" count={attended.length}>
+            {attended.map((a) => item(a))}
+          </ListSection>
+        )}
+        {noShows.length > 0 && (
+          <ListSection title="Faltas" count={noShows.length}>
+            {noShows.map((a) => item(a))}
+          </ListSection>
+        )}
+        {cancelled.length > 0 && (
+          <details className="group">
+            <summary className="mb-3 flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-zinc-500 hover:text-zinc-900">
+              <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden />
+              Cancelados ({cancelled.length})
+            </summary>
+            <div className="space-y-3">{cancelled.map((a) => item(a))}</div>
+          </details>
+        )}
       </div>
-
-      {cancelled.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 text-sm font-medium text-zinc-500">Cancelados ({cancelled.length})</h2>
-          <div className="space-y-3">
-            {cancelled.map((a) => (
-              <AppointmentItem key={a.id} appointment={a} timezone={timezone} showProfessional={showProfessional} />
-            ))}
-          </div>
-        </section>
-      )}
     </>
   )
 }
 
-const STATUS_BADGE: Partial<Record<OwnerAppointmentStatus, { label: string; className: string }>> = {
-  COMPLETED: { label: 'Concluído', className: 'bg-emerald-50 text-emerald-700' },
-  NO_SHOW: { label: 'Não compareceu', className: 'bg-amber-50 text-amber-800' },
-  CANCELLED: { label: 'Cancelado', className: 'bg-red-50 text-red-700' },
+function ListSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-sm font-semibold text-zinc-700">
+        {title} <span className="font-normal text-zinc-500">({count})</span>
+      </h2>
+      <div className="space-y-3">{children}</div>
+    </section>
+  )
 }
 
-type ItemProps = { appointment: OwnerAppointment; timezone: string; showProfessional: boolean }
+// ─── Summary of the day ──────────────────────────────────
 
-function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemProps) {
+type DaySummaryProps = { kind: DayKind; upcoming: GroupTotal; attended: GroupTotal; missed: number; cancelled: number }
+
+/** Small numbers at the top: what was attended, what is ahead, and no-shows/cancellations. */
+function DaySummary({ kind, upcoming, attended, missed, cancelled }: DaySummaryProps) {
+  const boxes = summaryBoxes(kind)
+  return (
+    <section aria-label="Resumo do dia" className={`mb-6 grid gap-2 ${boxes.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {boxes.map((box) =>
+        box === 'attended' ? (
+          <SummaryBox key={box} label="Atendidos" total={attended} />
+        ) : box === 'upcoming' ? (
+          <SummaryBox key={box} label="A seguir" total={upcoming} />
+        ) : (
+          // Future days: a no-show can't have happened yet
+          <SummaryBox
+            key={box}
+            label={kind === 'future' ? 'Cancelados' : 'Faltas e cancelados'}
+            count={kind === 'future' ? cancelled : missed}
+          />
+        ),
+      )}
+    </section>
+  )
+}
+
+function SummaryBox({ label, total, count }: { label: string; total?: GroupTotal; count?: number }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-white px-3 py-2.5 ring-1 ring-zinc-200">
+      <p className="text-xs font-medium text-zinc-500">{label}</p>
+      <p className="mt-0.5 text-lg font-semibold text-zinc-900">{total ? total.count : count}</p>
+      {total && <p className="text-sm text-zinc-700">{formatPrice(total.cents)}</p>}
+      {/* R$ 0,00 doesn't mean the day earned nothing: the plan was paid in the monthly fee */}
+      {total && total.byPlan > 0 && <p className="text-xs text-violet-700">{total.byPlan} pelo plano</p>}
+    </div>
+  )
+}
+
+type ItemProps = {
+  appointment: OwnerAppointment
+  timezone: string
+  showProfessional: boolean
+  /** Today's next booking ("Próximo") or the one happening now ("Agora") */
+  highlight?: 'next' | 'now'
+}
+
+function AppointmentItem({ appointment: a, timezone, showProfessional, highlight }: ItemProps) {
   const setStatus = useSetAppointmentStatus()
   const [error, setError] = useState<string | null>(null)
 
@@ -264,8 +335,8 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
   const ended = new Date(a.endsAt) <= now
   const isActive = a.status === 'PENDING' || a.status === 'CONFIRMED'
   const cancelled = a.status === 'CANCELLED'
-  const badge = STATUS_BADGE[a.status]
   const covered = a.services.filter((s) => s.planName)
+  const plan = covered.length > 0 ? planLabel(covered[0].planName!) : null
 
   async function change(status: 'CANCELLED' | 'COMPLETED' | 'NO_SHOW') {
     if (status === 'CANCELLED' && !window.confirm(`Cancelar o horário de ${a.client.name}? Isso não pode ser desfeito.`)) {
@@ -284,24 +355,24 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
   const smallLink = 'text-sm font-medium text-zinc-500 underline hover:text-zinc-900 disabled:opacity-60'
 
   return (
-    <article className={`rounded-2xl bg-white p-4 ring-1 ring-zinc-200 ${cancelled ? 'opacity-70' : ''}`}>
-      <div className="flex gap-4">
-        <div className={`w-14 shrink-0 ${cancelled ? 'text-zinc-400 line-through' : ''}`}>
+    <article
+      className={`rounded-2xl bg-white p-4 ${highlight ? 'ring-2 ring-zinc-900' : 'ring-1 ring-zinc-200'} ${cancelled ? 'opacity-70' : ''}`}
+    >
+      {highlight && (
+        <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-900 uppercase">
+          {highlight === 'now' ? 'Agora' : 'Próximo'}
+        </p>
+      )}
+      <div className="flex gap-3">
+        <div className={`w-12 shrink-0 ${cancelled ? 'text-zinc-400 line-through' : ''}`}>
           <p className="font-semibold text-zinc-900">{timeInZone(a.startsAt, timezone)}</p>
           <p className="text-sm text-zinc-500">{timeInZone(a.endsAt, timezone)}</p>
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className={`truncate font-medium ${cancelled ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
-              {a.client.name}
-            </p>
-            {badge && (
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>
-                {badge.label}
-              </span>
-            )}
-          </div>
+          <p className={`truncate font-medium ${cancelled ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
+            {a.client.name}
+          </p>
           <div className="flex items-center gap-1.5 text-sm text-zinc-600">
             <span className={a.services.length > 1 ? 'min-w-0' : 'min-w-0 truncate'}>{namesOf(a.services)}</span>
             {showProfessional && (
@@ -312,27 +383,49 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
               </>
             )}
           </div>
-          {a.bookedByOwner && <p className="mt-0.5 text-xs text-zinc-500">Agendado pelo estabelecimento</p>}
-          {covered.length > 0 && (
-            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
-              <Repeat className="size-3 shrink-0" aria-hidden />
-              {covered.length === a.services.length
-                ? `Plano ${covered[0].planName} · não paga no local`
-                : `Plano ${covered[0].planName}: ${namesOf(covered)} · paga ${formatPrice(a.payAtPlaceCents)} no local`}
+          {a.status === 'COMPLETED' && (
+            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-emerald-700">
+              <Check className="size-3.5" aria-hidden />
+              Concluído
             </p>
           )}
+          {a.bookedByOwner && <p className="mt-0.5 text-xs text-zinc-500">Agendado pelo estabelecimento</p>}
+          {/* Plan tag and phone each on their own line, so they don't wrap badly on small screens */}
+          {plan && (
+            <div className="mt-1.5">
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
+                <Repeat className="size-3 shrink-0" aria-hidden />
+                <span className="min-w-0">
+                  {/* The plan's name is already beside the value */}
+                  {covered.length === a.services.length
+                    ? 'Pelo plano · não paga no local'
+                    : `${namesOf(covered)} pelo plano · paga ${formatPrice(a.payAtPlaceCents)} no local`}
+                </span>
+              </span>
+            </div>
+          )}
           {a.client.phone && !cancelled && (
-            <a
-              href={`https://wa.me/55${a.client.phone}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline"
-            >
-              <MessageCircle className="size-4" aria-hidden />
-              {formatPhone(a.client.phone)}
-            </a>
+            <div className="mt-1">
+              <a
+                href={`https://wa.me/55${a.client.phone}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline"
+              >
+                <MessageCircle className="size-4" aria-hidden />
+                {formatPhone(a.client.phone)}
+              </a>
+            </div>
           )}
         </div>
+
+        {/* Value of the booking: what is paid at the place (R$ 0,00 when the plan covers it all) */}
+        <p
+          className={`max-w-28 shrink-0 text-right text-sm font-semibold ${cancelled ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}
+        >
+          {formatPrice(a.payAtPlaceCents)}
+          {plan && <span className="block text-xs font-medium text-violet-700">{plan}</span>}
+        </p>
       </div>
 
       {/* Actions: each one only when it makes sense (the API checks the same rules) */}

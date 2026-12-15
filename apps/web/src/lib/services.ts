@@ -33,3 +33,9 @@ export type AppointmentServiceLine = {
 
 /** "Corte e Barba" from the services of a booking. */
 export const namesOf = (services: { name: string }[]) => joinServiceNames(services.map((s) => s.name))
+
+/** "Plano Prata" for a plan named "Prata" or "Plano Prata" (never "Plano Plano Prata"). */
+export function planLabel(planName: string): string {
+  const name = planName.trim()
+  return /^plano\b/i.test(name) ? name : `Plano ${name}`
+}

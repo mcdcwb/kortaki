@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { dayInZone, formatDayLong, formatPrice, timeInZone } from '../lib/format'
-import { namesOf } from '../lib/services'
+import { namesOf, planLabel } from '../lib/services'
 import { EstablishmentLogo } from './EstablishmentLogo'
 import type { AppointmentStatus, ClientAppointment } from './queries'
 
@@ -57,11 +57,11 @@ export function AppointmentCard({ appointment: a, past, actions }: Props) {
             {namesOf(a.services)} <span className="text-zinc-500">com {a.professional.name}</span>
           </p>
           {covered.length === a.services.length ? (
-            <p className="text-sm font-medium text-emerald-700">Coberto pelo plano {covered[0].planName}</p>
+            <p className="text-sm font-medium text-emerald-700">Coberto pelo {planLabel(covered[0].planName!)}</p>
           ) : covered.length > 0 ? (
             <p className="text-sm text-zinc-500">
               <span className="font-medium text-emerald-700">
-                {namesOf(covered)} pelo plano {covered[0].planName}
+                {namesOf(covered)} pelo {planLabel(covered[0].planName!)}
               </span>{' '}
               · {formatPrice(a.payAtPlaceCents)} no local
             </p>

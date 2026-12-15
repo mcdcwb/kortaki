@@ -64,7 +64,9 @@ kortaki/
 - Perfil: nome, celular, email, sair
 
 ### Dono
-- Agenda do dia
+- Agenda do dia: resumo em cima (Atendidos e A seguir com quantidade e valor, "X pelo plano"; Faltas e
+  cancelados; dia passado sem "A seguir", dia futuro só "A seguir" e "Cancelados") e lista por seções: A seguir
+  (o próximo em destaque hoje), Atendidos, Faltas, Cancelados (recolhido). Card com o valor pago no local à direita.
 - Serviços: listar, criar, editar, excluir
 - Profissionais: listar, criar, editar, excluir
 - Horário de funcionamento: dias da semana, abertura, fechamento e intervalo
