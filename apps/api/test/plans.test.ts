@@ -68,11 +68,11 @@ async function subscribe(
 /** Books Corte with Zé (or Ana) and says whether the plan covered it. */
 async function bookCorte(biz: Business, token: string, date: string, time = '10:00', professional: 'ze' | 'ana' = 'ze') {
   const res = await book(token, { serviceId: biz.corte, professionalId: biz[professional], date, time }).expect(201)
-  return { id: res.body.appointment.id as string, covered: res.body.appointment.subscription !== null }
+  return { id: res.body.appointment.id as string, covered: res.body.appointment.services[0].planName !== null }
 }
 
 const coverage = async (biz: Business, token: string, date: string, time = '10:00') =>
-  (await api().get('/appointments/coverage').query({ serviceId: biz.corte, date, time }).set(bearer(token)).expect(200))
+  (await api().get('/appointments/coverage').query({ serviceIds: biz.corte, date, time }).set(bearer(token)).expect(200))
     .body.coverage
 
 describe('planos: dono', () => {
@@ -167,7 +167,7 @@ describe('planos: dono', () => {
     await bookCorte(biz, ana.token, '2026-12-08')
     await book(bia.token, { serviceId: biz.corte, professionalId: biz.ana, date: '2026-12-08', time: '10:00' }).expect(201)
     const agenda = await api().get('/owner/appointments').query({ date: '2026-12-08' }).set(biz.auth).expect(200)
-    const plans = agenda.body.appointments.map((a: { subscription: { plan: { name: string } } | null }) => a.subscription?.plan.name ?? null)
+    const plans = agenda.body.appointments.map((a: { services: { planName: string | null }[] }) => a.services[0].planName)
     expect(plans.sort()).toEqual([null, 'Plano Corte'].sort())
   })
 
@@ -367,7 +367,7 @@ describe('planos: uso ao agendar', () => {
     expect(await coverage(biz, client.token, '2026-12-08')).toBeNull()
     expect((await bookCorte(biz, client.token, '2026-12-08')).covered).toBe(false)
 
-    const kept = await prisma.appointment.findUniqueOrThrow({ where: { id: before.id } })
+    const kept = await prisma.appointmentService.findFirstOrThrow({ where: { appointmentId: before.id } })
     expect(kept.subscriptionId).not.toBeNull()
 
     // Pagou: volta a cobrir
@@ -386,7 +386,7 @@ describe('planos: uso ao agendar', () => {
       await api().post('/owner/services').set(biz.auth).send({ name: 'Barba', priceCents: 3000, durationMinutes: 30, professionalIds: [biz.ze] }).expect(201)
     ).body.service.id
     const res = await book(client.token, { serviceId: barba, professionalId: biz.ze, date: '2026-12-08', time: '15:00' }).expect(201)
-    expect(res.body.appointment.subscription).toBeNull()
+    expect(res.body.appointment.services[0].planName).toBeNull()
     expect((await bookCorte(other, client.token, '2026-12-08')).covered).toBe(false)
   })
 
@@ -400,6 +400,134 @@ describe('planos: uso ao agendar', () => {
       bookCorte(biz, client.token, '2026-12-08', '10:00', 'ana'),
     ])
     expect(results.filter((r) => r.covered)).toHaveLength(1)
+  })
+})
+
+describe('planos: vários serviços no mesmo agendamento', () => {
+  /** Barba (R$ 30), feita pelo Zé, além do Corte (R$ 45). */
+  async function withBarba(biz: Business) {
+    return (
+      await api()
+        .post('/owner/services')
+        .set(biz.auth)
+        .send({ name: 'Barba', priceCents: 3000, durationMinutes: 30, professionalIds: [biz.ze] })
+        .expect(201)
+    ).body.service.id as string
+  }
+  const bookBoth = (biz: Business, barba: string, token: string, date: string, time = '10:00') =>
+    api().post('/appointments').set(bearer(token)).send({ serviceIds: [biz.corte, barba], professionalId: biz.ze, date, time })
+
+  it('o plano cobre só parte: o resto é pago no local', async () => {
+    const biz = await createBusinessWithTeam()
+    const barba = await withBarba(biz)
+    const client = await createClient()
+    await subscribe(client, await createPlan(biz, [{ serviceId: biz.corte, quantityPerMonth: 4 }]))
+
+    // Antes de confirmar: serviço por serviço
+    const preview = await api()
+      .get('/appointments/coverage')
+      .query({ serviceIds: `${barba},${biz.corte}`, date: '2026-12-08', time: '10:00' })
+      .set(bearer(client.token))
+      .expect(200)
+    expect(preview.body.services).toEqual([
+      { serviceId: barba, planName: null, limitReached: null },
+      { serviceId: biz.corte, planName: 'Plano Corte', limitReached: null },
+    ])
+
+    const res = await bookBoth(biz, barba, client.token, '2026-12-08').expect(201)
+    expect(res.body.appointment).toMatchObject({
+      priceCents: 7500,
+      payAtPlaceCents: 3000, // só a barba
+      services: [
+        { name: 'Barba', planName: null },
+        { name: 'Corte', planName: 'Plano Corte' },
+      ],
+    })
+  })
+
+  it('cada serviço gasta um uso do seu item; sem uso, preço normal', async () => {
+    const biz = await createBusinessWithTeam()
+    const barba = await withBarba(biz)
+    const client = await createClient()
+    await subscribe(
+      client,
+      await createPlan(biz, [
+        { serviceId: biz.corte, quantityPerMonth: 1 },
+        { serviceId: barba, quantityPerMonth: 2 },
+      ]),
+    )
+
+    const first = (await bookBoth(biz, barba, client.token, '2026-12-08').expect(201)).body.appointment
+    expect(first.payAtPlaceCents).toBe(0) // os dois cobertos
+    // O corte acabou; a barba ainda tem um uso
+    const second = (await bookBoth(biz, barba, client.token, '2026-12-09').expect(201)).body.appointment
+    expect(second.services.map((s: { planName: string | null }) => s.planName)).toEqual(['Plano Corte', null])
+    expect(second.payAtPlaceCents).toBe(4500)
+
+    const usage = (await api().get('/subscriptions').set(bearer(client.token))).body.subscriptions[0].items
+    expect(usage.map((i: { serviceName: string; used: number }) => [i.serviceName, i.used])).toEqual([
+      ['Barba', 2],
+      ['Corte', 1],
+    ])
+  })
+
+  it('limite atingido: a consulta diz se foi o do mês ou o da semana', async () => {
+    const biz = await createBusinessWithTeam()
+    const barba = await withBarba(biz)
+    const client = await createClient()
+    await subscribe(
+      client,
+      await createPlan(biz, [
+        { serviceId: biz.corte, quantityPerMonth: 1 },
+        { serviceId: barba, quantityPerMonth: null, maxPerWeek: 1 },
+      ]),
+    )
+    const check = async (date: string) =>
+      (
+        await api()
+          .get('/appointments/coverage')
+          .query({ serviceIds: `${barba},${biz.corte}`, date, time: '15:00' })
+          .set(bearer(client.token))
+          .expect(200)
+      ).body.services.map((s: { planName: string | null; limitReached: string | null }) => [s.planName, s.limitReached])
+
+    await bookBoth(biz, barba, client.token, '2026-12-08').expect(201) // usa o corte do mês e a barba da semana
+    expect(await check('2026-12-09')).toEqual([
+      [null, 'week'], // barba: já usou a desta semana
+      [null, 'month'], // corte: já usou o do mês
+    ])
+    // Semana seguinte, ainda no mesmo período: a barba volta; o corte, não
+    expect(await check('2026-12-14')).toEqual([
+      ['Plano Corte', null],
+      [null, 'month'],
+    ])
+    // Depois da próxima cobrança (15/12), o período seguinte começa do zero
+    expect(await check('2026-12-16')).toEqual([
+      ['Plano Corte', null],
+      ['Plano Corte', null],
+    ])
+  })
+
+  it('cancelar devolve todos os usos do agendamento', async () => {
+    const biz = await createBusinessWithTeam()
+    const barba = await withBarba(biz)
+    const client = await createClient()
+    await subscribe(
+      client,
+      await createPlan(biz, [
+        { serviceId: biz.corte, quantityPerMonth: 1 },
+        { serviceId: barba, quantityPerMonth: 1 },
+      ]),
+    )
+
+    const first = (await bookBoth(biz, barba, client.token, '2026-12-08').expect(201)).body.appointment
+    expect(first.payAtPlaceCents).toBe(0)
+    await api().post(`/appointments/${first.id}/cancel`).set(bearer(client.token)).expect(200)
+
+    const usage = (await api().get('/subscriptions').set(bearer(client.token))).body.subscriptions[0].items
+    expect(usage.every((i: { used: number }) => i.used === 0)).toBe(true)
+    const again = (await bookBoth(biz, barba, client.token, '2026-12-09').expect(201)).body.appointment
+    expect(again.payAtPlaceCents).toBe(0) // os dois usos voltaram
   })
 })
 

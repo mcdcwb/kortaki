@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Prisma } from '../generated/prisma/client.js'
+import { namesOf, serviceNamesSelect } from './appointment-services.js'
 import { prisma } from './prisma.js'
 
 // Reviews: the client rates a COMPLETED booking (1 to 5 stars, optional
@@ -50,7 +51,7 @@ export const publicReviewSelect = {
   repliedAt: true,
   createdAt: true,
   client: { select: { name: true, avatarUrl: true } },
-  appointment: { select: { service: { select: { name: true } } } },
+  appointment: { select: { services: serviceNamesSelect } },
 } as const satisfies Prisma.ReviewSelect
 
 type PublicReviewRow = Prisma.ReviewGetPayload<{ select: typeof publicReviewSelect }>
@@ -60,7 +61,7 @@ export function toPublicReview({ client, appointment, ...review }: PublicReviewR
     ...review,
     clientName: shortName(client.name),
     clientAvatarUrl: client.avatarUrl,
-    serviceName: appointment.service.name,
+    serviceName: namesOf(appointment.services),
   }
 }
 

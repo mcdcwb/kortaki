@@ -1,4 +1,5 @@
 import type { AppointmentStatus } from '../generated/prisma/client.js'
+import { namesOf, serviceNamesSelect } from './appointment-services.js'
 import { prisma } from './prisma.js'
 import { sendPush, type PushMessage, type PushSender } from './push.js'
 import { addDays, minutesToTime, nowInZone } from './timezone.js'
@@ -28,7 +29,7 @@ const appointmentSelect = {
   id: true,
   clientId: true,
   startsAt: true,
-  service: { select: { name: true } },
+  services: serviceNamesSelect,
   professional: { select: { name: true } },
   establishment: { select: { name: true, timezone: true } },
 } as const
@@ -77,12 +78,13 @@ export function reminderMessage(kind: Kind, a: Omit<DueAppointment, 'createdAt' 
   const { timezone } = a.establishment
   const time = minutesToTime(nowInZone(a.startsAt, timezone).minutes)
   const who = `Com ${a.professional.name}, em ${a.establishment.name}.`
+  const what = namesOf(a.services)
 
   return {
     title:
       kind === 'day'
-        ? `Lembrete: ${a.service.name} ${dayWord(a.startsAt, now, timezone)} às ${time}`
-        : `Daqui a pouco: ${a.service.name} às ${time}`,
+        ? `Lembrete: ${what} ${dayWord(a.startsAt, now, timezone)} às ${time}`
+        : `Daqui a pouco: ${what} às ${time}`,
     body: kind === 'day' ? who : `${who} Até já!`,
     url: `/agendamentos#agendamento-${a.id}`,
     tag: `agendamento-${a.id}`,

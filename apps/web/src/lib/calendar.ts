@@ -1,9 +1,12 @@
+import { joinServiceNames } from './services'
+
 // "Adicionar à agenda": the booking as a calendar event.
 
 export type CalendarEvent = {
   startsAt: string
   endsAt: string
-  serviceName: string
+  /** Every service of the booking (one event for all of them) */
+  serviceNames: string[]
   professionalName: string
   establishment: { name: string; address: string | null; city: string | null; state: string | null }
 }
@@ -19,8 +22,9 @@ const googleDate = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g,
 /** Opens Google Agenda with the event already filled in; the user only taps "Salvar". */
 export function googleCalendarLink(event: CalendarEvent): string {
   const location = eventLocation(event.establishment)
+  const services = joinServiceNames(event.serviceNames)
   const details = [
-    `Serviço: ${event.serviceName}`,
+    `${event.serviceNames.length > 1 ? 'Serviços' : 'Serviço'}: ${services}`,
     `Profissional: ${event.professionalName}`,
     `Estabelecimento: ${event.establishment.name}`,
     location && `Endereço: ${location}`,
@@ -30,7 +34,7 @@ export function googleCalendarLink(event: CalendarEvent): string {
 
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `${event.serviceName} com ${event.professionalName} - ${event.establishment.name}`,
+    text: `${services} com ${event.professionalName} - ${event.establishment.name}`,
     dates: `${googleDate(event.startsAt)}/${googleDate(event.endsAt)}`,
     details,
     location,

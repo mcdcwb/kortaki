@@ -5,6 +5,7 @@ import { FormAlert } from '../../components/FormAlert'
 import { Stars } from '../../components/Stars'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
+import { namesOf } from '../../lib/services'
 import { AddToCalendarButton } from '../AddToCalendarButton'
 import { AppointmentCard } from '../AppointmentCard'
 import { useCancelAppointment, useMyAppointments, type ClientAppointment } from '../queries'
@@ -121,7 +122,7 @@ function UpcomingCard({ appointment, onCancelled }: { appointment: ClientAppoint
   const started = new Date(appointment.startsAt) <= new Date()
 
   async function handleCancel() {
-    if (!window.confirm(`Cancelar ${appointment.service.name} em ${appointment.establishment.name}?`)) return
+    if (!window.confirm(`Cancelar ${namesOf(appointment.services)} em ${appointment.establishment.name}?`)) return
     setError(null)
     try {
       await cancel.mutateAsync(appointment.id)
@@ -147,7 +148,7 @@ function UpcomingCard({ appointment, onCancelled }: { appointment: ClientAppoint
                   event={{
                     startsAt: appointment.startsAt,
                     endsAt: appointment.endsAt,
-                    serviceName: appointment.service.name,
+                    serviceNames: appointment.services.map((s) => s.name),
                     professionalName: appointment.professional.name,
                     establishment: appointment.establishment,
                   }}
@@ -216,7 +217,7 @@ function PastCard({ appointment }: { appointment: ClientAppointment }) {
           onClose={() => setReviewing(false)}
           appointmentId={appointment.id}
           establishmentName={appointment.establishment.name}
-          subtitle={`${appointment.service.name} com ${appointment.professional.name}`}
+          subtitle={`${namesOf(appointment.services)} com ${appointment.professional.name}`}
           review={review}
         />
       )}

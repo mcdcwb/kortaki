@@ -31,7 +31,7 @@ describe('agenda do dono', () => {
     ])
     expect(res.body.appointments[0]).toMatchObject({
       client: { name: 'Cliente Teste', phone: '41988887777' },
-      service: { name: 'Corte' },
+      services: [{ name: 'Corte' }],
       professional: { name: 'Zé' },
     })
 

@@ -76,6 +76,24 @@ kortaki/
   editar (dentro dos 30 dias) ou apagar. O dono responde (e edita a resposta), mas não
   apaga avaliações nem tira o "Concluído" de um atendimento já avaliado.
 
+- Vários serviços no mesmo agendamento:
+  - O cliente marca até 4 serviços diferentes. Eles ficam na ordem da lista do
+    estabelecimento (por nome), não na ordem em que o cliente tocou.
+  - Cada serviço tem "tempo de limpeza/preparo incluído" (0 até a duração). Duração total =
+    soma das durações − limpeza de todos menos o último.
+  - Só aparecem os profissionais que fazem TODOS os serviços ("Qualquer um" também).
+  - É um agendamento só (tabela appointment_services guarda cada serviço, com preço e plano).
+    Cancelar, concluído/não compareceu, avaliação e "Adicionar à agenda" valem para o todo.
+  - Plano: cada serviço gasta um uso do item dele; o que o plano não cobre é pago no local.
+  - A API ainda aceita "serviceId" (um serviço só) para apps instalados antes da mudança.
+- Preço do plano na tela: cliente logado com plano ativo no estabelecimento vê os serviços do
+  plano a R$ 0,00 (preço original riscado + "No seu plano · X") na página, nos passos do
+  agendamento e no total. Antes do dia é estimativa pelo período atual; limite usado mostra
+  o preço normal com "Limite do plano atingido este mês" (ou "nesta semana"). Na
+  confirmação vale o que a API calcula para o dia escolhido.
+- Início do cliente, "Agendar novamente": um card com o último agendamento não cancelado
+  (concluído tem preferência). O botão abre o agendamento com os mesmos serviços e
+  profissional, só com o que ainda vale (serviço ou profissional desativado fica de fora).
 - Planos de assinatura com pagamento online (Stripe em MODO TESTE, Checkout + webhook):
   - Cada estabelecimento cria planos (nome, descrição, preço mensal, serviços incluídos).
     Cada serviço: N por mês, ou ilimitado com limite opcional por semana (segunda a domingo).

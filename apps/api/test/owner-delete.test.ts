@@ -33,11 +33,10 @@ async function createAppointment(token: string, serviceId: string, professionalI
     data: {
       establishmentId: body.establishment.id,
       clientId: client.user.id,
-      serviceId,
       professionalId,
       startsAt,
       endsAt: new Date(startsAt.getTime() + 30 * 60_000),
-      priceCents: 4000,
+      services: { create: { serviceId, position: 1, priceCents: 4000 } },
     },
   })
 }

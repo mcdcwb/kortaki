@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { namesOf, serviceNamesSelect } from '../../lib/appointment-services.js'
 import { HttpError } from '../../lib/http-error.js'
 import { prisma } from '../../lib/prisma.js'
 import { MAX_REPLY_LENGTH, PAGE_SIZE, pageQuery, ratingSummary } from '../../lib/reviews.js'
@@ -16,7 +17,7 @@ const ownerReviewSelect = {
   repliedAt: true,
   createdAt: true,
   client: { select: { name: true, avatarUrl: true } },
-  appointment: { select: { startsAt: true, service: { select: { name: true } } } },
+  appointment: { select: { startsAt: true, services: serviceNamesSelect } },
 } as const
 
 /** Most recent first, 20 per page. */
@@ -42,7 +43,7 @@ ownerReviewsRouter.get('/', async (req, res) => {
       // The owner sees the client's full name (they know their clients)
       clientName: client.name,
       clientAvatarUrl: client.avatarUrl,
-      serviceName: appointment.service.name,
+      serviceName: namesOf(appointment.services),
       appointmentStartsAt: appointment.startsAt,
     })),
     hasMore: page * PAGE_SIZE < summary.count,

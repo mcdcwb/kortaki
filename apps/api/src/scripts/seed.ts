@@ -10,7 +10,7 @@ try {
 Dados de demonstração criados!
 
   Página:        /${result.slug}
-  Agendamentos:  ${result.appointments} (${result.upcoming} próximos)
+  Agendamentos:  ${result.appointments} (${result.upcoming} próximos, ${result.multiService} com mais de um serviço)
   Avaliações:    ${result.reviews}
   Planos:        ${result.plans} (${result.covered} agendamentos cobertos por plano)
 

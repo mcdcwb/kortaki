@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { establishmentManifest } from '../lib/app-manifest.js'
+import { chosenServices, serviceChoiceFields, serviceListOrder } from '../lib/appointment-services.js'
 import { paymentsEnabled } from '../lib/stripe.js'
 import { PAGE_SIZE, pageQuery, publicReviewSelect, ratingSummary, toPublicReview } from '../lib/reviews.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
@@ -55,9 +56,11 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
         description: true,
         priceCents: true,
         durationMinutes: true,
+        cleanupMinutes: true,
         professionals: { where: { active: true }, select: { id: true } },
       },
-      orderBy: { name: 'asc' },
+      // The order also decides which service is "the last" in a booking of several
+      orderBy: serviceListOrder,
     }),
     prisma.professional.findMany({
       where: { establishmentId: id, active: true, services: { some: { active: true } } },
@@ -144,20 +147,25 @@ publicRouter.get('/establishments/:slug/manifest', async (req, res) => {
     .send(JSON.stringify(establishmentManifest(establishment)))
 })
 
-const availabilityQuery = z.object({
-  serviceId: z.string({ error: 'Escolha o serviço' }).min(1, 'Escolha o serviço'),
-  professionalId: z.string().min(1).optional(),
-  date: z.string({ error: 'Escolha o dia' }).refine(isValidDate, 'Dia inválido'),
-})
+const availabilityQuery = z
+  .object({
+    professionalId: z.string().min(1).optional(),
+    date: z.string({ error: 'Escolha o dia' }).refine(isValidDate, 'Dia inválido'),
+  })
+  .extend(serviceChoiceFields)
+  .transform(chosenServices)
 
-/** Free times for a service on a day. Without professionalId = "qualquer um". */
+/**
+ * Free times on a day for one or more services together (serviceIds=a,b).
+ * Without professionalId = "qualquer um".
+ */
 publicRouter.get('/establishments/:slug/availability', async (req, res) => {
   const query = availabilityQuery.parse(req.query)
   const establishment = await findBySlug(req.params.slug)
 
   const { slots } = await getAvailability({
     establishment,
-    serviceId: query.serviceId,
+    serviceIds: query.serviceIds,
     professionalId: query.professionalId ?? null,
     date: query.date,
     now: new Date(),

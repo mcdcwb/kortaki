@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest as useOwnerRequest } from '../lib/use-authed-request'
+import type { AppointmentServiceLine } from '../lib/services'
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -136,6 +137,8 @@ export type Service = {
   description: string | null
   priceCents: number
   durationMinutes: number
+  /** Part of the duration for cleaning up and getting ready for the next client */
+  cleanupMinutes: number
   active: boolean
   /** Active professionals who do this service */
   professionalCount: number
@@ -148,6 +151,7 @@ export type ServiceInput = {
   description: string | null
   priceCents: number
   durationMinutes: number
+  cleanupMinutes: number
   /** Replaces the whole list of professionals who do this service */
   professionalIds?: string[]
   active?: boolean
@@ -273,12 +277,14 @@ export type OwnerAppointment = {
   startsAt: string
   endsAt: string
   status: OwnerAppointmentStatus
-  priceCents: number
   client: { name: string; phone: string | null }
-  service: { id: string; name: string }
+  /** Each service, with its price and the client's plan that covers it (if any) */
+  services: AppointmentServiceLine[]
+  /** Sum of the prices */
+  priceCents: number
+  /** What the client pays at the place (the services the plan doesn't cover) */
+  payAtPlaceCents: number
   professional: { id: string; name: string; avatarUrl: string | null }
-  /** Covered by the client's plan (nothing to pay at the place) */
-  subscription: { plan: { name: string } } | null
 }
 
 type DayResponse = {

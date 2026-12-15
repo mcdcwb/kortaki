@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/auth-context'
 import type { User } from '../auth/types'
+import type { AppointmentServiceLine } from '../lib/services'
 import { useAuthedRequest } from '../lib/use-authed-request'
 
 export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW'
@@ -10,8 +11,12 @@ export type ClientAppointment = {
   startsAt: string
   endsAt: string
   status: AppointmentStatus
+  /** Each service, with its price and the plan that covers it (if any) */
+  services: AppointmentServiceLine[]
+  /** Sum of the prices */
   priceCents: number
-  service: { id: string; name: string; durationMinutes: number }
+  /** What's paid at the place (the services the plan doesn't cover) */
+  payAtPlaceCents: number
   professional: { id: string; name: string; avatarUrl: string | null }
   establishment: {
     name: string
@@ -28,8 +33,6 @@ export type ClientAppointment = {
   review: OwnReview | null
   /** History: can still review (or edit the review) — completed, up to 30 days after */
   canReview?: boolean
-  /** Covered by a plan (nothing to pay at the place) */
-  subscription: { plan: { name: string } } | null
 }
 
 export type OwnReview = {
@@ -40,17 +43,21 @@ export type OwnReview = {
   repliedAt: string | null
 }
 
-export type RecentEstablishment = {
-  name: string
-  slug: string
-  logoUrl: string | null
-  city: string | null
-  state: string | null
-  lastBookedAt: string
+/** "Agendar novamente": the client's latest booking (not cancelled; a completed one first). */
+export type LastAppointment = {
+  id: string
+  startsAt: string
+  status: AppointmentStatus
+  /** Every service of that booking, as it was */
+  services: { id: string; name: string }[]
+  professional: { id: string; name: string; avatarUrl: string | null }
+  establishment: FavoriteEstablishment & { timezone: string }
+  /** What the booking opens with: whatever no longer exists is left out */
+  rebook: { serviceIds: string[]; professionalId: string | null }
 }
 
 const appointmentsKey = ['client', 'appointments']
-const recentKey = ['client', 'recent-establishments']
+const lastKey = ['client', 'last-appointment']
 
 export function useMyAppointments() {
   const request = useAuthedRequest()
@@ -61,12 +68,20 @@ export function useMyAppointments() {
   })
 }
 
-export function useRecentEstablishments() {
+export function useLastAppointment() {
   const request = useAuthedRequest()
   return useQuery({
-    queryKey: recentKey,
-    queryFn: () => request<{ establishments: RecentEstablishment[] }>('/appointments/recent-establishments'),
+    queryKey: lastKey,
+    queryFn: () => request<{ appointment: LastAppointment | null }>('/appointments/last'),
   })
+}
+
+/** Booking page with the same services and professional already chosen (only the day and time left). */
+export function rebookPath({ establishment, rebook }: LastAppointment): string {
+  if (rebook.serviceIds.length === 0) return `/${establishment.slug}/agendar`
+  const params = new URLSearchParams({ servicos: rebook.serviceIds.join(',') })
+  if (rebook.professionalId) params.set('profissional', rebook.professionalId)
+  return `/${establishment.slug}/agendar?${params}`
 }
 
 export function useCancelAppointment() {
@@ -180,7 +195,8 @@ export type PendingReview = {
   id: string
   startsAt: string
   endsAt: string
-  service: { name: string }
+  /** "Corte e Barba" (every service of the booking) */
+  serviceName: string
   professional: { name: string; avatarUrl: string | null }
   establishment: { name: string; slug: string; logoUrl: string | null; timezone: string }
 }

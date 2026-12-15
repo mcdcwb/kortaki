@@ -1,4 +1,4 @@
-import { ChevronRight, Heart, Star, Store } from 'lucide-react'
+import { ChevronRight, Heart, RotateCcw, Star, Store } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
@@ -9,13 +9,16 @@ import { ClientHeader } from '../ClientHeader'
 import { EstablishmentLogo } from '../EstablishmentLogo'
 import { ReviewSheet } from '../ReviewSheet'
 import { dayInZone, formatDayLong } from '../../lib/format'
+import { namesOf } from '../../lib/services'
 import { FavoriteButton } from '../FavoriteButton'
 import {
+  rebookPath,
   type FavoriteEstablishment,
+  type LastAppointment,
   useFavorites,
+  useLastAppointment,
   useMyAppointments,
   usePendingReview,
-  useRecentEstablishments,
 } from '../queries'
 
 export function HomePage() {
@@ -36,7 +39,7 @@ export function HomePage() {
       <ReviewPrompt />
       <NextAppointment />
       <Favorites />
-      <RecentPlaces />
+      <BookAgain />
     </>
   )
 }
@@ -58,7 +61,7 @@ function ReviewPrompt() {
         <div className="min-w-0">
           <h2 className="font-semibold text-zinc-900">Como foi seu atendimento na {e.name}?</h2>
           <p className="text-sm text-zinc-500 first-letter:uppercase">
-            {appointment.service.name} com {appointment.professional.name} · {day}
+            {appointment.serviceName} com {appointment.professional.name} · {day}
           </p>
         </div>
       </div>
@@ -80,7 +83,7 @@ function ReviewPrompt() {
         onClose={() => setRating(0)}
         appointmentId={appointment.id}
         establishmentName={e.name}
-        subtitle={`${appointment.service.name} com ${appointment.professional.name}`}
+        subtitle={`${appointment.serviceName} com ${appointment.professional.name}`}
         initialRating={rating}
       />
     </section>
@@ -140,30 +143,69 @@ function Favorites() {
   )
 }
 
-function RecentPlaces() {
-  const { data, isPending, error, refetch } = useRecentEstablishments()
+/** The latest booking (a completed one first), to book the same again with one tap. */
+function BookAgain() {
+  const { data, isPending, error, refetch } = useLastAppointment()
+  const appointment = data?.appointment
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold text-zinc-900">Onde você já agendou</h2>
+      <h2 className="mb-3 text-lg font-semibold text-zinc-900">Agendar novamente</h2>
       {isPending ? (
         <LoadingBlock />
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
-      ) : data.establishments.length === 0 ? (
+      ) : !appointment ? (
         <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
           <Store className="size-10 text-zinc-300" aria-hidden />
           <p className="mt-3 font-medium text-zinc-900">Você ainda não agendou</p>
           <p className="mt-1 text-sm text-zinc-500">Use o link que o estabelecimento te enviou para marcar um horário.</p>
         </div>
       ) : (
-        <EstablishmentList establishments={data.establishments} />
+        <BookAgainCard appointment={appointment} />
       )}
     </section>
   )
 }
 
-/** Rows with logo, name, city and the heart (Favoritos and "Onde você já agendou"). */
+function BookAgainCard({ appointment: a }: { appointment: LastAppointment }) {
+  const e = a.establishment
+  const day = formatDayLong(dayInZone(a.startsAt, e.timezone))
+
+  return (
+    <article className="relative rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+      <Link to={`/${e.slug}`} className="flex items-center gap-3 pr-10">
+        <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} />
+        <div className="min-w-0">
+          <p className="truncate font-medium text-zinc-900">{e.name}</p>
+          <p className="truncate text-sm text-zinc-500">{[e.city, e.state].filter(Boolean).join(' - ')}</p>
+        </div>
+      </Link>
+      {/* Outside the link: tapping the heart doesn't open the page */}
+      <FavoriteButton establishment={e} className="absolute top-3 right-3" />
+
+      <div className="mt-3 flex items-center gap-3 border-t border-zinc-100 pt-3">
+        <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-10" textSize="text-base" />
+        <div className="min-w-0">
+          <p className="text-zinc-900">
+            {namesOf(a.services)} <span className="text-zinc-500">com {a.professional.name}</span>
+          </p>
+          <p className="text-sm text-zinc-500 first-letter:uppercase">{day}</p>
+        </div>
+      </div>
+
+      <Link
+        to={rebookPath(a)}
+        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
+      >
+        <RotateCcw className="size-4" aria-hidden />
+        Agendar novamente
+      </Link>
+    </article>
+  )
+}
+
+/** Rows with logo, name, city and the heart (Favoritos). */
 function EstablishmentList({ establishments }: { establishments: FavoriteEstablishment[] }) {
   return (
     <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">

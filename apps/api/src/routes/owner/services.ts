@@ -13,6 +13,7 @@ const serviceSelect = {
   description: true,
   priceCents: true,
   durationMinutes: true,
+  cleanupMinutes: true,
   active: true,
   _count: { select: { professionals: { where: { active: true } } } },
   // Everyone linked, deactivated included: the form keeps them when it saves
@@ -59,15 +60,31 @@ const createSchema = z.object({
     .int('Duração inválida')
     .min(5, 'A duração mínima é 5 minutos')
     .max(600, 'A duração máxima é 10 horas'),
+  cleanupMinutes: z
+    .number({ error: 'Informe o tempo de limpeza' })
+    .int('Tempo de limpeza inválido')
+    .min(0, 'O tempo de limpeza não pode ser negativo')
+    .max(600, 'Tempo de limpeza muito longo')
+    .default(0),
   professionalIds: professionalIdsField.default([]),
 })
 
 // On edit, a field that is not sent keeps its current value
 // (no default here, or a missing professionalIds would remove everyone)
 const updateSchema = createSchema.partial().extend({
+  cleanupMinutes: createSchema.shape.cleanupMinutes.removeDefault().optional(),
   professionalIds: professionalIdsField.optional(),
   active: z.boolean({ error: 'Valor inválido' }).optional(),
 })
+
+const CLEANUP_TOO_LONG = 'O tempo de limpeza não pode ser maior que a duração'
+
+/** The cleanup time is part of the duration, so it can't be longer. */
+function ensureCleanupFits(durationMinutes: number, cleanupMinutes: number) {
+  if (cleanupMinutes > durationMinutes) {
+    throw new HttpError(400, 'Confira os dados informados', { cleanupMinutes: CLEANUP_TOO_LONG })
+  }
+}
 
 /** Professionals must belong to the same establishment as the service. */
 async function ensureOwnedProfessionals(professionalIds: string[], establishmentId: string) {
@@ -86,9 +103,10 @@ async function ensureOwnedProfessionals(professionalIds: string[], establishment
 async function ensureOwnedService(id: string, establishmentId: string) {
   const service = await prisma.service.findFirst({
     where: { id, establishmentId },
-    select: { id: true },
+    select: { id: true, durationMinutes: true, cleanupMinutes: true },
   })
   if (!service) throw new HttpError(404, 'Serviço não encontrado')
+  return service
 }
 
 servicesRouter.get('/', async (req, res) => {
@@ -118,6 +136,7 @@ servicesRouter.get('/:id', async (req, res) => {
 servicesRouter.post('/', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
   const { professionalIds, ...data } = createSchema.parse(req.body)
+  ensureCleanupFits(data.durationMinutes, data.cleanupMinutes)
   await ensureOwnedProfessionals(professionalIds, establishmentId)
 
   const service = await prisma.service.create({
@@ -135,7 +154,9 @@ servicesRouter.post('/', async (req, res) => {
 servicesRouter.patch('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
   const { professionalIds, ...data } = updateSchema.parse(req.body)
-  await ensureOwnedService(req.params.id, establishmentId)
+  const current = await ensureOwnedService(req.params.id, establishmentId)
+  // Also when only the duration goes down
+  ensureCleanupFits(data.durationMinutes ?? current.durationMinutes, data.cleanupMinutes ?? current.cleanupMinutes)
   if (professionalIds) await ensureOwnedProfessionals(professionalIds, establishmentId)
 
   const service = await prisma.service.update({

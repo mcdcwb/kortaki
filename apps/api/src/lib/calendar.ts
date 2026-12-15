@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { env } from '../env.js'
+import { joinServiceNames } from './appointment-services.js'
 
 // "Adicionar à agenda" > "Outras agendas": an .ics file (the standard format
 // that Apple Calendar, Outlook, Samsung Calendar... open), with alerts
@@ -27,7 +28,8 @@ export type CalendarEvent = {
   id: string
   startsAt: Date
   endsAt: Date
-  service: { name: string }
+  /** Every service of the booking (one event for all of them) */
+  serviceNames: string[]
   professional: { name: string }
   establishment: { name: string; address: string | null; city: string | null; state: string | null }
 }
@@ -62,10 +64,11 @@ function fold(line: string): string {
 }
 
 export function buildIcs(event: CalendarEvent, now = new Date()): string {
-  const title = `${event.service.name} com ${event.professional.name} - ${event.establishment.name}`
+  const services = joinServiceNames(event.serviceNames)
+  const title = `${services} com ${event.professional.name} - ${event.establishment.name}`
   const location = eventLocation(event.establishment)
   const description = [
-    `Serviço: ${event.service.name}`,
+    `${event.serviceNames.length > 1 ? 'Serviços' : 'Serviço'}: ${services}`,
     `Profissional: ${event.professional.name}`,
     `Estabelecimento: ${event.establishment.name}`,
     location && `Endereço: ${location}`,

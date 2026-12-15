@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/Avatar'
 import { dayInZone, formatDayLong, formatPrice, timeInZone } from '../lib/format'
+import { namesOf } from '../lib/services'
 import { EstablishmentLogo } from './EstablishmentLogo'
 import type { AppointmentStatus, ClientAppointment } from './queries'
 
@@ -29,9 +30,10 @@ export function AppointmentCard({ appointment: a, past, actions }: Props) {
   const place = [a.establishment.address, a.establishment.city].filter(Boolean).join(', ')
   const status = STATUS[a.status]
 
-  // Same service and professional already chosen (the booking page ignores
+  // Same services and professional already chosen (the booking page ignores
   // them if they no longer exist)
-  const againLink = `/${a.establishment.slug}/agendar?servico=${a.service.id}&profissional=${a.professional.id}`
+  const againLink = `/${a.establishment.slug}/agendar?servicos=${a.services.map((s) => s.id).join(',')}&profissional=${a.professional.id}`
+  const covered = a.services.filter((s) => s.planName)
 
   return (
     <article className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
@@ -51,10 +53,17 @@ export function AppointmentCard({ appointment: a, past, actions }: Props) {
         <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-10" textSize="text-base" />
         <div className="min-w-0">
           <p className={a.status === 'CANCELLED' ? 'text-zinc-500 line-through' : 'text-zinc-900'}>
-            {a.service.name} <span className="text-zinc-500">com {a.professional.name}</span>
+            {namesOf(a.services)} <span className="text-zinc-500">com {a.professional.name}</span>
           </p>
-          {a.subscription ? (
-            <p className="text-sm font-medium text-emerald-700">Coberto pelo plano {a.subscription.plan.name}</p>
+          {covered.length === a.services.length ? (
+            <p className="text-sm font-medium text-emerald-700">Coberto pelo plano {covered[0].planName}</p>
+          ) : covered.length > 0 ? (
+            <p className="text-sm text-zinc-500">
+              <span className="font-medium text-emerald-700">
+                {namesOf(covered)} pelo plano {covered[0].planName}
+              </span>{' '}
+              · {formatPrice(a.payAtPlaceCents)} no local
+            </p>
           ) : (
             <p className="text-sm text-zinc-500">{formatPrice(a.priceCents)}</p>
           )}

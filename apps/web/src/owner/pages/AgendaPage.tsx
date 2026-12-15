@@ -7,6 +7,7 @@ import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDayLong, formatPrice, shiftDay, timeInZone } from '../../lib/format'
 import { formatPhone } from '../../lib/phone'
+import { namesOf } from '../../lib/services'
 import {
   useDayAppointments,
   useEstablishment,
@@ -188,10 +189,10 @@ function DayList({ appointments, timezone, showProfessional }: DayListProps) {
   const active = appointments.filter((a) => a.status !== 'CANCELLED')
   const cancelled = appointments.filter((a) => a.status === 'CANCELLED')
   // Expected revenue: what is still going to happen or already happened
-  // Covered by a plan: already paid in the monthly plan, not at the place
+  // Services covered by a plan: already paid in the monthly plan, not at the place
   const expected = active
-    .filter((a) => a.status !== 'NO_SHOW' && !a.subscription)
-    .reduce((sum, a) => sum + a.priceCents, 0)
+    .filter((a) => a.status !== 'NO_SHOW')
+    .reduce((sum, a) => sum + a.payAtPlaceCents, 0)
 
   if (appointments.length === 0) {
     return (
@@ -247,6 +248,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
   const isActive = a.status === 'PENDING' || a.status === 'CONFIRMED'
   const cancelled = a.status === 'CANCELLED'
   const badge = STATUS_BADGE[a.status]
+  const covered = a.services.filter((s) => s.planName)
 
   async function change(status: 'CANCELLED' | 'COMPLETED' | 'NO_SHOW') {
     if (status === 'CANCELLED' && !window.confirm(`Cancelar o horário de ${a.client.name}? Isso não pode ser desfeito.`)) {
@@ -284,7 +286,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
             )}
           </div>
           <p className="flex items-center gap-1.5 text-sm text-zinc-600">
-            <span className="min-w-0 truncate">{a.service.name}</span>
+            <span className={a.services.length > 1 ? 'min-w-0' : 'min-w-0 truncate'}>{namesOf(a.services)}</span>
             {showProfessional && (
               <>
                 <span aria-hidden>·</span>
@@ -293,10 +295,12 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
               </>
             )}
           </p>
-          {a.subscription && (
+          {covered.length > 0 && (
             <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
-              <Repeat className="size-3" aria-hidden />
-              Plano {a.subscription.plan.name} · não paga no local
+              <Repeat className="size-3 shrink-0" aria-hidden />
+              {covered.length === a.services.length
+                ? `Plano ${covered[0].planName} · não paga no local`
+                : `Plano ${covered[0].planName}: ${namesOf(covered)} · paga ${formatPrice(a.payAtPlaceCents)} no local`}
             </p>
           )}
           {a.client.phone && !cancelled && (

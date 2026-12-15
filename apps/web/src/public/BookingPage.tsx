@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarCheck, ChevronLeft, ChevronRight, Users } from 'lucide-react'
+import { AlertCircle, BadgeCheck, CalendarCheck, Check, ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
@@ -6,9 +6,12 @@ import { AddToCalendarButton } from '../client/AddToCalendarButton'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
+import { PlanBadge, PlanNote, PlanPrice } from '../components/PlanPrice'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
 import { ApiError } from '../lib/api'
 import { dayParts, daysBetween, formatDayLong, formatDuration, formatPrice, weekdayOfDay } from '../lib/format'
+import { joinServiceNames, MAX_SERVICES_PER_BOOKING, namesOf, totalDuration } from '../lib/services'
+import { estimatedCents, usePlanPrices, type PlanPrice as PlanPriceInfo } from '../client/plan-prices'
 import {
   useBookAppointment,
   useCoverage,
@@ -20,9 +23,11 @@ import {
 } from './api'
 import { NotFoundPage } from './EstablishmentPage'
 
-// Booking flow: serviço -> profissional -> dia e horário -> confirmar.
-// Each choice is saved in the address (?servico=&profissional=&dia=&hora=),
+// Booking flow: serviços (up to 4) -> profissional -> dia e horário -> confirmar.
+// Each choice is saved in the address (?servicos=&profissional=&dia=&hora=),
 // so after logging in the client comes back to the exact same step.
+// "?servico=" only pre-checks services on the first step (e.g. "Agendar" on the
+// business's page), without moving on.
 
 /** "profissional=qualquer" in the address = "qualquer um" */
 const ANY = 'qualquer'
@@ -52,7 +57,55 @@ export function BookingPage() {
   )
 }
 
-type Changes = Partial<Record<'servico' | 'profissional' | 'dia' | 'hora', string | null>>
+type Changes = Partial<Record<'servico' | 'servicos' | 'profissional' | 'dia' | 'hora', string | null>>
+
+/**
+ * The services in the address ("a,b"), in the business's list order. One that
+ * is no longer offered (deactivated, e.g. in "Agendar novamente") is left out.
+ */
+function servicesFrom(data: PublicPage, value: string | null): PublicService[] {
+  if (!value) return []
+  const ids = new Set(value.split(','))
+  return data.services.filter((s) => ids.has(s.id)).slice(0, MAX_SERVICES_PER_BOOKING)
+}
+
+/** What was chosen on the first step, with the totals. */
+export type Choice = {
+  services: PublicService[]
+  /** Sum of the durations, the cleanup counting only on the last service */
+  durationMinutes: number
+  priceCents: number
+  /** Total with the services of the client's plan at R$ 0,00 (estimate, before picking the day) */
+  estimatedCents: number
+}
+
+type PlanPriceOf = (serviceId: string) => PlanPriceInfo | null
+
+function choiceOf(services: PublicService[], planPriceOf: PlanPriceOf): Choice {
+  return {
+    services,
+    durationMinutes: totalDuration(services),
+    priceCents: services.reduce((sum, s) => sum + s.priceCents, 0),
+    estimatedCents: services.reduce((sum, s) => sum + estimatedCents(s.priceCents, planPriceOf(s.id)), 0),
+  }
+}
+
+/** "R$ 70,00", or "~~R$ 70,00~~ R$ 20,00" when the plan covers part of it. */
+function TotalPrice({ choice, className = '' }: { choice: Choice; className?: string }) {
+  if (choice.estimatedCents === choice.priceCents) return <span className={className}>{formatPrice(choice.priceCents)}</span>
+  return (
+    <span className={`inline-flex items-baseline gap-1.5 ${className}`}>
+      <s className="text-sm font-normal text-zinc-400">{formatPrice(choice.priceCents)}</s>
+      <span>{formatPrice(choice.estimatedCents)}</span>
+    </span>
+  )
+}
+
+/** Who does ALL the chosen services. */
+function professionalsForAll(services: PublicService[]): string[] {
+  if (services.length === 0) return []
+  return services.reduce((ids, s) => ids.filter((id) => s.professionalIds.includes(id)), services[0].professionalIds)
+}
 
 function BookingFlow({ data }: { data: PublicPage }) {
   const [params, setParams] = useSearchParams()
@@ -70,17 +123,22 @@ function BookingFlow({ data }: { data: PublicPage }) {
     setParams(next, { replace })
   }
 
+  // Logged-in client with a plan here: its services at R$ 0,00 (estimate for the current period)
+  const planPriceOf = usePlanPrices(slug)
+
   // ─── Read the choices from the address (ignoring invalid ones) ───
-  const service = data.services.find((s) => s.id === params.get('servico'))
-  const onlyOne = service?.professionalIds.length === 1 ? service.professionalIds[0] : null
+  const chosen = servicesFrom(data, params.get('servicos'))
+  const choice = choiceOf(chosen, planPriceOf)
+  const eligible = professionalsForAll(chosen)
+  const onlyOne = eligible.length === 1 ? eligible[0] : null
   const proParam = params.get('profissional')
 
   /** undefined = not chosen yet; null = "qualquer um" */
   let professionalId: string | null | undefined
-  if (service) {
-    if (onlyOne) professionalId = onlyOne // only one person does it: no need to ask
+  if (eligible.length > 0) {
+    if (onlyOne) professionalId = onlyOne // only one person does it all: no need to ask
     else if (proParam === ANY) professionalId = null
-    else if (proParam && service.professionalIds.includes(proParam)) professionalId = proParam
+    else if (proParam && eligible.includes(proParam)) professionalId = proParam
   }
 
   const isOpen = (day: string) => data.businessHours[weekdayOfDay(day)].open
@@ -88,26 +146,38 @@ function BookingFlow({ data }: { data: PublicPage }) {
   const day = dayParam && dayParam >= firstDay && dayParam <= lastDay && isOpen(dayParam) ? dayParam : null
   const time = day && /^\d{2}:\d{2}$/.test(params.get('hora') ?? '') ? params.get('hora') : null
 
+  /** Back to the first step, keeping the services checked. */
+  const backToServices = () =>
+    update({ servicos: null, servico: chosen.map((s) => s.id).join(','), profissional: null, dia: null, hora: null })
+
   // ─── Which step to show ───
   if (booked) {
     return <Success data={data} {...booked} />
   }
 
-  if (!service) {
+  if (chosen.length === 0) {
+    const prechecked = servicesFrom(data, params.get('servico')).map((s) => s.id)
     return (
-      <Step title="Escolha o serviço" back={{ to: `/${slug}` }} name={data.establishment.name}>
-        <ServiceStep services={data.services} onPick={(id) => update({ servico: id, profissional: null, dia: null, hora: null })} />
+      <Step title="Escolha os serviços" back={{ to: `/${slug}` }} name={data.establishment.name}>
+        <ServiceStep
+          services={data.services}
+          planPriceOf={planPriceOf}
+          initial={prechecked}
+          onContinue={(ids) => update({ servicos: ids.join(','), servico: null, profissional: null, dia: null, hora: null })}
+        />
       </Step>
     )
   }
 
   if (professionalId === undefined) {
     return (
-      <Step title="Com quem?" back={{ onClick: () => update({ servico: null }) }} name={data.establishment.name}>
+      <Step title="Com quem?" back={{ onClick: backToServices }} name={data.establishment.name}>
         <ProfessionalStep
           data={data}
-          service={service}
+          choice={choice}
+          eligibleIds={eligible}
           onPick={(id) => update({ profissional: id ?? ANY, dia: null, hora: null })}
+          onChangeServices={backToServices}
         />
       </Step>
     )
@@ -115,15 +185,13 @@ function BookingFlow({ data }: { data: PublicPage }) {
 
   if (!day || !time) {
     // Back: to the professional choice, or to the services if there was nothing to choose
-    const back = onlyOne
-      ? () => update({ servico: null, profissional: null, dia: null, hora: null })
-      : () => update({ profissional: null, dia: null, hora: null })
+    const back = onlyOne ? backToServices : () => update({ profissional: null, dia: null, hora: null })
 
     return (
       <Step title="Escolha o dia e o horário" back={{ onClick: back }} name={data.establishment.name}>
         <DateTimeStep
           data={data}
-          service={service}
+          choice={choice}
           professionalId={professionalId}
           day={day ?? daysBetween(firstDay, lastDay).find(isOpen) ?? null}
           onPickDay={(d) => update({ dia: d, hora: null }, true)}
@@ -137,7 +205,7 @@ function BookingFlow({ data }: { data: PublicPage }) {
     <Step title="Confirme seu agendamento" back={{ onClick: () => update({ hora: null }) }} name={data.establishment.name}>
       <ConfirmStep
         data={data}
-        service={service}
+        choice={choice}
         professionalId={professionalId}
         day={day}
         time={time}
@@ -194,9 +262,22 @@ function Step({ title, name, back, children }: StepProps) {
 const listClass = 'divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200'
 const rowClass = 'flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-zinc-50'
 
-// ─── 1. Service ──────────────────────────────────────────
+// ─── 1. Services ─────────────────────────────────────────
 
-function ServiceStep({ services, onPick }: { services: PublicService[]; onPick: (id: string) => void }) {
+type ServiceStepProps = {
+  services: PublicService[]
+  planPriceOf: PlanPriceOf
+  /** Already checked (e.g. "Agendar" on a service of the business's page) */
+  initial: string[]
+  onContinue: (ids: string[]) => void
+}
+
+function ServiceStep({ services, planPriceOf, initial, onContinue }: ServiceStepProps) {
+  const { user } = useAuth()
+  const [picked, setPicked] = useState<string[]>(initial)
+  const choice = choiceOf(services.filter((s) => picked.includes(s.id)), planPriceOf)
+  const full = picked.length >= MAX_SERVICES_PER_BOOKING
+
   if (services.length === 0) {
     return (
       <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
@@ -205,22 +286,78 @@ function ServiceStep({ services, onPick }: { services: PublicService[]; onPick: 
     )
   }
 
+  const toggle = (id: string) =>
+    setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))
+
+  // Above the client's bottom menu, when it's there
+  const barBottom = user?.role === 'CLIENT' ? 'bottom-[calc(4rem+env(safe-area-inset-bottom))]' : 'bottom-0'
+
   return (
-    <ul className={listClass}>
-      {services.map((service) => (
-        <li key={service.id}>
-          <button type="button" onClick={() => onPick(service.id)} className={rowClass}>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-zinc-900">{service.name}</p>
-              {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
-              <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
-            </div>
-            <span className="shrink-0 font-semibold text-zinc-900">{formatPrice(service.priceCents)}</span>
-            <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="mb-3 text-sm text-zinc-600">Marque até {MAX_SERVICES_PER_BOOKING} serviços para fazer no mesmo horário.</p>
+      <ul className={listClass}>
+        {services.map((service) => {
+          const checked = picked.includes(service.id)
+          const disabled = full && !checked
+          const plan = planPriceOf(service.id)
+          return (
+            <li key={service.id}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={checked}
+                disabled={disabled}
+                onClick={() => toggle(service.id)}
+                className={`${rowClass} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white`}
+              >
+                <span
+                  className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition ${
+                    checked ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 bg-white'
+                  }`}
+                  aria-hidden
+                >
+                  {checked && <Check className="size-4" strokeWidth={3} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-zinc-900">{service.name}</p>
+                  {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
+                  <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
+                  {plan && (
+                    <div className="mt-1">
+                      <PlanNote plan={plan} />
+                    </div>
+                  )}
+                </div>
+                <PlanPrice
+                  cents={service.priceCents}
+                  covered={plan?.limitReached === null}
+                  className="shrink-0 font-semibold text-zinc-900"
+                />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {full && (
+        <p className="mt-3 text-sm text-zinc-500">
+          Você já marcou {MAX_SERVICES_PER_BOOKING} serviços, o máximo por agendamento.
+        </p>
+      )}
+
+      {/* Summary + "Continuar", always in sight */}
+      {choice.services.length > 0 && (
+        <div className={`sticky ${barBottom} -mx-5 mt-4 border-t border-zinc-200 bg-zinc-50/95 px-5 pt-3 pb-4 backdrop-blur`}>
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <p className="text-sm text-zinc-600">
+              {choice.services.length} {choice.services.length === 1 ? 'serviço' : 'serviços'} ·{' '}
+              {formatDuration(choice.durationMinutes)}
+            </p>
+            <TotalPrice choice={choice} className="text-lg font-semibold text-zinc-900" />
+          </div>
+          <Button onClick={() => onContinue(choice.services.map((s) => s.id))}>Continuar</Button>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -228,18 +365,48 @@ function ServiceStep({ services, onPick }: { services: PublicService[]; onPick: 
 
 type ProfessionalStepProps = {
   data: PublicPage
-  service: PublicService
+  choice: Choice
+  /** Who does ALL the chosen services */
+  eligibleIds: string[]
   onPick: (id: string | null) => void
+  onChangeServices: () => void
 }
 
-function ProfessionalStep({ data, service, onPick }: ProfessionalStepProps) {
-  const professionals = data.professionals.filter((p) => service.professionalIds.includes(p.id))
+function ProfessionalStep({ data, choice, eligibleIds, onPick, onChangeServices }: ProfessionalStepProps) {
+  const professionals = data.professionals.filter((p) => eligibleIds.includes(p.id))
+  const summary = (
+    <p className="mb-3 text-sm text-zinc-600">
+      {namesOf(choice.services)} · {formatDuration(choice.durationMinutes)} ·{' '}
+      <TotalPrice choice={choice} />
+    </p>
+  )
+
+  if (professionals.length === 0) {
+    return (
+      <>
+        {summary}
+        <div className="rounded-2xl bg-amber-50 p-5 text-amber-900 ring-1 ring-amber-200">
+          <p className="flex items-start gap-2 font-medium">
+            <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden />
+            Nenhum profissional faz todos esses serviços juntos.
+          </p>
+          <p className="mt-1 text-sm">Tire algum serviço para ver quem pode atender.</p>
+        </div>
+        <div className="mt-4">
+          <Button variant="secondary" onClick={onChangeServices}>
+            Mudar os serviços
+          </Button>
+        </div>
+      </>
+    )
+  }
 
   return (
     <>
-      <p className="mb-3 text-sm text-zinc-600">
-        {service.name} · {formatDuration(service.durationMinutes)} · {formatPrice(service.priceCents)}
-      </p>
+      {summary}
+      {choice.services.length > 1 && (
+        <p className="mb-3 text-sm text-zinc-500">Aparecem só os profissionais que fazem todos os serviços escolhidos.</p>
+      )}
       <ul className={listClass}>
         <li>
           <button type="button" onClick={() => onPick(null)} className={rowClass}>
@@ -271,7 +438,7 @@ function ProfessionalStep({ data, service, onPick }: ProfessionalStepProps) {
 
 type DateTimeStepProps = {
   data: PublicPage
-  service: PublicService
+  choice: Choice
   professionalId: string | null
   /** Selected day (or the first open day) */
   day: string | null
@@ -279,7 +446,7 @@ type DateTimeStepProps = {
   onPickTime: (day: string, time: string) => void
 }
 
-function DateTimeStep({ data, service, professionalId, day, onPickDay, onPickTime }: DateTimeStepProps) {
+function DateTimeStep({ data, choice, professionalId, day, onPickDay, onPickTime }: DateTimeStepProps) {
   const days = daysBetween(data.bookingWindow.firstDay, data.bookingWindow.lastDay)
   const isOpen = (d: string) => data.businessHours[weekdayOfDay(d)].open
 
@@ -293,7 +460,7 @@ function DateTimeStep({ data, service, professionalId, day, onPickDay, onPickTim
 
   return (
     <>
-      <Summary data={data} service={service} professionalId={professionalId} />
+      <Summary data={data} choice={choice} professionalId={professionalId} />
 
       {/* Days: horizontal strip */}
       <div className="-mx-5 mt-5 overflow-x-auto px-5 pb-2" role="radiogroup" aria-label="Dia">
@@ -332,7 +499,7 @@ function DateTimeStep({ data, service, professionalId, day, onPickDay, onPickTim
       <h2 className="mt-5 mb-3 font-semibold text-zinc-900 first-letter:uppercase">{formatDayLong(day)}</h2>
       <TimeGrid
         slug={data.establishment.slug}
-        serviceId={service.id}
+        serviceIds={choice.services.map((s) => s.id)}
         professionalId={professionalId}
         day={day}
         onPick={(t) => onPickTime(day, t)}
@@ -343,14 +510,14 @@ function DateTimeStep({ data, service, professionalId, day, onPickDay, onPickTim
 
 type TimeGridProps = {
   slug: string
-  serviceId: string
+  serviceIds: string[]
   professionalId: string | null
   day: string
   onPick: (time: string) => void
 }
 
-function TimeGrid({ slug, serviceId, professionalId, day, onPick }: TimeGridProps) {
-  const { data, isPending, error, refetch } = useFreeTimes({ slug, serviceId, professionalId, date: day })
+function TimeGrid({ slug, serviceIds, professionalId, day, onPick }: TimeGridProps) {
+  const { data, isPending, error, refetch } = useFreeTimes({ slug, serviceIds, professionalId, date: day })
 
   if (isPending) return <LoadingBlock />
   if (error) return <ErrorBlock error={error} onRetry={refetch} />
@@ -400,17 +567,17 @@ function proName(data: PublicPage, professionalId: string | null) {
 }
 
 /** Short summary of what was chosen so far. */
-function Summary({ data, service, professionalId }: { data: PublicPage; service: PublicService; professionalId: string | null }) {
+function Summary({ data, choice, professionalId }: { data: PublicPage; choice: Choice; professionalId: string | null }) {
   return (
     <p className="text-sm text-zinc-600">
-      {service.name} · {formatDuration(service.durationMinutes)} · {proName(data, professionalId)}
+      {namesOf(choice.services)} · {formatDuration(choice.durationMinutes)} · {proName(data, professionalId)}
     </p>
   )
 }
 
 type ConfirmStepProps = {
   data: PublicPage
-  service: PublicService
+  choice: Choice
   professionalId: string | null
   day: string
   time: string
@@ -418,14 +585,20 @@ type ConfirmStepProps = {
   onPickAnotherTime: () => void
 }
 
-function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPickAnotherTime }: ConfirmStepProps) {
+function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPickAnotherTime }: ConfirmStepProps) {
   const { user, logout } = useAuth()
   const book = useBookAppointment()
   const location = useLocation()
-  // The client's plan covers it? Then the plan is used automatically
-  const { data: coverageData } = useCoverage({ serviceId: service.id, date: day, time }, user?.role === 'CLIENT')
-  const plan = coverageData?.coverage?.planName ?? null
+  const serviceIds = choice.services.map((s) => s.id)
+  // Which services the client's plan covers on this day (used automatically, one use each)
+  const { data: coverageData } = useCoverage({ serviceIds, date: day, time }, user?.role === 'CLIENT')
+  const coverageOf = (id: string) => coverageData?.services.find((c) => c.serviceId === id)
+  const planOf = (id: string) => coverageOf(id)?.planName ?? null
   const [error, setError] = useState<{ message: string; timeTaken: boolean } | null>(null)
+
+  const covered = choice.services.filter((s) => planOf(s.id))
+  const payAtPlace = choice.priceCents - covered.reduce((sum, s) => sum + s.priceCents, 0)
+  const planNames = [...new Set(covered.map((s) => planOf(s.id)!))]
 
   // After logging in (or signing up), come back to this exact screen
   const voltar = encodeURIComponent(location.pathname + location.search)
@@ -433,7 +606,7 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
   async function confirm() {
     setError(null)
     try {
-      const { appointment } = await book.mutateAsync({ serviceId: service.id, professionalId, date: day, time })
+      const { appointment } = await book.mutateAsync({ serviceIds, professionalId, date: day, time })
       onBooked(appointment)
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return // logged out: shows "Entrar para confirmar"
@@ -446,17 +619,50 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
 
   const e = data.establishment
   const rows: [string, string][] = [
-    ['Serviço', service.name],
     ['Profissional', proName(data, professionalId)],
     ['Dia', formatDayLong(day)],
-    ['Horário', `${time} (${formatDuration(service.durationMinutes)})`],
-    ['Valor', plan ? 'Coberto pelo seu plano' : formatPrice(service.priceCents)],
+    ['Horário', `${time} (${formatDuration(choice.durationMinutes)})`],
   ]
   if (e.address) rows.push(['Local', [e.address, e.city].filter(Boolean).join(', ')])
 
   return (
     <>
-      <dl className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+      {/* Each service, with what the plan covers */}
+      <ul className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+        {choice.services.map((service) => {
+          const plan = planOf(service.id)
+          const limit = coverageOf(service.id)?.limitReached ?? null
+          return (
+            <li key={service.id} className="flex items-start justify-between gap-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-zinc-900">{service.name}</p>
+                <p className="text-sm text-zinc-500">{formatDuration(service.durationMinutes)}</p>
+                {plan ? (
+                  <div className="mt-1">
+                    <PlanBadge planName={plan} />
+                  </div>
+                ) : (
+                  limit && (
+                    // The plan's limit for the chosen day was already used: normal price
+                    <div className="mt-1">
+                      <PlanNote plan={{ planName: '', limitReached: limit }} />
+                    </div>
+                  )
+                )}
+              </div>
+              <PlanPrice cents={service.priceCents} covered={!!plan} className="shrink-0 text-sm font-medium text-zinc-900" />
+            </li>
+          )
+        })}
+        <li className="flex items-baseline justify-between gap-4 py-3">
+          <span className="text-sm font-semibold text-zinc-900">
+            {covered.length > 0 ? 'A pagar no local' : 'Total'}
+          </span>
+          <span className="text-base font-semibold text-zinc-900">{formatPrice(payAtPlace)}</span>
+        </li>
+      </ul>
+
+      <dl className="mt-3 divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 py-3">
             <dt className="text-sm text-zinc-500">{label}</dt>
@@ -464,12 +670,20 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
           </div>
         ))}
       </dl>
-      {plan ? (
+
+      {covered.length > 0 ? (
         <p className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <BadgeCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            Coberto pelo seu plano <span className="font-semibold">{plan}</span>: conta um uso do mês e você não paga
-            nada no local.
+            {covered.length === choice.services.length
+              ? choice.services.length === 1
+                ? 'Coberto pelo seu plano'
+                : 'Todos cobertos pelo seu plano'
+              : `${joinServiceNames(covered.map((s) => s.name))} ${covered.length === 1 ? 'é coberto' : 'são cobertos'} pelo seu plano`}{' '}
+            <span className="font-semibold">{planNames.join(', ')}</span>:{' '}
+            {covered.length === 1 ? 'conta um uso do plano' : 'conta um uso de cada'} e você não paga{' '}
+            {covered.length === 1 ? 'esse serviço' : 'esses serviços'} no local.
+            {payAtPlace > 0 && ` O restante (${formatPrice(payAtPlace)}) é pago no local.`}
           </span>
         </p>
       ) : (
@@ -529,6 +743,7 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
 type SuccessProps = { data: PublicPage; appointment: BookedAppointment; day: string; time: string }
 
 function Success({ data, appointment, day, time }: SuccessProps) {
+  const covered = appointment.services.filter((s) => s.planName)
   return (
     <div className="flex flex-col items-center pt-12 text-center">
       <div className="flex size-16 items-center justify-center rounded-full bg-emerald-100">
@@ -536,18 +751,25 @@ function Success({ data, appointment, day, time }: SuccessProps) {
       </div>
       <h1 className="mt-4 text-2xl font-semibold text-zinc-900">Agendado!</h1>
       <p className="mt-2 text-zinc-700">
-        {appointment.service.name} com {appointment.professional.name}
+        {namesOf(appointment.services)} com {appointment.professional.name}
       </p>
       <p className="font-semibold text-zinc-900 first-letter:uppercase">
         {formatDayLong(day)}, às {time}
       </p>
       <p className="mt-1 text-sm text-zinc-500">{data.establishment.name}</p>
-      {appointment.subscription && (
+      {covered.length > 0 && (
         <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-800">
-          <BadgeCheck className="size-4" aria-hidden />
-          Coberto pelo plano {appointment.subscription.plan.name}
+          <BadgeCheck className="size-4 shrink-0" aria-hidden />
+          {covered.length === appointment.services.length
+            ? `Coberto pelo plano ${covered[0].planName}`
+            : `${namesOf(covered)} pelo plano ${covered[0].planName}`}
         </p>
       )}
+      <p className="mt-2 text-sm text-zinc-600">
+        {appointment.payAtPlaceCents > 0
+          ? `A pagar no local: ${formatPrice(appointment.payAtPlaceCents)}`
+          : 'Nada a pagar no local'}
+      </p>
 
       <div className="mt-8 w-full space-y-3">
         <AddToCalendarButton
@@ -556,7 +778,7 @@ function Success({ data, appointment, day, time }: SuccessProps) {
           event={{
             startsAt: appointment.startsAt,
             endsAt: appointment.endsAt,
-            serviceName: appointment.service.name,
+            serviceNames: appointment.services.map((s) => s.name),
             professionalName: appointment.professional.name,
             establishment: data.establishment,
           }}

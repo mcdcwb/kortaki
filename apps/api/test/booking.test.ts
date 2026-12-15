@@ -94,7 +94,8 @@ describe('agendar', () => {
       endsAt: '2026-12-08T12:30:00.000Z',
       status: 'CONFIRMED',
       priceCents: 4500,
-      service: { name: 'Corte' },
+      payAtPlaceCents: 4500,
+      services: [{ name: 'Corte', priceCents: 4500, planName: null }],
       professional: { name: 'Zé' },
     })
 
@@ -162,7 +163,12 @@ describe('agendar', () => {
     const { corte, ze, token } = await setupBusiness()
     const client = await createClient()
     const establishmentId = (await api().get('/owner/establishment').set(bearer(token))).body.establishment.id
-    const base = { establishmentId, clientId: client.user.id, serviceId: corte, professionalId: ze, priceCents: 1 }
+    const base = {
+      establishmentId,
+      clientId: client.user.id,
+      professionalId: ze,
+      services: { create: { serviceId: corte, position: 1, priceCents: 1 } },
+    }
 
     await prisma.appointment.create({
       data: { ...base, startsAt: new Date('2026-12-08T12:00Z'), endsAt: new Date('2026-12-08T12:30Z') },

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { namesOf, serviceNamesSelect } from '../lib/appointment-services.js'
 import { HttpError } from '../lib/http-error.js'
 import { isUniqueViolation, prisma } from '../lib/prisma.js'
 import { canStillReview, commentField, ratingField, REVIEW_WINDOW_DAYS, reviewDeadline } from '../lib/reviews.js'
@@ -58,14 +59,19 @@ reviewsRouter.get('/pending', async (req, res) => {
       id: true,
       startsAt: true,
       endsAt: true,
-      service: { select: { name: true } },
+      services: serviceNamesSelect,
       professional: { select: { name: true, avatarUrl: true } },
       establishment: { select: { name: true, slug: true, logoUrl: true, timezone: true } },
     },
     orderBy: { endsAt: 'desc' },
   })
 
-  res.json({ appointment })
+  if (!appointment) {
+    res.json({ appointment: null })
+    return
+  }
+  const { services, ...rest } = appointment
+  res.json({ appointment: { ...rest, serviceName: namesOf(services) } })
 })
 
 reviewsRouter.post('/', async (req, res) => {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AppointmentStatus, PrismaClient, SubscriptionStatus } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password.js'
+import { totalDuration } from '../lib/appointment-services.js'
 import { addMonths, weekOf } from '../lib/plans.js'
 import { addDays, minutesToTime, nowInZone, timeToMinutes, weekdayOf, zonedToUtc } from '../lib/timezone.js'
 import { DEMO_CLIENT_EMAIL, DEMO_DOMAIN, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from './demo-accounts.js'
@@ -29,20 +30,30 @@ const WEEK: Record<number, Hours | null> = {
   6: { opensAt: '08:00', closesAt: '16:00', breakStartsAt: null, breakEndsAt: null },
 }
 
+// cleanupMinutes: part of the duration for sweeping the hair, cleaning the
+// chair and the tools. With several services together, it only counts on the last.
 const SERVICES = [
-  { key: 'corte', name: 'Corte masculino', priceCents: 5000, durationMinutes: 30, weight: 5,
+  { key: 'corte', name: 'Corte masculino', priceCents: 5000, durationMinutes: 30, cleanupMinutes: 5, weight: 5,
     description: 'Na máquina ou na tesoura, com lavagem e finalização.' },
-  { key: 'barba', name: 'Barba', priceCents: 4000, durationMinutes: 30, weight: 3,
+  { key: 'barba', name: 'Barba', priceCents: 4000, durationMinutes: 30, cleanupMinutes: 5, weight: 3,
     description: 'Toalha quente, navalha e hidratação.' },
-  { key: 'combo', name: 'Corte + barba', priceCents: 8000, durationMinutes: 60, weight: 4,
+  { key: 'combo', name: 'Corte + barba', priceCents: 8000, durationMinutes: 60, cleanupMinutes: 10, weight: 4,
     description: 'O pacote completo, com desconto.' },
-  { key: 'infantil', name: 'Corte infantil', priceCents: 4000, durationMinutes: 30, weight: 1,
+  { key: 'infantil', name: 'Corte infantil', priceCents: 4000, durationMinutes: 30, cleanupMinutes: 5, weight: 1,
     description: 'Para crianças de até 12 anos.' },
-  { key: 'sobrancelha', name: 'Sobrancelha', priceCents: 2000, durationMinutes: 15, weight: 1,
+  { key: 'sobrancelha', name: 'Sobrancelha', priceCents: 2000, durationMinutes: 15, cleanupMinutes: 0, weight: 1,
     description: 'Limpeza e alinhamento na navalha.' },
 ] as const
 
 type ServiceKey = (typeof SERVICES)[number]['key']
+type ServiceSeed = (typeof SERVICES)[number]
+
+/** Some clients add the eyebrows to a haircut or beard (one booking, two services). */
+const WITH_EYEBROWS: ServiceKey[] = ['corte', 'barba', 'combo']
+const EYEBROWS_CHANCE = 0.2
+
+/** In the business's list order (by name, the same as the page): it decides "the last" service. */
+const byName = (a: ServiceSeed, b: ServiceSeed) => a.name.localeCompare(b.name, 'pt-BR')
 
 const PROFESSIONALS: { name: string; phone: string; services: ServiceKey[] }[] = [
   { name: 'Rafael', phone: '41991110001', services: ['corte', 'barba', 'combo', 'infantil', 'sobrancelha'] },
@@ -80,7 +91,8 @@ function occupancy(dayOffset: number) {
 
 type Planned = {
   professional: number
-  service: (typeof SERVICES)[number]
+  /** 1 or 2 services, in the business's list order */
+  services: ServiceSeed[]
   day: string
   dayOffset: number
   start: number // minutes since midnight
@@ -109,6 +121,9 @@ export async function deleteDemoData(prisma: PrismaClient) {
         OR: [{ establishmentId: { in: establishments.map((e) => e.id) } }, { clientId: { in: userIds } }],
       },
     }),
+    // Plans before services: a service in a plan can't be deleted (plan items,
+    // and the subscriptions, go together with the plan)
+    prisma.plan.deleteMany({ where: { establishmentId: { in: establishments.map((e) => e.id) } } }),
     // Deleting the owner also deletes the establishment, services, team and hours
     prisma.user.deleteMany({ where: { id: { in: userIds } } }),
   ])
@@ -251,8 +266,13 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
           continue
         }
 
-        const service = pickWeighted(options, random)
-        const end = t + service.durationMinutes
+        const main = pickWeighted(options, random)
+        const eyebrows = SERVICES.find((s) => s.key === 'sobrancelha')!
+        const services =
+          WITH_EYEBROWS.includes(main.key) && pro.services.includes('sobrancelha') && random() < EYEBROWS_CHANCE
+            ? [main, eyebrows].sort(byName)
+            : [main]
+        const end = t + totalDuration(services)
         const crossesLunch = lunch && t < lunch.end && end > lunch.start
         if (end > closes || crossesLunch) {
           t += 15
@@ -268,7 +288,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
         }
         planned.push({
           professional,
-          service,
+          services,
           day,
           dayOffset,
           start: t,
@@ -334,15 +354,23 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       establishmentId: establishment.id,
       clientId: clients[p.client].id,
       professionalId: professionalIds[p.professional],
-      serviceId: serviceIds[p.service.key],
       startsAt: p.startsAt,
       endsAt: p.endsAt,
       status: p.status,
-      priceCents: p.service.priceCents,
-      subscriptionId: coveredBy.get(i) ?? null,
       // Booked some days before (never in the future)
       createdAt: new Date(Math.min(now.getTime(), p.startsAt.getTime() - (1 + p.start % 4) * 86_400_000)),
     })),
+  })
+  await prisma.appointmentService.createMany({
+    data: planned.flatMap((p, i) =>
+      p.services.map((service, position) => ({
+        appointmentId: appointmentIds[i],
+        serviceId: serviceIds[service.key],
+        position: position + 1,
+        priceCents: service.priceCents,
+        subscriptionId: coveredBy.get(coverKey(i, service.key)) ?? null,
+      })),
+    ),
   })
 
   // ─── Reviews of past services ───
@@ -366,7 +394,10 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
     appointments: planned.length,
     reviews: reviews.length,
     plans: PLANS.length,
-    covered: coveredBy.size,
+    /** Bookings with at least one service covered by a plan */
+    covered: new Set([...coveredBy.keys()].map((key) => key.split(':')[0])).size,
+    /** Bookings with more than one service */
+    multiService: planned.filter((p) => p.services.length > 1).length,
     upcoming: planned.filter((p) => p.endsAt > now && p.status === 'CONFIRMED').length,
   }
 }
@@ -399,16 +430,20 @@ function pickStatus(startsAt: Date, endsAt: Date, now: Date, dayOffset: number, 
  * 2 coming up and 3 in the history (one of them cancelled).
  */
 function giveSomeToMainClient(planned: Planned[], now: Date) {
-  const adult = (p: Planned) => p.service.key !== 'infantil'
+  const adult = (p: Planned) => p.services.every((s) => s.key !== 'infantil')
   const take = (filter: (p: Planned) => boolean) => {
     const found = planned.find((p) => p.client !== 0 && adult(p) && filter(p))
     if (found) found.client = 0
     return found
   }
 
-  // Coming up: tomorrow (or the next open day) and a few days later
+  // Coming up: tomorrow (or the next open day) and a few days later, this one
+  // with two services (haircut or beard + eyebrows)
   const first = take((p) => p.dayOffset >= 1 && p.status === 'CONFIRMED' && p.start >= timeToMinutes('10:00'))
-  take((p) => p.dayOffset >= (first?.dayOffset ?? 1) + 3 && p.status === 'CONFIRMED' && p.professional === 0)
+  take(
+    (p) =>
+      p.dayOffset >= (first?.dayOffset ?? 1) + 3 && p.status === 'CONFIRMED' && p.professional === 0 && p.services.length > 1,
+  )
 
   // History, most recent first
   const past = [...planned].reverse()
@@ -416,7 +451,7 @@ function giveSomeToMainClient(planned: Planned[], now: Date) {
     const found = past.find((p) => p.client !== 0 && adult(p) && p.endsAt <= now && p.dayOffset < 0 && filter(p))
     if (found) found.client = 0
   }
-  pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -5)
+  pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -5 && p.services.length > 1)
   pastFind((p) => p.status === 'CANCELLED')
   pastFind((p) => p.status === 'COMPLETED' && p.dayOffset <= -15)
 }
@@ -575,16 +610,19 @@ const SUBSCRIBERS: SubscriberSeed[] = [
   { client: 8, plan: 'completo', status: 'ACTIVE', daysAgo: 20 },
 ]
 
+/** Key of one service of one booking, in the map of coverPlannedBookings. */
+const coverKey = (index: number, service: ServiceKey) => `${index}:${service}`
+
 /**
- * Marks the subscribers' bookings in the current paid period as covered by
- * the plan, following its limits (per month and per week). Returns
- * booking index -> subscription id.
+ * Marks the services of the subscribers' bookings in the current paid period
+ * as covered by the plan, following its limits (per month and per week). Each
+ * service spends a use of its own item. Returns coverKey -> subscription id.
  */
 function coverPlannedBookings(
   planned: Planned[],
   subscriptions: (SubscriberSeed & { id: string; start: Date; end: Date })[],
-): Map<number, string> {
-  const covered = new Map<number, string>()
+): Map<string, string> {
+  const covered = new Map<string, string>()
 
   for (const sub of subscriptions) {
     if (sub.status === 'CANCELED') continue
@@ -597,19 +635,21 @@ function coverPlannedBookings(
       .filter(({ p }) => p.client === sub.client && p.status !== 'CANCELLED' && p.startsAt >= sub.start && p.startsAt < sub.end)
       .sort((a, b) => a.p.startsAt.getTime() - b.p.startsAt.getTime())
       .forEach(({ p, index }) => {
-        const item = plan.items.find((i) => i.service === p.service.key)
-        if (!item) return
-        if (item.quantityPerMonth !== null) {
-          const used = usedInMonth.get(item.service) ?? 0
-          if (used >= item.quantityPerMonth) return
-          usedInMonth.set(item.service, used + 1)
-        } else if (item.maxPerWeek) {
-          const key = `${item.service}:${weekOf(p.startsAt, TIMEZONE).start.toISOString()}`
-          const used = usedInWeek.get(key) ?? 0
-          if (used >= item.maxPerWeek) return
-          usedInWeek.set(key, used + 1)
+        for (const service of p.services) {
+          const item = plan.items.find((i) => i.service === service.key)
+          if (!item) continue
+          if (item.quantityPerMonth !== null) {
+            const used = usedInMonth.get(item.service) ?? 0
+            if (used >= item.quantityPerMonth) continue
+            usedInMonth.set(item.service, used + 1)
+          } else if (item.maxPerWeek) {
+            const key = `${item.service}:${weekOf(p.startsAt, TIMEZONE).start.toISOString()}`
+            const used = usedInWeek.get(key) ?? 0
+            if (used >= item.maxPerWeek) continue
+            usedInWeek.set(key, used + 1)
+          }
+          covered.set(coverKey(index, service.key), sub.id)
         }
-        covered.set(index, sub.id)
       })
   }
   return covered

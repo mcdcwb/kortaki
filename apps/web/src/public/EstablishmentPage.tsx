@@ -3,9 +3,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { FAVORITE_AFTER_LOGIN, FavoriteButton } from '../client/FavoriteButton'
+import { usePlanPrices } from '../client/plan-prices'
 import { useMySubscriptions, useSubscribe, useToggleFavorite } from '../client/queries'
 import { FormAlert } from '../components/FormAlert'
 import { PlanItems } from '../components/PlanItems'
+import { PlanNote, PlanPrice } from '../components/PlanPrice'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
 import { ReviewItem } from '../components/ReviewItem'
 import { formatRating, reviewCountLabel } from '../components/Stars'
@@ -93,7 +95,7 @@ function Page({ data }: { data: PublicPage }) {
           </Link>
         )}
 
-        <ServicesSection services={services} bookingPath={bookingPath} />
+        <ServicesSection services={services} bookingPath={bookingPath} slug={e.slug} />
 
         <PlansSection data={data} />
 
@@ -245,7 +247,11 @@ function PlansSection({ data }: { data: PublicPage }) {
 }
 
 /** "Serviços" opens and closes with the arrow on the right. Starts open. */
-function ServicesSection({ services, bookingPath }: { services: PublicPage['services']; bookingPath: string }) {
+type ServicesSectionProps = { services: PublicPage['services']; bookingPath: string; slug: string }
+
+function ServicesSection({ services, bookingPath, slug }: ServicesSectionProps) {
+  // Logged-in client with a plan here: the services of the plan show R$ 0,00 (estimate for now)
+  const planPriceOf = usePlanPrices(slug)
   const [open, setOpen] = useState(true)
   const listId = useId()
 
@@ -273,22 +279,34 @@ function ServicesSection({ services, bookingPath }: { services: PublicPage['serv
           </p>
         ) : (
           <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
-            {services.map((service) => (
-              <li key={service.id}>
-                <Link
-                  to={`${bookingPath}?servico=${service.id}`}
-                  className="flex items-center gap-4 px-5 py-4 hover:bg-zinc-50"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-zinc-900">{service.name}</p>
-                    {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
-                    <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
-                  </div>
-                  <span className="shrink-0 font-semibold text-zinc-900">{formatPrice(service.priceCents)}</span>
-                  <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
-                </Link>
-              </li>
-            ))}
+            {services.map((service) => {
+              const plan = planPriceOf(service.id)
+              return (
+                <li key={service.id}>
+                  <Link
+                    to={`${bookingPath}?servico=${service.id}`}
+                    className="flex items-center gap-4 px-5 py-4 hover:bg-zinc-50"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-zinc-900">{service.name}</p>
+                      {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
+                      <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
+                      {plan && (
+                        <div className="mt-1">
+                          <PlanNote plan={plan} />
+                        </div>
+                      )}
+                    </div>
+                    <PlanPrice
+                      cents={service.priceCents}
+                      covered={plan?.limitReached === null}
+                      className="shrink-0 font-semibold text-zinc-900"
+                    />
+                    <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { appointmentServicesSelect, withServiceLines } from '../../lib/appointment-services.js'
 import { HttpError } from '../../lib/http-error.js'
 import { prisma } from '../../lib/prisma.js'
 import { addDays, isValidDate, nowInZone, zonedToUtc } from '../../lib/timezone.js'
@@ -13,12 +14,10 @@ const ownerAppointmentSelect = {
   startsAt: true,
   endsAt: true,
   status: true,
-  priceCents: true,
   client: { select: { name: true, phone: true } },
-  service: { select: { id: true, name: true } },
+  // Each service with its price and, if covered, the plan (the client doesn't pay it at the place)
+  services: appointmentServicesSelect,
   professional: { select: { id: true, name: true, avatarUrl: true } },
-  // Covered by a plan: the client doesn't pay at the place
-  subscription: { select: { plan: { select: { name: true } } } },
 } as const
 
 const dayQuery = z.object({
@@ -45,7 +44,7 @@ ownerAppointmentsRouter.get('/', async (req, res) => {
     orderBy: { startsAt: 'asc' },
   })
 
-  res.json({ date, today, timezone, appointments })
+  res.json({ date, today, timezone, appointments: appointments.map(withServiceLines) })
 })
 
 const statusSchema = z.object({
@@ -53,6 +52,7 @@ const statusSchema = z.object({
 })
 
 /**
+ * The status is of the whole booking (all its services together).
  * Rules:
  * - Cancel: only an active booking that hasn't ended. It's final, because the
  *   time becomes free and another client may take it.
@@ -97,5 +97,5 @@ ownerAppointmentsRouter.patch('/:id', async (req, res) => {
     select: ownerAppointmentSelect,
   })
 
-  res.json({ appointment: updated })
+  res.json({ appointment: withServiceLines(updated) })
 })

@@ -5,8 +5,10 @@ import { addDays, nowInZone, weekdayOf, zonedToUtc } from './timezone.js'
 // - Each included service: N per month, or unlimited (with an optional limit per week).
 // - "Month" = the period paid on Stripe (e.g. 14/12 to 14/01), not the calendar month.
 // - What isn't used doesn't carry over: each period starts from zero.
-// - Usage isn't stored: it's the covered bookings that weren't cancelled.
-//   So a cancelled booking gives the use back by itself. A no-show counts.
+// - Usage isn't stored: it's the covered services of bookings that weren't
+//   cancelled. So a cancelled booking gives its uses back by itself. A no-show counts.
+// - A booking with several services: each one spends a use of its own item
+//   (a service the plan doesn't cover, or without uses left, is paid normally).
 // - Only an ACTIVE (paid) subscription covers new bookings. PAST_DUE doesn't.
 // - A booking after the next charge is covered (and counts in the next period)
 //   only if the subscription will renew. Marked to cancel: normal price.
@@ -53,14 +55,13 @@ export function weekOf(at: Date, timeZone: string): Period {
   return { start: zonedToUtc(monday, '00:00', timeZone), end: zonedToUtc(addDays(monday, 7), '00:00', timeZone) }
 }
 
-/** Covered bookings of the subscription for a service, between two moments (not cancelled). */
+/** Covered uses of the subscription for a service, in bookings between two moments (not cancelled). */
 export function countUses(tx: Tx, subscriptionId: string, serviceId: string, period: Period) {
-  return tx.appointment.count({
+  return tx.appointmentService.count({
     where: {
       subscriptionId,
       serviceId,
-      status: { not: 'CANCELLED' },
-      startsAt: { gte: period.start, lt: period.end },
+      appointment: { status: { not: 'CANCELLED' }, startsAt: { gte: period.start, lt: period.end } },
     },
   })
 }
@@ -75,24 +76,31 @@ export type CoverageSubscription = PeriodSource & {
 
 export type Coverage = { subscriptionId: string; planName: string }
 
-/** Why a booking is or isn't covered (also used to show "x of y" on screen). */
+/** The service is in the plan, but its limit for that month (or week) was already used. */
+export type LimitReached = { planName: string; per: 'month' | 'week' }
+
+/** Covered; or in the plan with the limit used up; or null (not in an active plan for that day). */
+export type CoverageCheck = { coverage: Coverage; limit: null } | { coverage: null; limit: LimitReached } | null
+
+/** Whether the subscription covers a service at that moment, and if not, whether it's because of the limit. */
 export async function checkCoverage(
   tx: Tx,
   sub: CoverageSubscription,
   { serviceId, startsAt, timeZone }: { serviceId: string; startsAt: Date; timeZone: string },
-): Promise<Coverage | null> {
+): Promise<CoverageCheck> {
   if (sub.status !== 'ACTIVE') return null
   const item = sub.plan.items.find((i) => i.serviceId === serviceId)
   if (!item) return null
   const period = periodOf(sub, startsAt)
   if (!period) return null
 
+  const limit = (per: LimitReached['per']) => ({ coverage: null, limit: { planName: sub.plan.name, per } })
   if (item.quantityPerMonth !== null) {
-    if ((await countUses(tx, sub.id, serviceId, period)) >= item.quantityPerMonth) return null
+    if ((await countUses(tx, sub.id, serviceId, period)) >= item.quantityPerMonth) return limit('month')
   } else if (item.maxPerWeek !== null) {
-    if ((await countUses(tx, sub.id, serviceId, weekOf(startsAt, timeZone))) >= item.maxPerWeek) return null
+    if ((await countUses(tx, sub.id, serviceId, weekOf(startsAt, timeZone))) >= item.maxPerWeek) return limit('week')
   }
-  return { subscriptionId: sub.id, planName: sub.plan.name }
+  return { coverage: { subscriptionId: sub.id, planName: sub.plan.name }, limit: null }
 }
 
 export const coverageSubscriptionSelect = {
@@ -105,15 +113,17 @@ export const coverageSubscriptionSelect = {
 } as const satisfies Prisma.SubscriptionSelect
 
 /**
- * The client's plan that covers this booking, or null (normal price).
+ * For each service of the booking, the client's plan that covers it (coverage),
+ * or null (normal price), and when it's normal price because the plan's limit
+ * was used up, which limit. The services are different, so one never takes the use of another.
  * `lock`: inside a transaction, locks the subscriptions first, so two bookings
  * at the same moment can't both take the last use.
  */
-export async function findCoverage(
+export async function findCoverages(
   tx: Tx,
-  input: { clientId: string; establishmentId: string; serviceId: string; startsAt: Date; timeZone: string },
+  input: { clientId: string; establishmentId: string; serviceIds: string[]; startsAt: Date; timeZone: string },
   { lock = false } = {},
-): Promise<Coverage | null> {
+): Promise<Map<string, { coverage: Coverage | null; limit: LimitReached | null }>> {
   const subscriptions = await tx.subscription.findMany({
     where: { clientId: input.clientId, establishmentId: input.establishmentId, status: 'ACTIVE' },
     select: coverageSubscriptionSelect,
@@ -122,11 +132,22 @@ export async function findCoverage(
   if (lock && subscriptions.length > 0) {
     await tx.$queryRaw`SELECT id FROM subscriptions WHERE client_id = ${input.clientId} AND establishment_id = ${input.establishmentId} AND status = 'ACTIVE' FOR UPDATE`
   }
-  for (const sub of subscriptions) {
-    const coverage = await checkCoverage(tx, sub, input)
-    if (coverage) return coverage
+
+  const result = new Map<string, { coverage: Coverage | null; limit: LimitReached | null }>()
+  for (const serviceId of input.serviceIds) {
+    let coverage: Coverage | null = null
+    let limit: LimitReached | null = null
+    for (const sub of subscriptions) {
+      const check = await checkCoverage(tx, sub, { serviceId, startsAt: input.startsAt, timeZone: input.timeZone })
+      if (check?.coverage) {
+        coverage = check.coverage
+        break
+      }
+      limit ??= check?.limit ?? null
+    }
+    result.set(serviceId, { coverage, limit: coverage ? null : limit })
   }
-  return null
+  return result
 }
 
 /** How much of each service was used in the current period (and this week, for weekly limits). */

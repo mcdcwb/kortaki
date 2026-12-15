@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { serviceNamesSelect } from '../lib/appointment-services.js'
 import { buildIcs, isValidCalendarSignature } from '../lib/calendar.js'
 import { HttpError } from '../lib/http-error.js'
 import { prisma } from '../lib/prisma.js'
@@ -22,7 +23,7 @@ calendarRouter.get('/:id.ics', async (req, res) => {
       startsAt: true,
       endsAt: true,
       status: true,
-      service: { select: { name: true } },
+      services: serviceNamesSelect,
       professional: { select: { name: true } },
       establishment: { select: { name: true, address: true, city: true, state: true } },
     },
@@ -37,5 +38,5 @@ calendarRouter.get('/:id.ics', async (req, res) => {
       'Content-Disposition': 'inline; filename="agendamento-kortaki.ics"',
       'Cache-Control': 'no-store',
     })
-    .send(buildIcs(appointment))
+    .send(buildIcs({ ...appointment, serviceNames: appointment.services.map((row) => row.service.name) }))
 })

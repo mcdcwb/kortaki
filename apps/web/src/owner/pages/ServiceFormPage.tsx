@@ -73,6 +73,7 @@ function ServiceForm({ service, professionals }: FormProps) {
   const [description, setDescription] = useState(service?.description ?? '')
   const [priceCents, setPriceCents] = useState<number | null>(service?.priceCents ?? null)
   const [durationMinutes, setDurationMinutes] = useState(service?.durationMinutes ?? 30)
+  const [cleanupMinutes, setCleanupMinutes] = useState(service?.cleanupMinutes ?? 0)
   const [active, setActive] = useState(service?.active ?? true)
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
@@ -84,6 +85,7 @@ function ServiceForm({ service, professionals }: FormProps) {
         // null makes the API answer "Informe o preço"
         priceCents: priceCents as number,
         durationMinutes,
+        cleanupMinutes,
         professionalIds,
         ...(service && { active }),
       },
@@ -95,6 +97,11 @@ function ServiceForm({ service, professionals }: FormProps) {
   const durations = DURATIONS.includes(durationMinutes)
     ? DURATIONS
     : [...DURATIONS, durationMinutes].sort((a, b) => a - b)
+  // Cleanup: from 0 up to the duration, in steps of 5 minutes
+  const cleanupSteps = Array.from({ length: Math.floor(durationMinutes / 5) + 1 }, (_, i) => i * 5)
+  const cleanups = cleanupSteps.includes(cleanupMinutes)
+    ? cleanupSteps
+    : [...cleanupSteps, cleanupMinutes].sort((a, b) => a - b)
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -128,8 +135,12 @@ function ServiceForm({ service, professionals }: FormProps) {
           label="Duração"
           value={durationMinutes}
           onChange={(e) => {
-            setDurationMinutes(Number(e.target.value))
+            const minutes = Number(e.target.value)
+            setDurationMinutes(minutes)
+            // The cleanup is part of the duration: never longer than it
+            setCleanupMinutes((current) => Math.min(current, minutes))
             clearFieldError('durationMinutes')
+            clearFieldError('cleanupMinutes')
           }}
           error={fieldErrors.durationMinutes}
         >
@@ -143,6 +154,28 @@ function ServiceForm({ service, professionals }: FormProps) {
       <p className="-mt-2 text-sm text-zinc-500">
         A duração é o tempo total, incluindo lavar, secar, limpeza etc.
       </p>
+
+      <div>
+        <SelectField
+          label="Tempo de limpeza/preparo incluído"
+          value={cleanupMinutes}
+          onChange={(e) => {
+            setCleanupMinutes(Number(e.target.value))
+            clearFieldError('cleanupMinutes')
+          }}
+          error={fieldErrors.cleanupMinutes}
+        >
+          {cleanups.map((minutes) => (
+            <option key={minutes} value={minutes}>
+              {minutes === 0 ? 'Nenhum' : `${minutes} min`}
+            </option>
+          ))}
+        </SelectField>
+        <p className="mt-1.5 text-sm text-zinc-500">
+          Parte da duração usada para limpar e preparar para o próximo cliente. Quando o cliente marca vários serviços
+          juntos, esse tempo só conta no último.
+        </p>
+      </div>
 
       <TextAreaField
         label="Descrição (opcional)"

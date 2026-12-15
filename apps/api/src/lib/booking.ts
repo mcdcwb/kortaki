@@ -1,3 +1,4 @@
+import { serviceListOrder, totalDuration } from './appointment-services.js'
 import { findFreeSlots, type Busy, type Slot } from './availability.js'
 import { HttpError } from './http-error.js'
 import { prisma } from './prisma.js'
@@ -10,7 +11,8 @@ type Establishment = { id: string; timezone: string }
 
 type AvailabilityParams = {
   establishment: Establishment
-  serviceId: string
+  /** One or more services booked together */
+  serviceIds: string[]
   /** null = "qualquer um" */
   professionalId: string | null
   date: string // "2026-12-10"
@@ -24,30 +26,36 @@ export function bookingWindow(timezone: string, now: Date) {
 }
 
 /**
- * Loads from the database everything the calculation needs (service, business
+ * Loads from the database everything the calculation needs (services, business
  * hours, professionals and their bookings that day) and returns the free times.
+ * Several services: only professionals who do ALL of them, for the total time.
  */
-export async function getAvailability({ establishment, serviceId, professionalId, date, now }: AvailabilityParams) {
-  const service = await prisma.service.findFirst({
-    where: { id: serviceId, establishmentId: establishment.id, active: true },
-    select: { id: true, name: true, priceCents: true, durationMinutes: true },
+export async function getAvailability({ establishment, serviceIds, professionalId, date, now }: AvailabilityParams) {
+  const services = await prisma.service.findMany({
+    where: { id: { in: serviceIds }, establishmentId: establishment.id, active: true },
+    select: { id: true, name: true, priceCents: true, durationMinutes: true, cleanupMinutes: true },
+    orderBy: serviceListOrder,
   })
-  if (!service) throw new HttpError(404, 'Serviço não encontrado')
+  if (services.length !== serviceIds.length) throw new HttpError(404, 'Serviço não encontrado')
+  const durationMinutes = totalDuration(services)
 
   const professionals = await prisma.professional.findMany({
     where: {
       establishmentId: establishment.id,
       active: true,
-      services: { some: { id: service.id } },
+      AND: services.map((service) => ({ services: { some: { id: service.id } } })),
       ...(professionalId && { id: professionalId }),
     },
     select: { id: true, name: true },
   })
   if (professionalId && professionals.length === 0) {
-    throw new HttpError(404, 'Profissional não encontrado')
+    throw new HttpError(
+      404,
+      services.length > 1 ? 'Esse profissional não faz todos os serviços escolhidos' : 'Profissional não encontrado',
+    )
   }
 
-  const empty = { service, professionals, slots: [] as Slot[], busyByProfessional: new Map<string, Busy[]>() }
+  const empty = { services, durationMinutes, professionals, slots: [] as Slot[], busyByProfessional: new Map<string, Busy[]>() }
 
   // Outside the booking window: nothing to offer
   const { today, lastDay } = bookingWindow(establishment.timezone, now)
@@ -79,11 +87,11 @@ export async function getAvailability({ establishment, serviceId, professionalId
 
   const slots = findFreeSlots({
     hours,
-    durationMinutes: service.durationMinutes,
+    durationMinutes,
     professionals: professionals.map((p) => ({ id: p.id, busy: busyByProfessional.get(p.id)! })),
     // Today: hide the times that have already passed
     notBefore: date === today.date ? today.minutes + 1 : 0,
   })
 
-  return { service, professionals, slots, busyByProfessional }
+  return { services, durationMinutes, professionals, slots, busyByProfessional }
 }

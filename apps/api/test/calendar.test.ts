@@ -56,7 +56,7 @@ describe('adicionar à agenda (.ics)', () => {
       id: 'abc',
       startsAt: new Date('2026-12-14T13:00:00Z'),
       endsAt: new Date('2026-12-14T13:30:00Z'),
-      service: { name: 'Corte degradê navalhado; com acabamento' },
+      serviceNames: ['Corte degradê navalhado; com acabamento'],
       professional: { name: 'José' },
       establishment: { name: 'Barbearia com um nome bem comprido, de verdade', address: null, city: null, state: null },
     })

@@ -37,16 +37,16 @@ enum AppointmentStatus {
 // ─── Usuários ────────────────────────────────────────────
 
 model User {
-  id           String   @id @default(uuid())
-  name         String
-  email        String   @unique
-  phone        String?
-  avatarUrl    String?  @map("avatar_url") // foto de perfil
-  stripeCustomerId String? @unique @map("stripe_customer_id") // cliente no Stripe (planos)
-  passwordHash String   @map("password_hash")
-  role         UserRole @default(CLIENT)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(uuid())
+  name             String
+  email            String   @unique
+  phone            String?
+  avatarUrl        String?  @map("avatar_url") // foto de perfil
+  stripeCustomerId String?  @unique @map("stripe_customer_id") // cliente no Stripe (planos)
+  passwordHash     String   @map("password_hash")
+  role             UserRole @default(CLIENT)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   establishment     Establishment? // quando role = OWNER (um estabelecimento por dono)
   appointments      Appointment[] // quando role = CLIENT
@@ -120,14 +120,17 @@ model Service {
   name            String
   description     String?
   durationMinutes Int      @map("duration_minutes")
+  // Parte da duração usada para limpar e preparar para o próximo cliente.
+  // Em vários serviços juntos, só conta no último (de 0 até a duração)
+  cleanupMinutes  Int      @default(0) @map("cleanup_minutes")
   priceCents      Int      @map("price_cents") // preço em centavos
   active          Boolean  @default(true)
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  establishment Establishment  @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  establishment Establishment        @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   professionals Professional[] // quais profissionais executam este serviço
-  appointments  Appointment[]
+  appointments  AppointmentService[]
   planItems     PlanItem[]
 
   @@index([establishmentId])
@@ -185,33 +188,49 @@ model Appointment {
   establishmentId    String            @map("establishment_id")
   clientId           String            @map("client_id")
   professionalId     String            @map("professional_id")
-  serviceId          String            @map("service_id")
   startsAt           DateTime          @map("starts_at")
   endsAt             DateTime          @map("ends_at")
   status             AppointmentStatus @default(PENDING)
-  priceCents         Int               @map("price_cents") // preço congelado no momento do agendamento
   notes              String?
   // Lembretes por notificação: preenchido quando o lembrete foi enviado,
   // para nunca mandar o mesmo duas vezes
   dayReminderSentAt  DateTime?         @map("day_reminder_sent_at") // 1 dia antes
   soonReminderSentAt DateTime?         @map("soon_reminder_sent_at") // 2 horas antes
-  // Coberto por um plano: o cliente não paga no local e conta um uso do plano
-  subscriptionId     String?           @map("subscription_id")
   createdAt          DateTime          @default(now()) @map("created_at")
   updatedAt          DateTime          @updatedAt @map("updated_at")
 
-  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
-  client        User          @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  professional  Professional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  establishment Establishment        @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  client        User                 @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  professional  Professional         @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  // Os serviços do agendamento (1 a 4), na ordem da lista do estabelecimento
+  services      AppointmentService[]
   review        Review?
-  subscription  Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
   @@index([establishmentId, startsAt])
-  @@index([subscriptionId, startsAt])
   @@index([professionalId, startsAt])
   @@index([clientId])
   @@map("appointments")
+}
+
+/// Um serviço dentro de um agendamento. O agendamento pode ter vários.
+model AppointmentService {
+  id             String  @id @default(uuid())
+  appointmentId  String  @map("appointment_id")
+  serviceId      String  @map("service_id")
+  position       Int // 1, 2, 3... (ordem da lista do estabelecimento)
+  priceCents     Int     @map("price_cents") // preço congelado no momento do agendamento
+  // Coberto por um plano: o cliente não paga este serviço no local e conta um uso do plano
+  subscriptionId String? @map("subscription_id")
+
+  appointment  Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  service      Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([appointmentId, position])
+  @@unique([appointmentId, serviceId])
+  @@index([subscriptionId, serviceId])
+  @@index([serviceId])
+  @@map("appointment_services")
 }
 
 // ─── Favoritos ───────────────────────────────────────────
@@ -283,10 +302,10 @@ model Subscription {
   createdAt            DateTime           @default(now()) @map("created_at")
   updatedAt            DateTime           @updatedAt @map("updated_at")
 
-  plan          Plan          @relation(fields: [planId], references: [id], onDelete: Cascade)
-  client        User          @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
-  appointments  Appointment[]
+  plan          Plan                 @relation(fields: [planId], references: [id], onDelete: Cascade)
+  client        User                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  establishment Establishment        @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  appointments  AppointmentService[]
 
   @@index([clientId, establishmentId])
   @@index([planId])

@@ -37,6 +37,12 @@ describe('dados de demonstração', () => {
     expect(mine.body.upcoming).toHaveLength(2)
     expect(mine.body.past).toHaveLength(3)
     expect(mine.body.past.map((a: { status: string }) => a.status)).toContain('CANCELLED')
+    // Vários serviços: o cliente demo tem pelo menos um próximo e um no histórico com dois serviços
+    const several = (list: { services: unknown[] }[]) => list.filter((a) => a.services.length > 1).length
+    expect(several(mine.body.upcoming)).toBeGreaterThanOrEqual(1)
+    expect(several(mine.body.past)).toBeGreaterThanOrEqual(1)
+    expect(result.multiService).toBeGreaterThan(20)
+    expect(page.body.services.find((s: { name: string }) => s.name === 'Corte masculino').cleanupMinutes).toBe(5)
 
     // Avaliações variadas, algumas respondidas; uma é do cliente demo, e o
     // atendimento concluído mais recente dele ainda espera avaliação
@@ -56,7 +62,9 @@ describe('dados de demonstração', () => {
     const plans = await api().get('/subscriptions').set(bearer(clientToken)).expect(200)
     expect(plans.body.subscriptions).toHaveLength(1)
     expect(plans.body.subscriptions[0]).toMatchObject({ status: 'ACTIVE', plan: { name: 'Completo' } })
-    const covered = [...mine.body.upcoming, ...mine.body.past].filter((a: { subscription: unknown }) => a.subscription)
+    const covered = [...mine.body.upcoming, ...mine.body.past].filter((a: { services: { planName: string | null }[] }) =>
+      a.services.some((s) => s.planName),
+    )
     expect(covered.length).toBeGreaterThan(0)
     expect(result.covered).toBeGreaterThan(5)
     const owner = await api().get('/owner/plans').set(bearer(ownerToken)).expect(200)

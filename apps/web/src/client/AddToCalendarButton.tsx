@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { BottomSheet, SheetOption } from '../components/BottomSheet'
 import { apiUrl } from '../lib/api'
 import { googleCalendarLink, type CalendarEvent } from '../lib/calendar'
+import { joinServiceNames } from '../lib/services'
 
 type AddToCalendarButtonProps = {
   event: CalendarEvent
@@ -34,7 +35,7 @@ export function AddToCalendarButton({ event, calendarPath, className = '' }: Add
         open={open}
         onClose={() => setOpen(false)}
         title="Adicionar à agenda"
-        subtitle={`${event.serviceName} com ${event.professionalName}`}
+        subtitle={`${joinServiceNames(event.serviceNames)} com ${event.professionalName}`}
       >
         <div className="space-y-1">
           <SheetOption

@@ -52,7 +52,8 @@ npm run dev:web
 ## Demonstração
 
 `npm run db:seed` cria a **Barbearia Pinheiro** (`/barbearia-demo`) com serviços, equipe,
-agendamentos em volta de hoje, avaliações e 3 planos (o cliente demo assina o "Completo").
+agendamentos em volta de hoje (alguns com dois serviços juntos, como corte + sobrancelha),
+avaliações e 3 planos (o cliente demo assina o "Completo").
 As assinaturas da demo não existem no Stripe: cancelar uma delas só muda o banco. Rodar de novo apaga e recria só as contas demo.
 
 | Conta   | Email                  | Senha      |

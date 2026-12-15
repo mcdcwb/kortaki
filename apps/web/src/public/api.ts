@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReviewView } from '../components/ReviewItem'
 import { apiRequest } from '../lib/api'
+import type { AppointmentServiceLine } from '../lib/services'
 import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest } from '../lib/use-authed-request'
 
@@ -21,6 +22,8 @@ export type PublicService = {
   description: string | null
   priceCents: number
   durationMinutes: number
+  /** Part of the duration for cleaning up; with several services, only counts on the last */
+  cleanupMinutes: number
   /** Who does this service */
   professionalIds: string[]
 }
@@ -41,6 +44,7 @@ export type PublicPage = {
     zipCode: string | null
   }
   businessHours: BusinessDay[]
+  /** In the business's list order (it also decides which service is "the last" in a booking) */
   services: PublicService[]
   professionals: PublicProfessional[]
   /** Average stars (null without reviews) and how many */
@@ -103,18 +107,19 @@ export function usePublicPage(slug: string) {
 
 type AvailabilityParams = {
   slug: string
-  serviceId: string
+  /** One or more services booked together */
+  serviceIds: string[]
   /** null = "qualquer um" */
   professionalId: string | null
   date: string
 }
 
-export function useFreeTimes({ slug, serviceId, professionalId, date }: AvailabilityParams) {
-  const query = new URLSearchParams({ serviceId, date })
+export function useFreeTimes({ slug, serviceIds, professionalId, date }: AvailabilityParams) {
+  const query = new URLSearchParams({ serviceIds: serviceIds.join(','), date })
   if (professionalId) query.set('professionalId', professionalId)
 
   return useQuery({
-    queryKey: ['public', 'availability', slug, serviceId, professionalId, date],
+    queryKey: ['public', 'availability', slug, serviceIds.join(','), professionalId, date],
     queryFn: () =>
       apiRequest<{ times: string[] }>(`/public/establishments/${encodeURIComponent(slug)}/availability?${query}`),
     staleTime: 15_000, // times change as other clients book
@@ -125,17 +130,19 @@ export type BookedAppointment = {
   id: string
   startsAt: string
   endsAt: string
+  /** Each service, with its price and the plan that covers it (if any) */
+  services: AppointmentServiceLine[]
+  /** Sum of the prices */
   priceCents: number
-  service: { id: string; name: string; durationMinutes: number }
+  /** What's paid at the place (the services the plan doesn't cover) */
+  payAtPlaceCents: number
   professional: { id: string; name: string }
   /** .ics file for "Adicionar à agenda" */
   calendarPath: string
-  /** Covered by the client's plan (nothing to pay at the place) */
-  subscription: { plan: { name: string } } | null
 }
 
 export type BookingInput = {
-  serviceId: string
+  serviceIds: string[]
   professionalId: string | null
   date: string
   time: string
@@ -156,13 +163,22 @@ export function useBookAppointment() {
   })
 }
 
-/** Would the client's plan cover this booking? (only asked for a logged-in client) */
-export function useCoverage(params: { serviceId: string; date: string; time: string }, enabled: boolean) {
+export type ServiceCoverage = {
+  serviceId: string
+  /** Covered by this plan on that day (R$ 0,00) */
+  planName: string | null
+  /** In the plan, but the limit of that month (or week) was already used: normal price */
+  limitReached: 'month' | 'week' | null
+}
+
+/** Which of these services would the client's plan cover on that day? (only asked for a logged-in client) */
+export function useCoverage(params: { serviceIds: string[]; date: string; time: string }, enabled: boolean) {
   const request = useAuthedRequest()
-  const query = new URLSearchParams(params)
+  const ids = params.serviceIds.join(',')
+  const query = new URLSearchParams({ serviceIds: ids, date: params.date, time: params.time })
   return useQuery({
-    queryKey: ['client', 'coverage', params.serviceId, params.date, params.time],
-    queryFn: () => request<{ coverage: { planName: string } | null }>(`/appointments/coverage?${query}`),
+    queryKey: ['client', 'coverage', ids, params.date, params.time],
+    queryFn: () => request<{ services: ServiceCoverage[] }>(`/appointments/coverage?${query}`),
     enabled,
     staleTime: 0,
   })

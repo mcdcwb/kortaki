@@ -32,7 +32,7 @@ describe('agendamentos do cliente', () => {
     expect(upcoming[0]).toMatchObject({
       startsAt: '2026-12-08T13:00:00.000Z',
       status: 'CONFIRMED',
-      service: { name: 'Corte' },
+      services: [{ name: 'Corte' }],
       professional: { name: 'Zé' },
       establishment: { name: 'Barbearia do Zé', timezone: 'America/Sao_Paulo' },
     })
@@ -85,23 +85,86 @@ describe('agendamentos do cliente', () => {
     await api().get('/appointments').expect(401)
   })
 
-  it('lista os estabelecimentos onde agendou, do mais recente, sem repetir', async () => {
+})
+
+describe('agendar novamente (Início)', () => {
+  const last = async (token: string) =>
+    (await api().get('/appointments/last').set(bearer(token)).expect(200)).body.appointment
+
+  it('sem nenhum agendamento: nada', async () => {
+    const client = await createClient()
+    expect(await last(client.token)).toBeNull()
+  })
+
+  it('o último que não foi cancelado, de preferência um concluído', async () => {
     const a = await createBusinessWithTeam('Barbearia A')
     const b = await createBusinessWithTeam('Salão B')
+    const barba = (
+      await api()
+        .post('/owner/services')
+        .set(a.auth)
+        .send({ name: 'Barba', priceCents: 3000, durationMinutes: 30, professionalIds: [a.ze] })
+        .expect(201)
+    ).body.service.id as string
     const client = await createClient()
-    const bookAt = (biz: typeof a, time: string) => {
-      vi.setSystemTime(new Date(Date.now() + 60_000)) // um minuto depois do anterior
-      return book(client.token, { serviceId: biz.corte, professionalId: null, date: TOMORROW, time }).expect(201)
-    }
 
-    await bookAt(a, '09:00')
-    await bookAt(b, '09:00')
-    await bookAt(a, '10:00')
+    const inA = await api()
+      .post('/appointments')
+      .set(bearer(client.token))
+      .send({ serviceIds: [a.corte, barba], professionalId: a.ze, date: TOMORROW, time: '09:00' })
+      .expect(201)
+    const inB = await book(client.token, { serviceId: b.corte, professionalId: b.ana, date: TOMORROW, time: '11:00' }).expect(201)
+    expect((await last(client.token)).establishment.name).toBe('Salão B') // o mais recente
 
-    const res = await api().get('/appointments/recent-establishments').set(bearer(client.token)).expect(200)
-    expect(res.body.establishments.map((e: { name: string }) => e.name)).toEqual(['Barbearia A', 'Salão B'])
-    expect(res.body.establishments[0]).toMatchObject({ slug: a.slug })
-    expect(res.body.establishments[0].id).toBeUndefined()
+    // Cancelado não conta
+    await api().post(`/appointments/${inB.body.appointment.id}/cancel`).set(bearer(client.token)).expect(200)
+    expect((await last(client.token)).establishment.name).toBe('Barbearia A')
+
+    // Um concluído ganha de um mais recente que ainda não aconteceu
+    await book(client.token, { serviceId: b.corte, professionalId: b.ana, date: TOMORROW, time: '15:00' }).expect(201)
+    expect((await last(client.token)).establishment.name).toBe('Salão B')
+    at(TOMORROW, '10:00')
+    await api().patch(`/owner/appointments/${inA.body.appointment.id}`).set(a.auth).send({ status: 'COMPLETED' }).expect(200)
+
+    expect(await last(client.token)).toMatchObject({
+      id: inA.body.appointment.id,
+      status: 'COMPLETED',
+      services: [{ name: 'Barba' }, { name: 'Corte' }],
+      professional: { name: 'Zé' },
+      establishment: { name: 'Barbearia A', slug: a.slug },
+      rebook: { serviceIds: [barba, a.corte], professionalId: a.ze },
+    })
+  })
+
+  it('o que não existe mais fica de fora', async () => {
+    const biz = await createBusinessWithTeam()
+    const barba = (
+      await api()
+        .post('/owner/services')
+        .set(biz.auth)
+        .send({ name: 'Barba', priceCents: 3000, durationMinutes: 30, professionalIds: [biz.ze] })
+        .expect(201)
+    ).body.service.id as string
+    const client = await createClient()
+    await api()
+      .post('/appointments')
+      .set(bearer(client.token))
+      .send({ serviceIds: [biz.corte, barba], professionalId: biz.ze, date: TOMORROW, time: '09:00' })
+      .expect(201)
+
+    // Barba desativada: abre só com o corte, ainda com o Zé
+    await api().patch(`/owner/services/${barba}`).set(biz.auth).send({ active: false }).expect(200)
+    expect((await last(client.token)).rebook).toEqual({ serviceIds: [biz.corte], professionalId: biz.ze })
+    // A lista do card continua mostrando o que foi feito
+    expect((await last(client.token)).services.map((s: { name: string }) => s.name)).toEqual(['Barba', 'Corte'])
+
+    // Zé desativado: abre com o corte, sem profissional escolhido
+    await api().patch(`/owner/professionals/${biz.ze}`).set(biz.auth).send({ active: false }).expect(200)
+    expect((await last(client.token)).rebook).toEqual({ serviceIds: [biz.corte], professionalId: null })
+
+    // Nenhum serviço vale mais: abre do começo
+    await api().patch(`/owner/services/${biz.corte}`).set(biz.auth).send({ active: false }).expect(200)
+    expect((await last(client.token)).rebook).toEqual({ serviceIds: [], professionalId: null })
   })
 })
 
