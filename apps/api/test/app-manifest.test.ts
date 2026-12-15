@@ -33,10 +33,29 @@ describe('app instalável de cada estabelecimento', () => {
       name: 'Salão da Ana',
       short_name: 'Salão da Ana',
       start_url: `/${establishment.slug}`,
-      scope: `/${establishment.slug}`,
+      scope: '/',
       display: 'standalone',
     })
     expect(manifest.icons[1].src).toContain('w_512,h_512')
+  })
+
+  it('cada estabelecimento tem id próprio (dá para instalar mais de um), diferente do app geral', async () => {
+    const { user: ana } = await createOwner('Salão da Ana')
+    const { user: ze } = await createOwner('Barbearia do Zé')
+    const slugs = await prisma.establishment.findMany({
+      where: { ownerId: { in: [ana.id, ze.id] } },
+      select: { slug: true },
+    })
+    const manifests = await Promise.all(
+      slugs.map(async ({ slug }) => JSON.parse((await api().get(`/public/establishments/${slug}/manifest`)).text)),
+    )
+    const ids = manifests.map((m) => m.id)
+    expect(new Set(ids).size).toBe(2)
+    expect(ids).not.toContain('/') // id do app geral do Kortakí
+    for (const m of manifests) {
+      expect(m.scope).toBe('/')
+      expect(m.start_url).toBe(m.id)
+    }
   })
 
   it('estabelecimento que não existe dá 404', async () => {

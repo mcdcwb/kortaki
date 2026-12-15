@@ -41,15 +41,17 @@ export function manifestIcons(logoUrl: string | null): ManifestIcon[] {
 export function establishmentManifest(establishment: { name: string; slug: string; logoUrl: string | null }) {
   const home = `/${establishment.slug}`
   return {
-    // A different id and scope for each business: Chrome treats each one as
-    // its own app, so the same phone can install more than one.
+    // A different id for each business: the phone treats each one as its own
+    // app, so it can install more than one (and the general Kortakí app, id "/").
     id: home,
     name: establishment.name,
     short_name: establishment.name, // under the icon: the phone itself shortens long names
     description: `Agende seu horário em ${establishment.name}.`,
     lang: 'pt-BR',
-    start_url: home,
-    scope: home,
+    start_url: home, // opens on the business's page
+    // The whole site: login, sign-up, Início, Agendamentos and Perfil open
+    // inside the app, without the address bar Android shows out of scope.
+    scope: '/',
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#fafafa',
