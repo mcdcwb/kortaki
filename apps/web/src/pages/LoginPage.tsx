@@ -28,22 +28,6 @@ export function LoginPage() {
     <AuthLayout
       title="Entrar"
       subtitle="Use seu email e senha para continuar."
-      footer={
-        <>
-          <p>
-            Ainda não tem conta?{' '}
-            <Link to={signUpLink} className="font-semibold text-zinc-900 underline">
-              Cadastre-se
-            </Link>
-          </p>
-          <p>
-            Tem um negócio?{' '}
-            <Link to="/cadastre-seu-negocio" className="font-semibold text-zinc-900 underline">
-              Cadastre seu negócio
-            </Link>
-          </p>
-        </>
-      }
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormAlert message={formError} />
@@ -77,6 +61,23 @@ export function LoginPage() {
         </Button>
       </form>
 
+      {/* Sign-up right under the login: the two go together */}
+      <div className="mt-6 space-y-3 text-center text-sm text-zinc-600">
+        <p>
+          Ainda não tem conta?{' '}
+          <Link to={signUpLink} className="font-semibold text-zinc-900 underline">
+            Cadastre-se
+          </Link>
+        </p>
+        <p>
+          Tem um negócio?{' '}
+          <Link to="/cadastre-seu-negocio" className="font-semibold text-zinc-900 underline">
+            Cadastre seu negócio
+          </Link>
+        </p>
+      </div>
+
+      {/* The demo is a part of its own, well apart at the bottom */}
       <DemoButtons />
     </AuthLayout>
   )
@@ -107,7 +108,7 @@ function DemoButtons() {
   }
 
   return (
-    <section className="mt-8">
+    <section className="mt-14">
       <div className="mb-4 flex items-center gap-3 text-sm text-zinc-500">
         <span className="h-px flex-1 bg-zinc-200" />
         ou experimente sem cadastro
