@@ -48,7 +48,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-height)+0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex w-[calc(100%-2.5rem)] max-w-md items-center gap-3 rounded-2xl bg-zinc-900 py-2 pr-2 pl-4 text-sm text-white shadow-lg"
+      className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-height)+0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex w-[calc(100%-2.5rem)] max-w-md items-center gap-3 rounded-2xl bg-accent py-2 pr-2 pl-4 text-sm text-on-accent shadow-lg"
     >
       <span className="flex-1">Nova versão disponível</span>
       <button
@@ -59,7 +59,7 @@ export function UpdateBanner() {
           // Activates the new version; the page reloads by itself when it takes over
           updateServiceWorker(true)
         }}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 font-medium text-zinc-900 transition hover:bg-zinc-100 disabled:opacity-70"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-card px-3 py-2 font-medium text-ink transition hover:bg-muted disabled:opacity-70"
       >
         <RefreshCw className={`size-4 ${updating ? 'animate-spin' : ''}`} aria-hidden />
         {updating ? 'Atualizando…' : 'Atualizar'}

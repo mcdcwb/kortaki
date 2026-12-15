@@ -17,30 +17,30 @@ export function FavoritesPage() {
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.establishments.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-          <Heart className="size-10 text-zinc-300" aria-hidden />
-          <p className="mt-3 font-medium text-zinc-900">Nenhum favorito ainda</p>
-          <p className="mt-1 text-sm text-zinc-500">
+        <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+          <Heart className="size-10 text-ink-ghost" aria-hidden />
+          <p className="mt-3 font-medium text-ink">Nenhum favorito ainda</p>
+          <p className="mt-1 text-sm text-ink-faint">
             Toque no coração na página de um estabelecimento para guardar ele aqui.
           </p>
         </div>
       ) : (
-        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
           {data.establishments.map((e) => (
             <li key={e.slug} className="flex items-center gap-2 pr-3">
-              <Link to={`/${e.slug}`} className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 hover:bg-zinc-50">
+              <Link to={`/${e.slug}`} className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 hover:bg-soft">
                 <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-zinc-900">{e.name}</p>
+                  <p className="truncate font-medium text-ink">{e.name}</p>
                   {(e.city || e.state) && (
-                    <p className="truncate text-sm text-zinc-500">{[e.city, e.state].filter(Boolean).join(' - ')}</p>
+                    <p className="truncate text-sm text-ink-faint">{[e.city, e.state].filter(Boolean).join(' - ')}</p>
                   )}
                 </div>
               </Link>
               <button
                 type="button"
                 onClick={() => toggle.mutate({ establishment: e, favorite: false })}
-                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-danger hover:bg-danger-soft"
               >
                 Remover
               </button>

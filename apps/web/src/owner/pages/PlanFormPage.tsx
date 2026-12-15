@@ -149,12 +149,12 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
       />
 
       {locked && plan ? (
-        <div className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
-          <p className="font-semibold text-zinc-900">{formatPrice(plan.priceCents)}/mês</p>
+        <div className="rounded-2xl bg-card p-4 ring-1 ring-line">
+          <p className="font-semibold text-ink">{formatPrice(plan.priceCents)}/mês</p>
           <div className="mt-2">
             <PlanItems items={plan.items} />
           </div>
-          <p className="mt-3 flex items-start gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-soft px-3 py-2 text-sm text-ink-muted">
             <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
             Este plano já tem assinantes, então o preço e os serviços não mudam. Para mudar, crie um plano novo e
             desative este (quem já assina continua com ele).
@@ -176,16 +176,16 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
           />
 
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-zinc-800">Serviços incluídos</legend>
+            <legend className="mb-1.5 text-sm font-medium text-ink">Serviços incluídos</legend>
             {listed.length === 0 ? (
-              <p className="rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
+              <p className="rounded-xl bg-muted px-4 py-3 text-sm text-ink-soft">
                 Você ainda não cadastrou serviços.{' '}
                 <Link to="/painel/servicos" className="font-semibold underline">
                   Ir para Serviços
                 </Link>
               </p>
             ) : (
-              <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+              <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
                 {listed.map((service) => {
                   const item = items.find((i) => i.serviceId === service.id)
                   return (
@@ -195,7 +195,7 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
                         onChange={() => toggleService(service.id)}
                         label={
                           <span>
-                            {service.name} <span className="text-zinc-500">· {formatPrice(service.priceCents)}</span>
+                            {service.name} <span className="text-ink-faint">· {formatPrice(service.priceCents)}</span>
                           </span>
                         }
                       />
@@ -205,8 +205,8 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
                 })}
               </ul>
             )}
-            {fieldErrors.items && <p className="mt-1.5 text-sm text-red-600">{fieldErrors.items}</p>}
-            <p className="mt-1.5 text-sm text-zinc-500">O que o cliente não usar no mês não passa para o mês seguinte.</p>
+            {fieldErrors.items && <p className="mt-1.5 text-sm text-danger">{fieldErrors.items}</p>}
+            <p className="mt-1.5 text-sm text-ink-faint">O que o cliente não usar no mês não passa para o mês seguinte.</p>
           </fieldset>
         </>
       )}
@@ -230,7 +230,7 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
 
 function ItemOptions({ item, onChange }: { item: ItemDraft; onChange: (changes: Partial<ItemDraft>) => void }) {
   return (
-    <div className="space-y-3 bg-zinc-50 px-5 pt-1 pb-4">
+    <div className="space-y-3 bg-soft px-5 pt-1 pb-4">
       <div className="flex gap-2" role="radiogroup" aria-label="Quanto o plano inclui">
         {(
           [
@@ -245,7 +245,7 @@ function ItemOptions({ item, onChange }: { item: ItemDraft; onChange: (changes: 
             aria-checked={item.mode === mode}
             onClick={() => onChange({ mode })}
             className={`h-10 flex-1 rounded-xl text-sm font-semibold ${
-              item.mode === mode ? 'bg-zinc-900 text-white' : 'border border-zinc-300 bg-white text-zinc-900'
+              item.mode === mode ? 'bg-accent text-on-accent' : 'border border-line-strong bg-card text-ink'
             }`}
           >
             {label}
@@ -283,10 +283,10 @@ function ItemOptions({ item, onChange }: { item: ItemDraft; onChange: (changes: 
 }
 
 const SITUATION: Record<string, { label: string; className: string }> = {
-  ACTIVE: { label: 'Em dia', className: 'bg-emerald-50 text-emerald-700' },
-  CANCELING: { label: 'Cancelado', className: 'bg-amber-50 text-amber-800' },
-  PAST_DUE: { label: 'Pagamento pendente', className: 'bg-red-50 text-red-700' },
-  CANCELED: { label: 'Cancelado', className: 'bg-zinc-100 text-zinc-600' },
+  ACTIVE: { label: 'Em dia', className: 'bg-ok-soft text-ok' },
+  CANCELING: { label: 'Cancelado', className: 'bg-warn-soft text-warn' },
+  PAST_DUE: { label: 'Pagamento pendente', className: 'bg-danger-soft text-danger' },
+  CANCELED: { label: 'Cancelado', className: 'bg-muted text-ink-muted' },
 }
 
 /** "04/01" */
@@ -304,27 +304,27 @@ function Subscribers({ planId }: { planId: string }) {
 
   return (
     <section className="mt-8">
-      <h2 className="mb-3 text-lg font-semibold text-zinc-900">Assinantes</h2>
+      <h2 className="mb-3 text-lg font-semibold text-ink">Assinantes</h2>
       {isPending ? (
         <LoadingBlock />
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.subscribers.length === 0 ? (
-        <p className="rounded-2xl bg-white px-5 py-4 text-sm text-zinc-500 ring-1 ring-zinc-200">
+        <p className="rounded-2xl bg-card px-5 py-4 text-sm text-ink-faint ring-1 ring-line">
           Ninguém assina este plano ainda.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-200">
+        <ul className="divide-y divide-line-soft rounded-2xl bg-card ring-1 ring-line">
           {data.subscribers.map((s) => {
             const situation = situationOf(s)
             return (
               <li key={s.id} className="flex items-center gap-3 px-4 py-3">
                 <Avatar name={s.client.name} url={s.client.avatarUrl} size="size-10" textSize="text-base" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-zinc-900">{s.client.name}</p>
-                  {s.client.phone && <p className="truncate text-sm text-zinc-500">{formatPhone(s.client.phone)}</p>}
+                  <p className="truncate font-medium text-ink">{s.client.name}</p>
+                  {s.client.phone && <p className="truncate text-sm text-ink-faint">{formatPhone(s.client.phone)}</p>}
                   {s.status === 'ACTIVE' && s.cancelAtPeriodEnd && (
-                    <p className="text-xs text-amber-800">Vale até {formatShortDay(s.currentPeriodEnd)}</p>
+                    <p className="text-xs text-warn">Vale até {formatShortDay(s.currentPeriodEnd)}</p>
                   )}
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${situation.className}`}>

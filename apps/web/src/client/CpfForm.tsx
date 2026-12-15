@@ -39,7 +39,7 @@ export function CpfForm({ onSaved, submitLabel = 'Salvar CPF' }: CpfFormProps) {
         }}
         error={fieldErrors.cpf}
       />
-      <p className="text-sm text-zinc-500">
+      <p className="text-sm text-ink-faint">
         O CPF é informado uma vez só. Depois, para alterar, fale com o suporte.
       </p>
       <Button type="submit" loading={submitting}>

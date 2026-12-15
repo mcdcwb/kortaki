@@ -51,13 +51,13 @@ function CompleteSignUp() {
   const [open, setOpen] = useState(false)
 
   return (
-    <section className="mb-8 flex items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-      <IdCard className="size-6 shrink-0 text-amber-800" aria-hidden />
-      <p className="min-w-0 flex-1 text-sm font-medium text-amber-900">Complete seu cadastro: adicione seu CPF</p>
+    <section className="mb-8 flex items-center gap-3 rounded-2xl bg-warn-soft p-4 ring-1 ring-warn-line">
+      <IdCard className="size-6 shrink-0 text-warn" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-medium text-warn">Complete seu cadastro: adicione seu CPF</p>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
+        className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
       >
         Adicionar
       </button>
@@ -77,12 +77,12 @@ function ReviewPrompt() {
   const day = formatDayLong(dayInZone(appointment.startsAt, e.timezone))
 
   return (
-    <section className="mb-8 rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+    <section className="mb-8 rounded-2xl bg-card p-4 ring-1 ring-line">
       <div className="flex items-center gap-3">
         <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} size="size-10" />
         <div className="min-w-0">
-          <h2 className="font-semibold text-zinc-900">Como foi seu atendimento na {e.name}?</h2>
-          <p className="text-sm text-zinc-500 first-letter:uppercase">
+          <h2 className="font-semibold text-ink">Como foi seu atendimento na {e.name}?</h2>
+          <p className="text-sm text-ink-faint first-letter:uppercase">
             {appointment.serviceName} com {appointment.professional.name} · {day}
           </p>
         </div>
@@ -96,7 +96,7 @@ function ReviewPrompt() {
             aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'}`}
             className="rounded-lg p-1.5 active:scale-95"
           >
-            <Star className="size-8 fill-white text-zinc-300" aria-hidden />
+            <Star className="size-8 fill-card text-ink-ghost" aria-hidden />
           </button>
         ))}
       </div>
@@ -121,8 +121,8 @@ function NextAppointment() {
   return (
     <section className="mb-8">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold text-zinc-900">Seu próximo horário</h2>
-        <Link to="/agendamentos" className="text-sm font-semibold text-zinc-600 hover:text-zinc-900">
+        <h2 className="text-lg font-semibold text-ink">Seu próximo horário</h2>
+        <Link to="/agendamentos" className="text-sm font-semibold text-ink-muted hover:text-ink">
           Ver todos
         </Link>
       </div>
@@ -142,9 +142,9 @@ function Favorites() {
   return (
     <section className="mb-8">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold text-zinc-900">Favoritos</h2>
+        <h2 className="text-lg font-semibold text-ink">Favoritos</h2>
         {favorites.length > FAVORITES_ON_HOME && (
-          <Link to="/perfil/favoritos" className="text-sm font-semibold text-zinc-600 hover:text-zinc-900">
+          <Link to="/perfil/favoritos" className="text-sm font-semibold text-ink-muted hover:text-ink">
             Ver todos
           </Link>
         )}
@@ -154,8 +154,8 @@ function Favorites() {
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
       ) : favorites.length === 0 ? (
-        <p className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-zinc-500 ring-1 ring-zinc-200">
-          <Heart className="size-5 shrink-0 text-zinc-300" aria-hidden />
+        <p className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-sm text-ink-faint ring-1 ring-line">
+          <Heart className="size-5 shrink-0 text-ink-ghost" aria-hidden />
           Toque no coração de um estabelecimento para salvar aqui
         </p>
       ) : (
@@ -172,16 +172,16 @@ function BookAgain() {
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold text-zinc-900">Agendar novamente</h2>
+      <h2 className="mb-3 text-lg font-semibold text-ink">Agendar novamente</h2>
       {isPending ? (
         <LoadingBlock />
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
       ) : !appointment ? (
-        <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-          <Store className="size-10 text-zinc-300" aria-hidden />
-          <p className="mt-3 font-medium text-zinc-900">Você ainda não agendou</p>
-          <p className="mt-1 text-sm text-zinc-500">Use o link que o estabelecimento te enviou para marcar um horário.</p>
+        <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+          <Store className="size-10 text-ink-ghost" aria-hidden />
+          <p className="mt-3 font-medium text-ink">Você ainda não agendou</p>
+          <p className="mt-1 text-sm text-ink-faint">Use o link que o estabelecimento te enviou para marcar um horário.</p>
         </div>
       ) : (
         <BookAgainCard appointment={appointment} />
@@ -195,30 +195,30 @@ function BookAgainCard({ appointment: a }: { appointment: LastAppointment }) {
   const day = formatDayLong(dayInZone(a.startsAt, e.timezone))
 
   return (
-    <article className="relative rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+    <article className="relative rounded-2xl bg-card p-4 ring-1 ring-line">
       <Link to={`/${e.slug}`} className="flex items-center gap-3 pr-10">
         <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} />
         <div className="min-w-0">
-          <p className="truncate font-medium text-zinc-900">{e.name}</p>
-          <p className="truncate text-sm text-zinc-500">{[e.city, e.state].filter(Boolean).join(' - ')}</p>
+          <p className="truncate font-medium text-ink">{e.name}</p>
+          <p className="truncate text-sm text-ink-faint">{[e.city, e.state].filter(Boolean).join(' - ')}</p>
         </div>
       </Link>
       {/* Outside the link: tapping the heart doesn't open the page */}
       <FavoriteButton establishment={e} className="absolute top-3 right-3" />
 
-      <div className="mt-3 flex items-center gap-3 border-t border-zinc-100 pt-3">
+      <div className="mt-3 flex items-center gap-3 border-t border-line-soft pt-3">
         <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-10" textSize="text-base" />
         <div className="min-w-0">
-          <p className="text-zinc-900">
-            {namesOf(a.services)} <span className="text-zinc-500">com {a.professional.name}</span>
+          <p className="text-ink">
+            {namesOf(a.services)} <span className="text-ink-faint">com {a.professional.name}</span>
           </p>
-          <p className="text-sm text-zinc-500 first-letter:uppercase">{day}</p>
+          <p className="text-sm text-ink-faint first-letter:uppercase">{day}</p>
         </div>
       </div>
 
       <Link
         to={rebookPath(a)}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
+        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-on-accent hover:bg-accent-hover"
       >
         <RotateCcw className="size-4" aria-hidden />
         Agendar novamente
@@ -230,21 +230,21 @@ function BookAgainCard({ appointment: a }: { appointment: LastAppointment }) {
 /** Rows with logo, name, city and the heart (Favoritos). */
 function EstablishmentList({ establishments }: { establishments: FavoriteEstablishment[] }) {
   return (
-    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+    <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
       {establishments.map((e) => (
         <li key={e.slug} className="relative">
-          <Link to={`/${e.slug}`} className="flex items-center gap-4 px-4 py-3 hover:bg-zinc-50">
+          <Link to={`/${e.slug}`} className="flex items-center gap-4 px-4 py-3 hover:bg-soft">
             <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} />
             <div className="min-w-0 flex-1">
               {/* Room on the right for the heart */}
-              <p className="truncate pr-10 font-medium text-zinc-900">{e.name}</p>
+              <p className="truncate pr-10 font-medium text-ink">{e.name}</p>
               <div className="mt-0.5 flex items-center gap-2">
-                <p className="min-w-0 flex-1 truncate text-sm text-zinc-500">
+                <p className="min-w-0 flex-1 truncate text-sm text-ink-faint">
                   {[e.city, e.state].filter(Boolean).join(' - ')}
                 </p>
-                <span className="flex shrink-0 items-center text-sm font-semibold text-zinc-900">
+                <span className="flex shrink-0 items-center text-sm font-semibold text-ink">
                   Agendar
-                  <ChevronRight className="size-5 text-zinc-400" aria-hidden />
+                  <ChevronRight className="size-5 text-ink-subtle" aria-hidden />
                 </span>
               </div>
             </div>

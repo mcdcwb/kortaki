@@ -172,12 +172,12 @@ function ProfessionalForm({ professional, services }: FormProps) {
 
       <fieldset>
         <div className="mb-1.5 flex items-center justify-between">
-          <legend className="text-sm font-medium text-zinc-800">Serviços que faz</legend>
+          <legend className="text-sm font-medium text-ink">Serviços que faz</legend>
           {options.length > 1 && (
             <button
               type="button"
               onClick={toggleAll}
-              className="rounded-lg px-2 py-1 text-sm font-semibold text-zinc-700 hover:bg-zinc-100"
+              className="rounded-lg px-2 py-1 text-sm font-semibold text-ink-soft hover:bg-muted"
             >
               {allChecked ? 'Desmarcar todos' : 'Marcar todos'}
             </button>
@@ -185,7 +185,7 @@ function ProfessionalForm({ professional, services }: FormProps) {
         </div>
 
         {options.length === 0 ? (
-          <p className="rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-ink-soft">
             Você ainda não tem serviços.{' '}
             <Link to="/painel/servicos/novo" className="font-semibold underline">
               Cadastre um serviço
@@ -193,7 +193,7 @@ function ProfessionalForm({ professional, services }: FormProps) {
             e depois volte aqui para marcar.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+          <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
             {options.map((service) => {
               const checked = serviceIds.includes(service.id)
               return (
@@ -204,7 +204,7 @@ function ProfessionalForm({ professional, services }: FormProps) {
                     label={
                       <>
                         {service.name}
-                        {!service.active && <span className="text-zinc-500"> (desativado)</span>}
+                        {!service.active && <span className="text-ink-faint"> (desativado)</span>}
                       </>
                     }
                     detail={formatDuration(service.durationMinutes)}
@@ -214,7 +214,7 @@ function ProfessionalForm({ professional, services }: FormProps) {
             })}
           </ul>
         )}
-        {fieldErrors.serviceIds && <p className="mt-1.5 text-sm text-red-600">{fieldErrors.serviceIds}</p>}
+        {fieldErrors.serviceIds && <p className="mt-1.5 text-sm text-danger">{fieldErrors.serviceIds}</p>}
       </fieldset>
 
       {professional && (

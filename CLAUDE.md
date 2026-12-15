@@ -190,6 +190,13 @@ kortaki/
   - Etiqueta "Agendado pelo estabelecimento" (booked_by_owner); entra no Resumo. Depois: "Enviar
     confirmação no WhatsApp" com a mensagem pronta.
 
+- Modo claro e escuro (web/src/lib/theme.ts): "Automático" (segue o celular, padrão), "Claro" e "Escuro", salvo
+  no aparelho (localStorage "kortaki.theme"). Troca em Perfil e Ajustes ("Aparência") e no sol/lua da tela Entrar.
+  - Script no <head> do index.html aplica o tema antes do primeiro desenho (sem piscar branco), com theme-color e
+    color-scheme (campos nativos, calendário, rolagem). Tela de abertura do Android: cinza neutro fixo (#71717a).
+  - Telas usam só cores com nome de index.css (bg-page, bg-card, text-ink, ring-line, bg-accent, text-ok/danger/
+    warn/plan...). Cor solta da paleta ou hex nas telas faz o teste theme-colors.test.ts falhar.
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

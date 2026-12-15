@@ -93,7 +93,7 @@ function ReviewForm({
         }}
       />
       {(missingRating || fieldErrors.rating) && (
-        <p className="-mt-2 text-center text-sm text-red-600">{fieldErrors.rating ?? 'Toque nas estrelas para dar sua nota'}</p>
+        <p className="-mt-2 text-center text-sm text-danger">{fieldErrors.rating ?? 'Toque nas estrelas para dar sua nota'}</p>
       )}
 
       <TextAreaField
@@ -110,9 +110,9 @@ function ReviewForm({
       />
 
       {review?.reply && (
-        <div className="rounded-xl bg-zinc-50 px-4 py-3">
-          <p className="text-sm font-semibold text-zinc-900">Resposta do estabelecimento</p>
-          <p className="mt-0.5 whitespace-pre-line text-sm text-zinc-700">{review.reply}</p>
+        <div className="rounded-xl bg-soft px-4 py-3">
+          <p className="text-sm font-semibold text-ink">Resposta do estabelecimento</p>
+          <p className="mt-0.5 whitespace-pre-line text-sm text-ink-soft">{review.reply}</p>
         </div>
       )}
 
@@ -126,7 +126,7 @@ function ReviewForm({
           type="button"
           onClick={handleDelete}
           disabled={save.isPending}
-          className="flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+          className="flex h-10 w-full items-center justify-center rounded-xl text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-60"
         >
           Apagar avaliação
         </button>

@@ -21,25 +21,25 @@ export function AddressSection() {
   const saved = user?.address ?? null
 
   return (
-    <section className="mt-6 rounded-2xl bg-white ring-1 ring-zinc-200">
+    <section className="mt-6 rounded-2xl bg-card ring-1 ring-line">
       <h2>
         <button
           type="button"
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
           aria-controls={contentId}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left hover:bg-zinc-50"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left hover:bg-soft"
         >
           <span className="min-w-0">
-            <span className="block font-semibold text-zinc-900">Endereço</span>
+            <span className="block font-semibold text-ink">Endereço</span>
             {!open && (
-              <span className="block truncate text-sm font-normal text-zinc-500">
+              <span className="block truncate text-sm font-normal text-ink-faint">
                 {saved ? addressSummary(saved) : 'Não informado'}
               </span>
             )}
           </span>
           <ChevronDown
-            className={`size-5 shrink-0 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`size-5 shrink-0 text-ink-faint transition-transform ${open ? 'rotate-180' : ''}`}
             aria-hidden
           />
         </button>
@@ -98,7 +98,7 @@ function AddressFormFields() {
             type="button"
             onClick={handleRemove}
             disabled={remove.isPending}
-            className="flex h-12 w-full items-center justify-center rounded-xl text-base font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center rounded-xl text-base font-semibold text-danger hover:bg-danger-soft disabled:opacity-60"
           >
             {remove.isPending ? 'Removendo...' : 'Remover endereço'}
           </button>

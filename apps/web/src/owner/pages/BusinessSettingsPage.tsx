@@ -105,8 +105,8 @@ function useImageField(kind: ImageKind) {
 
 function Spinner() {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-white/60">
-      <div className="size-7 animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900" />
+    <div className="absolute inset-0 flex items-center justify-center bg-card/60">
+      <div className="size-7 animate-spin rounded-full border-4 border-line border-t-zinc-900" />
     </div>
   )
 }
@@ -116,7 +116,7 @@ function ImagesSection({ establishment }: { establishment: Establishment }) {
   const cover = useImageField('cover')
   const error = logo.error ?? cover.error
 
-  const removeButton = 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600'
+  const removeButton = 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-ink-faint hover:bg-muted hover:text-danger'
 
   return (
     <section className="mb-8">
@@ -124,11 +124,11 @@ function ImagesSection({ establishment }: { establishment: Establishment }) {
       {cover.input}
 
       {/* Cover */}
-      <div className="relative aspect-[16/7] overflow-hidden rounded-2xl bg-zinc-200">
+      <div className="relative aspect-[16/7] overflow-hidden rounded-2xl bg-strong">
         {establishment.coverUrl ? (
           <img src={establishment.coverUrl} alt="Foto de capa" className="size-full object-cover" />
         ) : (
-          <div className="flex size-full flex-col items-center justify-center text-zinc-500">
+          <div className="flex size-full flex-col items-center justify-center text-ink-faint">
             <ImageIcon className="size-8" aria-hidden />
             <span className="mt-1 text-sm">Sem foto de capa</span>
           </div>
@@ -138,7 +138,7 @@ function ImagesSection({ establishment }: { establishment: Establishment }) {
           type="button"
           onClick={cover.pick}
           disabled={cover.busy}
-          className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-sm font-semibold text-zinc-900 shadow-sm hover:bg-white"
+          className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1.5 text-sm font-semibold text-ink shadow-sm hover:bg-card"
         >
           <Camera className="size-4" aria-hidden />
           {establishment.coverUrl ? 'Trocar capa' : 'Adicionar capa'}
@@ -148,11 +148,11 @@ function ImagesSection({ establishment }: { establishment: Establishment }) {
       {/* Logo, over the bottom of the cover */}
       <div className="-mt-12 ml-4 flex items-end gap-3">
         <div className="relative">
-          <div className="relative size-24 overflow-hidden rounded-full bg-zinc-100 ring-4 ring-zinc-50">
+          <div className="relative size-24 overflow-hidden rounded-full bg-muted ring-4 ring-page">
             {establishment.logoUrl ? (
               <img src={establishment.logoUrl} alt="Logo" className="size-full object-cover" />
             ) : (
-              <div className="flex size-full items-center justify-center text-3xl font-semibold text-zinc-400">
+              <div className="flex size-full items-center justify-center text-3xl font-semibold text-ink-subtle">
                 {establishment.name.charAt(0).toUpperCase()}
               </div>
             )}
@@ -163,7 +163,7 @@ function ImagesSection({ establishment }: { establishment: Establishment }) {
             onClick={logo.pick}
             disabled={logo.busy}
             aria-label={establishment.logoUrl ? 'Trocar logo' : 'Adicionar logo'}
-            className="absolute right-0 bottom-0 flex size-9 items-center justify-center rounded-full bg-zinc-900 text-white ring-4 ring-zinc-50 hover:bg-zinc-800"
+            className="absolute right-0 bottom-0 flex size-9 items-center justify-center rounded-full bg-accent text-on-accent ring-4 ring-page hover:bg-accent-hover"
           >
             <Camera className="size-4" aria-hidden />
           </button>
@@ -310,11 +310,11 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
           onChange={(e) => set('taxId', formatTaxId(e.target.value))}
           error={fieldErrors.taxId}
         />
-        <p className="mt-1.5 text-sm text-zinc-500">Não aparece na sua página.</p>
+        <p className="mt-1.5 text-sm text-ink-faint">Não aparece na sua página.</p>
       </div>
 
-      <h2 className="pt-4 text-lg font-semibold text-zinc-900">Contatos</h2>
-      <p className="-mt-2 text-sm text-zinc-500">Até {MAX_CONTACTS} números. Eles aparecem na sua página.</p>
+      <h2 className="pt-4 text-lg font-semibold text-ink">Contatos</h2>
+      <p className="-mt-2 text-sm text-ink-faint">Até {MAX_CONTACTS} números. Eles aparecem na sua página.</p>
 
       {contacts.map((contact, i) => (
         <ContactEditor
@@ -327,21 +327,21 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
           typeError={fieldErrors[`contacts.${i}.type`]}
         />
       ))}
-      {fieldErrors.contacts && <p className="text-sm text-red-600">{fieldErrors.contacts}</p>}
+      {fieldErrors.contacts && <p className="text-sm text-danger">{fieldErrors.contacts}</p>}
 
       {contacts.length < MAX_CONTACTS && (
         <button
           type="button"
           onClick={() => setContacts((current) => [...current, emptyContact()])}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-zinc-900 hover:bg-zinc-100"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-ink hover:bg-muted"
         >
           <Plus className="size-4" aria-hidden />
           {contacts.length === 0 ? 'Adicionar número' : 'Adicionar outro número'}
         </button>
       )}
 
-      <h2 className="pt-4 text-lg font-semibold text-zinc-900">Redes sociais</h2>
-      <p className="-mt-2 text-sm text-zinc-500">Opcional. Pode colar o link do perfil ou só o usuário.</p>
+      <h2 className="pt-4 text-lg font-semibold text-ink">Redes sociais</h2>
+      <p className="-mt-2 text-sm text-ink-faint">Opcional. Pode colar o link do perfil ou só o usuário.</p>
 
       <TextField
         label="Instagram"
@@ -386,7 +386,7 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         error={fieldErrors.website}
       />
 
-      <h2 id="endereco" className="scroll-mt-6 pt-4 text-lg font-semibold text-zinc-900">
+      <h2 id="endereco" className="scroll-mt-6 pt-4 text-lg font-semibold text-ink">
         Endereço
       </h2>
       {!isAddressComplete(establishment) && <IncompleteAddressNotice />}
@@ -400,7 +400,7 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         errors={fieldErrors}
       />
 
-      <h2 className="pt-4 text-lg font-semibold text-zinc-900">Link de agendamento</h2>
+      <h2 className="pt-4 text-lg font-semibold text-ink">Link de agendamento</h2>
 
       <div>
         <TextField
@@ -412,11 +412,11 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
           onChange={(e) => set('slug', formatSlug(e.target.value))}
           error={fieldErrors.slug}
         />
-        <p className="mt-1.5 text-sm break-all text-zinc-500">
-          {origin}/<span className="font-medium text-zinc-800">{values.slug}</span>
+        <p className="mt-1.5 text-sm break-all text-ink-faint">
+          {origin}/<span className="font-medium text-ink">{values.slug}</span>
         </p>
         {slugChanged && (
-          <p className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <p className="mt-2 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
             Atenção: depois de salvar, o link antigo ({origin}/{establishment.slug}) para de funcionar.
           </p>
         )}
@@ -447,14 +447,14 @@ function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeErr
   const label = `Número ${index + 1}`
 
   return (
-    <div role="group" aria-label={label} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+    <div role="group" aria-label={label} className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-line">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-zinc-800">{label}</p>
+        <p className="text-sm font-medium text-ink">{label}</p>
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remover ${label.toLowerCase()}`}
-          className="-my-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
+          className="-my-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-ink-faint hover:bg-muted hover:text-danger"
         >
           <Trash2 className="size-4" aria-hidden />
           Remover
@@ -462,7 +462,7 @@ function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeErr
       </div>
 
       {/* Fixo / Celular */}
-      <div role="radiogroup" aria-label={`Tipo do ${label.toLowerCase()}`} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
+      <div role="radiogroup" aria-label={`Tipo do ${label.toLowerCase()}`} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
         {(['LANDLINE', 'MOBILE'] as const).map((type) => (
           <button
             key={type}
@@ -471,14 +471,14 @@ function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeErr
             aria-checked={contact.type === type}
             onClick={() => onChange({ type })}
             className={`h-9 rounded-lg text-sm font-semibold transition ${
-              contact.type === type ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'
+              contact.type === type ? 'bg-card text-ink shadow-sm dark:bg-strong' : 'text-ink-faint hover:text-ink'
             }`}
           >
             {PHONE_TYPE_LABEL[type]}
           </button>
         ))}
       </div>
-      {typeError && <p className="text-sm text-red-600">{typeError}</p>}
+      {typeError && <p className="text-sm text-danger">{typeError}</p>}
 
       <TextField
         label={contact.type === 'MOBILE' ? 'Celular' : 'Telefone fixo'}
@@ -492,7 +492,7 @@ function ContactEditor({ index, contact, onChange, onRemove, phoneError, typeErr
 
       {/* Fixo or celular: WhatsApp Business also works on a landline */}
       <label className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-zinc-800">Também é WhatsApp</span>
+        <span className="text-sm font-medium text-ink">Também é WhatsApp</span>
         <Switch
           checked={contact.whatsapp}
           onChange={(whatsapp) => onChange({ whatsapp })}

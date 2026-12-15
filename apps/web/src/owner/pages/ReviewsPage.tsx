@@ -31,24 +31,24 @@ export function OwnerReviewsPage() {
       ) : error ? (
         <ErrorBlock error={error} onRetry={refetch} />
       ) : !summary || summary.average === null ? (
-        <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-          <Star className="size-10 text-zinc-300" aria-hidden />
-          <p className="mt-3 font-medium text-zinc-900">Nenhuma avaliação ainda</p>
-          <p className="mt-1 text-sm text-zinc-500">
+        <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+          <Star className="size-10 text-ink-ghost" aria-hidden />
+          <p className="mt-3 font-medium text-ink">Nenhuma avaliação ainda</p>
+          <p className="mt-1 text-sm text-ink-faint">
             Depois que você marcar um atendimento como concluído, o cliente pode avaliar.
           </p>
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-zinc-200">
-            <p className="text-4xl font-semibold text-zinc-900">{formatRating(summary.average)}</p>
+          <div className="flex items-center gap-4 rounded-2xl bg-card px-5 py-4 ring-1 ring-line">
+            <p className="text-4xl font-semibold text-ink">{formatRating(summary.average)}</p>
             <div>
               <Stars rating={summary.average} size="size-5" />
-              <p className="mt-0.5 text-sm text-zinc-500">{reviewCountLabel(summary.count)}</p>
+              <p className="mt-0.5 text-sm text-ink-faint">{reviewCountLabel(summary.count)}</p>
             </div>
           </div>
 
-          <div className="mt-4 divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+          <div className="mt-4 divide-y divide-line-soft rounded-2xl bg-card px-5 ring-1 ring-line">
             {reviews.map((review) => (
               <ReviewItem
                 key={review.id}
@@ -80,7 +80,7 @@ function Reply({ review }: { review: OwnerReview }) {
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-300 px-4 text-sm font-semibold text-zinc-900 hover:bg-zinc-50"
+        className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-semibold text-ink hover:bg-soft"
       >
         <MessageSquare className="size-4" aria-hidden />
         Responder
@@ -89,14 +89,14 @@ function Reply({ review }: { review: OwnerReview }) {
   }
 
   return (
-    <div className="mt-3 rounded-xl bg-zinc-50 px-4 py-3">
+    <div className="mt-3 rounded-xl bg-soft px-4 py-3">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-sm font-semibold text-zinc-900">Sua resposta</p>
-        <button type="button" onClick={() => setEditing(true)} className="text-sm font-semibold text-zinc-600 underline">
+        <p className="text-sm font-semibold text-ink">Sua resposta</p>
+        <button type="button" onClick={() => setEditing(true)} className="text-sm font-semibold text-ink-muted underline">
           Editar
         </button>
       </div>
-      <p className="mt-0.5 whitespace-pre-line break-words text-sm text-zinc-700">{review.reply}</p>
+      <p className="mt-0.5 whitespace-pre-line break-words text-sm text-ink-soft">{review.reply}</p>
     </div>
   )
 }

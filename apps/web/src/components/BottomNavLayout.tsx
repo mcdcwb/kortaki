@@ -7,7 +7,7 @@ export type NavTab = { to: string; label: string; icon: LucideIcon }
 /** Page content + fixed menu at the bottom (owner dashboard and client area). */
 export function BottomNavLayout({ tabs, label }: { tabs: NavTab[]; label: string }) {
   return (
-    <div className="min-h-dvh bg-zinc-50">
+    <div className="min-h-dvh bg-page">
       {/* Bottom padding so the content doesn't hide behind the menu */}
       <div className="mx-auto w-full max-w-lg px-5 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))]">
         <Outlet />
@@ -35,7 +35,7 @@ export function WithBottomNav({
   return (
     <>
       {children}
-      <div className="h-[calc(4rem+env(safe-area-inset-bottom))] bg-zinc-50" aria-hidden />
+      <div className="h-[calc(4rem+env(safe-area-inset-bottom))] bg-page" aria-hidden />
       <BottomNav tabs={tabs} label={label} activeTab={activeTab} />
     </>
   )
@@ -53,7 +53,7 @@ export function BottomNav({ tabs, label, activeTab }: BottomNavProps) {
     <nav
       aria-label={label}
       data-bottom-nav
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map(({ to, label, icon: Icon }) => (
@@ -62,7 +62,7 @@ export function BottomNav({ tabs, label, activeTab }: BottomNavProps) {
               to={to}
               className={({ isActive }) =>
                 `flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition ${
-                  isActive || activeTab === to ? 'text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
+                  isActive || activeTab === to ? 'text-ink' : 'text-ink-subtle hover:text-ink-muted'
                 }`
               }
             >

@@ -102,12 +102,12 @@ export function RemindersCard() {
   const canToggle = (state === 'on' || state === 'off') && serverReady
 
   return (
-    <section className="mt-8 rounded-2xl bg-white px-5 py-4 ring-1 ring-zinc-200">
+    <section className="mt-8 rounded-2xl bg-card px-5 py-4 ring-1 ring-line">
       <div className="flex items-center gap-4">
-        <Bell className="size-6 shrink-0 text-zinc-500" aria-hidden />
+        <Bell className="size-6 shrink-0 text-ink-faint" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-zinc-900">Lembretes de agendamento</p>
-          <p className="text-sm text-zinc-500">Avisamos 1 dia antes e 2 horas antes do horário.</p>
+          <p className="font-medium text-ink">Lembretes de agendamento</p>
+          <p className="text-sm text-ink-faint">Avisamos 1 dia antes e 2 horas antes do horário.</p>
         </div>
         {canToggle && (
           <Switch
@@ -131,7 +131,7 @@ export function RemindersCard() {
 }
 
 function StateHint({ state, serverReady }: { state: PushState; serverReady: boolean }) {
-  const box = (text: string) => <p className="mt-3 rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-600">{text}</p>
+  const box = (text: string) => <p className="mt-3 rounded-xl bg-soft px-4 py-3 text-sm text-ink-muted">{text}</p>
 
   switch (state) {
     case 'needs-install':

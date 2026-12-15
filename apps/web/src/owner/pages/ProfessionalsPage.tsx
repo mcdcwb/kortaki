@@ -23,13 +23,13 @@ export function ProfessionalsPage() {
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.professionals.length === 0 ? (
         <EmptyList
-          icon={<Users className="size-10 text-zinc-300" aria-hidden />}
+          icon={<Users className="size-10 text-ink-ghost" aria-hidden />}
           title="Nenhum profissional cadastrado"
           text="Cadastre quem atende e escolha os serviços que cada um faz."
           action={<NewButton to="/painel/equipe/novo" label="Cadastrar profissional" />}
         />
       ) : (
-        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
           {data.professionals.map((professional) => (
             <ProfessionalRow key={professional.id} professional={professional} />
           ))}
@@ -48,17 +48,17 @@ function ProfessionalRow({ professional }: { professional: Professional }) {
         <Avatar name={professional.name} url={professional.avatarUrl} size="size-11" muted={!professional.active} />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className={`truncate font-medium ${professional.active ? 'text-zinc-900' : 'text-zinc-500'}`}>
+            <span className={`truncate font-medium ${professional.active ? 'text-ink' : 'text-ink-faint'}`}>
               {professional.name}
             </span>
             {!professional.active && <InactiveBadge />}
           </div>
-          {professional.phone && <p className="text-sm text-zinc-500">{formatPhone(professional.phone)}</p>}
+          {professional.phone && <p className="text-sm text-ink-faint">{formatPhone(professional.phone)}</p>}
           {services.length > 0 ? (
-            <p className="truncate text-sm text-zinc-600">{services.map((s) => s.name).join(', ')}</p>
+            <p className="truncate text-sm text-ink-muted">{services.map((s) => s.name).join(', ')}</p>
           ) : (
             professional.active && (
-              <p className="flex items-center gap-1 text-sm text-amber-700">
+              <p className="flex items-center gap-1 text-sm text-warn">
                 <AlertCircle className="size-4 shrink-0" aria-hidden />
                 Nenhum serviço marcado
               </p>

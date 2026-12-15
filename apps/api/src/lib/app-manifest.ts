@@ -63,8 +63,11 @@ export function establishmentManifest(establishment: { name: string; slug: strin
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#fafafa',
-    theme_color: '#ffffff',
+    // Splash screen while opening (Android). One color only (the manifest can't follow the
+    // light/dark choice): a neutral gray that doesn't glare in dark mode. The page sets the
+    // right color from the first paint (index.html).
+    background_color: '#71717a',
+    theme_color: '#71717a', // phone's top bar until the page sets its own
     icons: manifestIcons(establishment.logoUrl),
   }
 }

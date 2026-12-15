@@ -49,7 +49,7 @@ export function FavoriteButton({ establishment, variant = 'plain', className = '
     )
   }
 
-  const look = variant === 'light' ? 'size-10 bg-white/90 shadow-sm hover:bg-white' : 'size-10 hover:bg-zinc-100'
+  const look = variant === 'light' ? 'size-10 bg-card/90 shadow-sm hover:bg-card' : 'size-10 hover:bg-muted'
 
   return (
     <span className={`flex flex-col items-end ${className}`}>
@@ -61,7 +61,7 @@ export function FavoriteButton({ establishment, variant = 'plain', className = '
         className={`flex shrink-0 items-center justify-center rounded-full transition ${look}`}
       >
         <Heart
-          className={`size-5 transition ${favorite ? 'fill-red-500 text-red-500' : 'text-zinc-600'}`}
+          className={`size-5 transition ${favorite ? 'fill-danger text-danger' : 'text-ink-muted'}`}
           strokeWidth={2}
           aria-hidden
         />
@@ -69,7 +69,7 @@ export function FavoriteButton({ establishment, variant = 'plain', className = '
       {error && (
         <span
           role="alert"
-          className="mt-1 max-w-56 rounded-lg bg-white px-2 py-1 text-right text-xs text-red-600 shadow-sm"
+          className="mt-1 max-w-56 rounded-lg bg-card px-2 py-1 text-right text-xs text-danger shadow-sm"
         >
           {error}
         </span>

@@ -33,8 +33,8 @@ export function ReviewItem({
       <div className="flex items-center gap-3">
         <Avatar name={review.clientName} url={review.clientAvatarUrl} size="size-10" textSize="text-base" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-zinc-900">{review.clientName}</p>
-          <p className="text-sm text-zinc-500">
+          <p className="truncate font-medium text-ink">{review.clientName}</p>
+          <p className="text-sm text-ink-faint">
             {formatReviewDate(review.createdAt)} · {review.serviceName}
           </p>
         </div>
@@ -42,13 +42,13 @@ export function ReviewItem({
       <div className="mt-2">
         <Stars rating={review.rating} />
       </div>
-      {review.comment && <p className="mt-1.5 whitespace-pre-line break-words text-zinc-700">{review.comment}</p>}
+      {review.comment && <p className="mt-1.5 whitespace-pre-line break-words text-ink-soft">{review.comment}</p>}
 
       {replySlot ??
         (review.reply && (
-          <div className="mt-3 rounded-xl bg-zinc-50 px-4 py-3">
-            <p className="text-sm font-semibold text-zinc-900">Resposta do estabelecimento</p>
-            <p className="mt-0.5 whitespace-pre-line break-words text-sm text-zinc-700">{review.reply}</p>
+          <div className="mt-3 rounded-xl bg-soft px-4 py-3">
+            <p className="text-sm font-semibold text-ink">Resposta do estabelecimento</p>
+            <p className="mt-0.5 whitespace-pre-line break-words text-sm text-ink-soft">{review.reply}</p>
           </div>
         ))}
     </article>

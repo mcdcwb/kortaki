@@ -6,7 +6,7 @@ export function PlanPrice({ cents, covered, className = '' }: { cents: number; c
   if (!covered) return <span className={className}>{formatPrice(cents)}</span>
   return (
     <span className={`inline-flex items-baseline gap-1.5 ${className}`}>
-      <s className="text-sm font-normal text-zinc-400" aria-label={`de ${formatPrice(cents)}`}>
+      <s className="text-sm font-normal text-ink-subtle" aria-label={`de ${formatPrice(cents)}`}>
         {formatPrice(cents)}
       </s>
       <span>{formatPrice(0)}</span>
@@ -17,7 +17,7 @@ export function PlanPrice({ cents, covered, className = '' }: { cents: number; c
 /** "No seu plano · Completo" */
 export function PlanBadge({ planName }: { planName: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+    <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
       <BadgeCheck className="size-3.5 shrink-0" aria-hidden />
       No seu plano · {planName}
     </span>
@@ -29,7 +29,7 @@ export function PlanNote({ plan }: { plan: { planName: string; limitReached: 'mo
   if (!plan) return null
   if (plan.limitReached === null) return <PlanBadge planName={plan.planName} />
   return (
-    <span className="block text-xs leading-snug font-medium text-amber-700">
+    <span className="block text-xs leading-snug font-medium text-warn">
       Limite do plano atingido {plan.limitReached === 'month' ? 'este mês' : 'nesta semana'}
     </span>
   )

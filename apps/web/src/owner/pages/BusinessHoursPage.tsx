@@ -89,11 +89,11 @@ function WeekForm({ initialDays }: { initialDays: BusinessDay[] }) {
         const errorOf = (field: DayField) => fieldErrors[`days.${weekday}.${field}`]
 
         return (
-          <section key={weekday} className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+          <section key={weekday} className="rounded-2xl bg-card p-4 ring-1 ring-line">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-semibold text-zinc-900">{DAY_NAMES[weekday]}</h2>
+              <h2 className="font-semibold text-ink">{DAY_NAMES[weekday]}</h2>
               <div className="flex items-center gap-2">
-                <span className={`text-sm ${day.open ? 'text-zinc-900' : 'text-zinc-500'}`}>
+                <span className={`text-sm ${day.open ? 'text-ink' : 'text-ink-faint'}`}>
                   {day.open ? 'Aberto' : 'Fechado'}
                 </span>
                 <Switch
@@ -123,8 +123,8 @@ function WeekForm({ initialDays }: { initialDays: BusinessDay[] }) {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4">
-                  <span className="text-sm font-medium text-zinc-800">Intervalo (ex.: almoço)</span>
+                <div className="flex items-center justify-between gap-3 border-t border-line-soft pt-4">
+                  <span className="text-sm font-medium text-ink">Intervalo (ex.: almoço)</span>
                   <Switch
                     checked={hasBreak}
                     onChange={(value) => toggleBreak(day, value)}
@@ -155,7 +155,7 @@ function WeekForm({ initialDays }: { initialDays: BusinessDay[] }) {
                   <button
                     type="button"
                     onClick={copyMondayToWeekdays}
-                    className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold text-zinc-700 hover:bg-zinc-100"
+                    className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold text-ink-soft hover:bg-muted"
                   >
                     <Copy className="size-4" aria-hidden />
                     Usar este horário de terça a sexta

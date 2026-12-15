@@ -1,9 +1,9 @@
 import { useId, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 const baseInput =
-  'w-full rounded-xl border bg-white px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:ring-2'
-const okBorder = 'border-zinc-300 focus:border-zinc-900 focus:ring-zinc-200'
-const errorBorder = 'border-red-500 focus:ring-red-200'
+  'w-full rounded-xl border bg-card px-4 text-base text-ink outline-none transition placeholder:text-ink-subtle focus:ring-2'
+const okBorder = 'border-line-strong focus:border-accent focus:ring-line'
+const errorBorder = 'border-danger focus:ring-danger-line'
 
 type FieldFrameProps = {
   id: string
@@ -17,16 +17,16 @@ type FieldFrameProps = {
 function FieldFrame({ id, label, error, hint, className, children }: FieldFrameProps) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-zinc-800">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="mt-1.5 text-sm text-red-600">
+        <p id={`${id}-error`} className="mt-1.5 text-sm text-danger">
           {error}
         </p>
       ) : (
-        hint && <p className="mt-1.5 text-sm text-zinc-500">{hint}</p>
+        hint && <p className="mt-1.5 text-sm text-ink-faint">{hint}</p>
       )}
     </div>
   )

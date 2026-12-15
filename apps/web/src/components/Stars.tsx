@@ -7,7 +7,7 @@ export function Stars({ rating, size = 'size-4' }: { rating: number; size?: stri
       {[1, 2, 3, 4, 5].map((n) => (
         <Star
           key={n}
-          className={`${size} ${n <= Math.round(rating) ? 'fill-amber-400 text-amber-400' : 'fill-zinc-200 text-zinc-200'}`}
+          className={`${size} ${n <= Math.round(rating) ? 'fill-star text-star' : 'fill-strong text-strong'}`}
           aria-hidden
         />
       ))}
@@ -33,13 +33,13 @@ export function StarsInput({ value, onChange }: { value: number; onChange: (rati
             className="rounded-lg p-1.5 active:scale-95"
           >
             <Star
-              className={`size-9 transition-colors ${n <= value ? 'fill-amber-400 text-amber-400' : 'fill-white text-zinc-300'}`}
+              className={`size-9 transition-colors ${n <= value ? 'fill-star text-star' : 'fill-card text-ink-ghost'}`}
               aria-hidden
             />
           </button>
         ))}
       </div>
-      <p className="mt-1 h-5 text-center text-sm font-medium text-zinc-600">{LABELS[value]}</p>
+      <p className="mt-1 h-5 text-center text-sm font-medium text-ink-muted">{LABELS[value]}</p>
     </div>
   )
 }

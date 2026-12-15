@@ -88,9 +88,9 @@ export function AddressFields({ values, onChange, errors }: AddressFieldsProps) 
           aria-busy={looking}
           trailing={
             looking && (
-              <span className="flex items-center gap-2 pr-2 text-sm text-zinc-500" role="status">
+              <span className="flex items-center gap-2 pr-2 text-sm text-ink-faint" role="status">
                 <span
-                  className="size-4 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900"
+                  className="size-4 animate-spin rounded-full border-2 border-line border-t-zinc-900"
                   aria-hidden
                 />
                 Buscando...
@@ -99,7 +99,7 @@ export function AddressFields({ values, onChange, errors }: AddressFieldsProps) 
           }
         />
         {showNote && (
-          <p className="mt-1.5 text-sm text-amber-700" role="status">
+          <p className="mt-1.5 text-sm text-warn" role="status">
             {cepNote === 'not-found'
               ? 'CEP não encontrado. Preencha o endereço abaixo.'
               : 'Não foi possível buscar o CEP agora. Preencha o endereço abaixo.'}

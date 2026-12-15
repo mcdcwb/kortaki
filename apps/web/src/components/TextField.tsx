@@ -13,7 +13,7 @@ export function TextField({ label, error, trailing, className, ...inputProps }: 
 
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-zinc-800">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </label>
       <div className="relative">
@@ -21,17 +21,17 @@ export function TextField({ label, error, trailing, className, ...inputProps }: 
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          className={`h-12 w-full rounded-xl border bg-white px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:ring-2 ${
+          className={`h-12 w-full rounded-xl border bg-card px-4 text-base text-ink outline-none transition placeholder:text-ink-subtle focus:ring-2 ${
             error
-              ? 'border-red-500 focus:ring-red-200'
-              : 'border-zinc-300 focus:border-zinc-900 focus:ring-zinc-200'
+              ? 'border-danger focus:ring-danger-line'
+              : 'border-line-strong focus:border-accent focus:ring-line'
           } ${trailing ? 'pr-24' : ''}`}
           {...inputProps}
         />
         {trailing && <div className="absolute inset-y-0 right-0 flex items-center pr-2">{trailing}</div>}
       </div>
       {error && (
-        <p id={errorId} className="mt-1.5 text-sm text-red-600">
+        <p id={errorId} className="mt-1.5 text-sm text-danger">
           {error}
         </p>
       )}
@@ -52,7 +52,7 @@ export function PasswordField(props: PasswordFieldProps) {
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100"
+          className="rounded-lg px-3 py-2 text-sm font-medium text-ink-muted hover:bg-muted"
           aria-pressed={visible}
         >
           {visible ? 'Ocultar' : 'Mostrar'}

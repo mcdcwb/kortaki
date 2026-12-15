@@ -16,6 +16,7 @@ import { useChangeEmail, useChangePassword, useRemoveAvatar, useUpdateProfile, u
 import { AddressSection } from '../AddressSection'
 import { ClientHeader } from '../ClientHeader'
 import { CpfSheet } from '../CpfForm'
+import { AppearanceRow } from '../../components/Appearance'
 import { RestoreDemoButton } from '../../components/RestoreDemoButton'
 
 export function ProfilePage() {
@@ -49,19 +50,19 @@ export function ProfilePage() {
         <FormAlert message={formError} />
 
         {/* Name and CPF: locked (the API refuses changes too) */}
-        <div className="space-y-3 rounded-2xl bg-zinc-100/70 p-4">
+        <div className="space-y-3 rounded-2xl bg-muted/70 p-4">
           <LockedField label="Nome" value={user?.name ?? ''} />
           {user?.cpfMasked ? (
             <LockedField label="CPF" value={user.cpfMasked} />
           ) : (
             <div>
-              <p className="mb-1.5 text-sm font-medium text-zinc-800">CPF</p>
+              <p className="mb-1.5 text-sm font-medium text-ink">CPF</p>
               <Button type="button" variant="secondary" onClick={() => setAddingCpf(true)}>
                 Adicionar CPF
               </Button>
             </div>
           )}
-          <p className="flex items-start gap-1.5 text-sm text-zinc-600">
+          <p className="flex items-start gap-1.5 text-sm text-ink-muted">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
             {CPF_LOCKED}
           </p>
@@ -98,21 +99,23 @@ export function ProfilePage() {
 
       <Link
         to="/perfil/planos"
-        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-white px-5 py-4 font-medium text-zinc-900 ring-1 ring-zinc-200 hover:bg-zinc-50"
+        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-card px-5 py-4 font-medium text-ink ring-1 ring-line hover:bg-soft"
       >
-        <Repeat className="size-6 text-zinc-500" aria-hidden />
+        <Repeat className="size-6 text-ink-faint" aria-hidden />
         <span className="flex-1">Meus planos</span>
-        <ChevronRight className="size-5 text-zinc-400" aria-hidden />
+        <ChevronRight className="size-5 text-ink-subtle" aria-hidden />
       </Link>
 
       <Link
         to="/perfil/favoritos"
-        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-white px-5 py-4 font-medium text-zinc-900 ring-1 ring-zinc-200 hover:bg-zinc-50"
+        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-card px-5 py-4 font-medium text-ink ring-1 ring-line hover:bg-soft"
       >
-        <Heart className="size-6 text-zinc-500" aria-hidden />
+        <Heart className="size-6 text-ink-faint" aria-hidden />
         <span className="flex-1">Favoritos</span>
-        <ChevronRight className="size-5 text-zinc-400" aria-hidden />
+        <ChevronRight className="size-5 text-ink-subtle" aria-hidden />
       </Link>
+
+      <AppearanceRow className="mt-3" />
 
       <RestoreDemoButton className="mt-3" />
 
@@ -120,7 +123,7 @@ export function ProfilePage() {
         type="button"
         onClick={handleLogout}
         disabled={leaving}
-        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-white px-5 py-4 text-left font-medium text-red-600 ring-1 ring-zinc-200 hover:bg-red-50"
+        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-card px-5 py-4 text-left font-medium text-danger ring-1 ring-line hover:bg-danger-soft"
       >
         <LogOut className="size-6" aria-hidden />
         {leaving ? 'Saindo...' : 'Sair'}
@@ -150,8 +153,8 @@ function ProfilePhoto() {
 function LockedField({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="mb-1.5 text-sm font-medium text-zinc-800">{label}</p>
-      <p className="flex h-12 items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-4 text-base text-zinc-500">
+      <p className="mb-1.5 text-sm font-medium text-ink">{label}</p>
+      <p className="flex h-12 items-center justify-between gap-3 rounded-xl border border-line bg-soft px-4 text-base text-ink-faint">
         <span className="truncate">{value}</span>
         <Lock className="size-4 shrink-0" aria-label="Bloqueado" />
       </p>
@@ -161,7 +164,7 @@ function LockedField({ label, value }: { label: string; value: string }) {
 
 // ─── Email and password ──────────────────────────────────
 
-const cardClass = 'mt-6 rounded-2xl bg-white p-5 ring-1 ring-zinc-200'
+const cardClass = 'mt-6 rounded-2xl bg-card p-5 ring-1 ring-line'
 
 /** "Trocar email" and "Trocar senha": both ask for the current password. */
 function EmailAndPassword() {
@@ -172,9 +175,9 @@ function EmailAndPassword() {
   if (isDemoAccount(user?.email)) {
     return (
       <section className={cardClass}>
-        <h2 className="font-semibold text-zinc-900">Email e senha</h2>
-        <p className="mt-1 text-sm text-zinc-600">{user?.email}</p>
-        <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <h2 className="font-semibold text-ink">Email e senha</h2>
+        <p className="mt-1 text-sm text-ink-muted">{user?.email}</p>
+        <p className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
           Esta é a conta de demonstração: o email e a senha não podem ser trocados.
         </p>
       </section>
@@ -188,12 +191,12 @@ function EmailAndPassword() {
 
   return (
     <section className={cardClass}>
-      <h2 className="font-semibold text-zinc-900">Email e senha</h2>
+      <h2 className="font-semibold text-ink">Email e senha</h2>
 
       <div className="mt-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-zinc-500">Email</p>
-          <p className="truncate font-medium text-zinc-900">{user?.email}</p>
+          <p className="text-sm text-ink-faint">Email</p>
+          <p className="truncate font-medium text-ink">{user?.email}</p>
         </div>
         {open !== 'email' && (
           <button type="button" onClick={() => setOpen('email')} className={linkButtonClass}>
@@ -204,10 +207,10 @@ function EmailAndPassword() {
       {open === 'email' && <ChangeEmailForm onDone={() => done('email')} onCancel={() => setOpen(null)} />}
       {savedAt?.what === 'email' && <SavedMessage savedAt={savedAt.at} />}
 
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-line-soft pt-4">
         <div>
-          <p className="text-sm text-zinc-500">Senha</p>
-          <p className="font-medium tracking-widest text-zinc-900" aria-label="Senha escondida">
+          <p className="text-sm text-ink-faint">Senha</p>
+          <p className="font-medium tracking-widest text-ink" aria-label="Senha escondida">
             ••••••••
           </p>
         </div>
@@ -223,7 +226,7 @@ function EmailAndPassword() {
   )
 }
 
-const linkButtonClass = 'shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-zinc-900 hover:bg-zinc-100'
+const linkButtonClass = 'shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-ink hover:bg-muted'
 
 type SubFormProps = { onDone: () => void; onCancel: () => void }
 

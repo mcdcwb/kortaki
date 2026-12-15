@@ -208,12 +208,12 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
               error={phoneDigits.length >= 10 && !isMobile(phoneDigits) ? 'Celular inválido. Informe DDD + 9 números' : undefined}
             />
             {!picked && list.length > 0 && search.trim().length >= 2 && (
-              <ul className="overflow-hidden rounded-xl ring-1 ring-zinc-200" aria-label="Clientes que já agendaram">
+              <ul className="overflow-hidden rounded-xl ring-1 ring-line" aria-label="Clientes que já agendaram">
                 {list.map((s) => (
-                  <li key={s.id} className="border-b border-zinc-100 last:border-b-0">
-                    <button type="button" onClick={() => pick(s)} className="w-full px-4 py-2.5 text-left hover:bg-zinc-50">
-                      <span className="block font-medium text-zinc-900">{s.name}</span>
-                      <span className="block text-sm text-zinc-500">
+                  <li key={s.id} className="border-b border-line-soft last:border-b-0">
+                    <button type="button" onClick={() => pick(s)} className="w-full px-4 py-2.5 text-left hover:bg-soft">
+                      <span className="block font-medium text-ink">{s.name}</span>
+                      <span className="block text-sm text-ink-faint">
                         {s.phone ? formatPhone(s.phone) : 'Sem celular'}
                         {s.hasAccount && ' · Tem conta no Kortakí'}
                       </span>
@@ -223,7 +223,7 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
               </ul>
             )}
             {account && (
-              <p className="flex items-center gap-1.5 text-sm text-emerald-700">
+              <p className="flex items-center gap-1.5 text-sm text-ok">
                 <UserCheck className="size-4" aria-hidden />
                 Tem conta no Kortakí: o agendamento aparece no app dele.
               </p>
@@ -232,7 +232,7 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
         </Step>
 
         <Step number={2} title="Serviços" detail={`Até ${MAX_SERVICES_PER_BOOKING}`}>
-          <ul className="-mx-4 divide-y divide-zinc-100">
+          <ul className="-mx-4 divide-y divide-line-soft">
             {services.map((s) => {
               const checked = serviceIds.includes(s.id)
               const full = !checked && serviceIds.length >= MAX_SERVICES_PER_BOOKING
@@ -248,13 +248,13 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
               )
             })}
           </ul>
-          {chosen.length > 1 && <p className="mt-2 text-sm text-zinc-600">Duração total: {formatDuration(duration)}</p>}
+          {chosen.length > 1 && <p className="mt-2 text-sm text-ink-muted">Duração total: {formatDuration(duration)}</p>}
         </Step>
 
         {chosen.length > 0 && (
           <Step number={3} title="Profissional">
             {able.length === 0 ? (
-              <p className="text-sm text-zinc-600">Nenhum profissional faz todos os serviços escolhidos.</p>
+              <p className="text-sm text-ink-muted">Nenhum profissional faz todos os serviços escolhidos.</p>
             ) : (
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Profissional">
                 <Chip
@@ -285,7 +285,7 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
 
         {professionalReady && chosen.length > 0 && (
           <Step number={4} title="Dia e horário">
-            <label className="block text-sm font-medium text-zinc-700">
+            <label className="block text-sm font-medium text-ink-soft">
               Dia
               <input
                 type="date"
@@ -296,15 +296,15 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
                   if (e.target.value) setDay(e.target.value)
                   pickTime(null)
                 }}
-                className="mt-1 block h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base text-zinc-900"
+                className="mt-1 block h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-base text-ink"
               />
             </label>
-            <p className="mt-1 text-sm text-zinc-500 first-letter:uppercase">{formatDayLong(day)}</p>
+            <p className="mt-1 text-sm text-ink-faint first-letter:uppercase">{formatDayLong(day)}</p>
 
             <div className="mt-4">
               {!custom &&
                 (freeTimes.isPending ? (
-                  <p className="text-sm text-zinc-500">Carregando horários...</p>
+                  <p className="text-sm text-ink-faint">Carregando horários...</p>
                 ) : freeTimes.data && freeTimes.data.times.length > 0 ? (
                   <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Horários livres">
                     {freeTimes.data.times.map((t) => (
@@ -314,10 +314,10 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-zinc-600">Nenhum horário livre neste dia.</p>
+                  <p className="text-sm text-ink-muted">Nenhum horário livre neste dia.</p>
                 ))}
 
-              <label className="mt-4 flex items-center gap-2 text-sm font-medium text-zinc-800">
+              <label className="mt-4 flex items-center gap-2 text-sm font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={custom}
@@ -325,7 +325,7 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
                     setCustom(e.target.checked)
                     pickTime(null)
                   }}
-                  className="size-5 accent-zinc-900"
+                  className="size-5 accent-accent"
                 />
                 Outro horário (encaixe)
               </label>
@@ -340,7 +340,7 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
                       setAssigned(null)
                     }}
                   />
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-ink-faint">
                     {professional
                       ? `Pode ser fora do expediente, desde que não fique por cima de outro agendamento de ${professional.name}.`
                       : 'Pode ser fora do expediente. O app escolhe um profissional que não tenha nada nesse horário.'}
@@ -366,7 +366,7 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
             <dl className="space-y-2 text-sm">
               <Row label="Cliente">
                 {name.trim()} · {formatPhone(phoneDigits)}
-                {!account && <span className="block text-xs text-zinc-500">Sem conta no Kortakí</span>}
+                {!account && <span className="block text-xs text-ink-faint">Sem conta no Kortakí</span>}
               </Row>
               <Row label="Serviços">
                 <ul>
@@ -375,8 +375,8 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
                       <span>{s.name}</span>
                       {planOf(s.id) ? (
                         <span className="text-right">
-                          <span className="text-zinc-400 line-through">{formatPrice(s.priceCents)}</span> R$ 0,00
-                          <span className="block text-xs text-emerald-700">No plano · {planOf(s.id)}</span>
+                          <span className="text-ink-subtle line-through">{formatPrice(s.priceCents)}</span> R$ 0,00
+                          <span className="block text-xs text-ok">No plano · {planOf(s.id)}</span>
                         </span>
                       ) : (
                         <span>{formatPrice(s.priceCents)}</span>
@@ -388,10 +388,10 @@ function BookingForm({ services, professionals, startDay, startProfessional, tod
               <Row label="Profissional">{nameOf(finalProfessionalId)}</Row>
               <Row label="Horário">
                 <span className="first-letter:uppercase">{formatDayLong(day)}</span>, às {finalTime}
-                {custom && <span className="block text-xs text-zinc-500">Encaixe · {formatDuration(duration)}</span>}
+                {custom && <span className="block text-xs text-ink-faint">Encaixe · {formatDuration(duration)}</span>}
               </Row>
               <Row label="Valor">
-                <span className="font-semibold text-zinc-900">{formatPrice(totalCents)}</span>
+                <span className="font-semibold text-ink">{formatPrice(totalCents)}</span>
               </Row>
             </dl>
 
@@ -424,17 +424,17 @@ function FreeProfessionals({
   nameOf: (id: string) => string
   onSelect: (id: string) => void
 }) {
-  if (loading) return <p className="mt-4 text-sm text-zinc-500">Procurando profissional livre...</p>
+  if (loading) return <p className="mt-4 text-sm text-ink-faint">Procurando profissional livre...</p>
   if (free.length === 0) {
     return (
-      <p className="mt-4 text-sm font-medium text-red-700" role="alert">
+      <p className="mt-4 text-sm font-medium text-danger" role="alert">
         Nenhum profissional livre nesse horário
       </p>
     )
   }
   return (
     <div className="mt-4">
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-ink-muted">
         {free.length > 1 ? 'Livres' : 'Livre'}: {free.map(nameOf).join(', ')}
       </p>
       {free.length > 1 && (
@@ -452,13 +452,13 @@ function FreeProfessionals({
 
 function Step({ number, title, detail, children }: { number: number; title: string; detail?: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold text-zinc-900">
-        <span className="flex size-6 items-center justify-center rounded-full bg-zinc-900 text-xs text-white" aria-hidden>
+    <section className="rounded-2xl bg-card p-4 ring-1 ring-line">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-ink">
+        <span className="flex size-6 items-center justify-center rounded-full bg-accent text-xs text-on-accent" aria-hidden>
           {number}
         </span>
         {title}
-        {detail && <span className="text-sm font-normal text-zinc-500">· {detail}</span>}
+        {detail && <span className="text-sm font-normal text-ink-faint">· {detail}</span>}
       </h2>
       {children}
     </section>
@@ -473,7 +473,7 @@ function Chip({ selected, onClick, block, children }: { selected: boolean; onCli
       aria-checked={selected}
       onClick={onClick}
       className={`h-11 rounded-xl px-4 text-sm font-semibold ring-1 ${block ? 'w-full px-0' : ''} ${
-        selected ? 'bg-zinc-900 text-white ring-zinc-900' : 'bg-white text-zinc-900 ring-zinc-200 hover:ring-zinc-900'
+        selected ? 'bg-accent text-on-accent ring-accent' : 'bg-card text-ink ring-line hover:ring-accent'
       }`}
     >
       {children}
@@ -484,8 +484,8 @@ function Chip({ selected, onClick, block, children }: { selected: boolean; onCli
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <dt className="w-24 shrink-0 text-zinc-500">{label}</dt>
-      <dd className="min-w-0 flex-1 text-zinc-900">{children}</dd>
+      <dt className="w-24 shrink-0 text-ink-faint">{label}</dt>
+      <dd className="min-w-0 flex-1 text-ink">{children}</dd>
     </div>
   )
 }
@@ -507,15 +507,15 @@ function Created({ result }: { result: OwnerBookingResult }) {
 
   return (
     <div className="flex flex-col items-center pt-8 text-center">
-      <CalendarCheck className="size-12 text-emerald-600" aria-hidden />
-      <h1 className="mt-4 text-2xl font-semibold text-zinc-900">Agendamento criado</h1>
-      <p className="mt-2 text-zinc-600">
+      <CalendarCheck className="size-12 text-ok" aria-hidden />
+      <h1 className="mt-4 text-2xl font-semibold text-ink">Agendamento criado</h1>
+      <p className="mt-2 text-ink-muted">
         {a.client.name} · <span className="first-letter:uppercase">{formatDayLong(day)}</span>, às{' '}
         {timeInZone(a.startsAt, e.timezone)} com {a.professional.name}
       </p>
-      <p className="mt-1 text-sm text-zinc-500">A pagar no local: {formatPrice(a.payAtPlaceCents)}</p>
+      <p className="mt-1 text-sm text-ink-faint">A pagar no local: {formatPrice(a.payAtPlaceCents)}</p>
       {result.professionalChanged && (
-        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="mt-3 rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">
           O profissional escolhido foi ocupado nesse meio tempo. Quem vai atender é {a.professional.name}.
         </p>
       )}
@@ -526,7 +526,7 @@ function Created({ result }: { result: OwnerBookingResult }) {
             href={whatsappConfirmationLink(a.client.phone, message)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-semibold text-white hover:bg-emerald-700"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ok-solid font-semibold text-white hover:bg-ok-solid-hover"
           >
             <BrandIcon brand="whatsapp" className="size-5" />
             Enviar confirmação no WhatsApp
@@ -534,7 +534,7 @@ function Created({ result }: { result: OwnerBookingResult }) {
         )}
         <Link
           to={`/painel/agenda${day !== todayHere() ? `?dia=${day}` : ''}`}
-          className="flex h-12 w-full items-center justify-center rounded-xl bg-white font-semibold text-zinc-900 ring-1 ring-zinc-300 hover:bg-zinc-50"
+          className="flex h-12 w-full items-center justify-center rounded-xl bg-card font-semibold text-ink ring-1 ring-line-strong hover:bg-soft"
         >
           Voltar para a agenda
         </Link>

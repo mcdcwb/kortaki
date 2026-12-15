@@ -24,13 +24,13 @@ export function ServicesPage() {
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.services.length === 0 ? (
         <EmptyList
-          icon={<Scissors className="size-10 text-zinc-300" aria-hidden />}
+          icon={<Scissors className="size-10 text-ink-ghost" aria-hidden />}
           title="Nenhum serviço cadastrado"
           text="Cadastre o que você oferece, com preço e duração."
           action={<NewButton to="/painel/servicos/novo" label="Cadastrar serviço" />}
         />
       ) : (
-        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
           {data.services.map((service) => (
             <ServiceRow key={service.id} service={service} />
           ))}
@@ -46,23 +46,23 @@ function ServiceRow({ service }: { service: Service }) {
   return (
     <ListRow to={`/painel/servicos/${service.id}`}>
       <div className="flex items-center gap-2">
-        <span className={`truncate font-medium ${service.active ? 'text-zinc-900' : 'text-zinc-500'}`}>
+        <span className={`truncate font-medium ${service.active ? 'text-ink' : 'text-ink-faint'}`}>
           {service.name}
         </span>
         {!service.active && <InactiveBadge />}
       </div>
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-ink-muted">
         {formatDuration(service.durationMinutes)} · {formatPrice(service.priceCents)}
       </p>
       {service.active &&
         (count === 0 ? (
           // Without a professional, clients can't book this service
-          <p className="mt-1 flex items-center gap-1 text-sm text-amber-700">
+          <p className="mt-1 flex items-center gap-1 text-sm text-warn">
             <AlertCircle className="size-4 shrink-0" aria-hidden />
             Nenhum profissional faz este serviço
           </p>
         ) : (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-ink-faint">
             {count} {count === 1 ? 'profissional' : 'profissionais'}
           </p>
         ))}

@@ -38,7 +38,7 @@ export function ContactInfo({ establishment: e }: { establishment: Establishment
   if (!hasAddress && !e.contacts.length && !hasSocial) return null
 
   return (
-    <div className="mt-4 space-y-4 text-sm text-zinc-700">
+    <div className="mt-4 space-y-4 text-sm text-ink-soft">
       {hasAddress && <AddressButton establishment={e} onDemoTap={onDemoTap} />}
       {e.contacts.length > 0 && (
         <div className="space-y-2">
@@ -47,7 +47,7 @@ export function ContactInfo({ establishment: e }: { establishment: Establishment
           ))}
         </div>
       )}
-      <p role="status" className={demoNotice ? 'rounded-xl bg-amber-50 px-3 py-2 text-amber-900' : 'sr-only'}>
+      <p role="status" className={demoNotice ? 'rounded-xl bg-warn-soft px-3 py-2 text-warn' : 'sr-only'}>
         {demoNotice ? DEMO_CONTACT_NOTICE : ''}
       </p>
       {hasSocial && <SocialRow links={e} name={e.name} />}
@@ -86,14 +86,14 @@ function AddressButton({ establishment: e, onDemoTap }: { establishment: Establi
       <button
         type="button"
         onClick={handleClick}
-        className="-mx-2 flex w-[calc(100%+1rem)] gap-2 rounded-xl px-2 py-1 text-left hover:bg-zinc-100"
+        className="-mx-2 flex w-[calc(100%+1rem)] gap-2 rounded-xl px-2 py-1 text-left hover:bg-muted"
       >
-        <MapPin className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
+        <MapPin className="mt-0.5 size-4 shrink-0 text-ink-subtle" aria-hidden />
         <span className="min-w-0 flex-1">
           {/* "Rua X, 123 - Sala 2, Bairro, Cidade - UF", and the CEP on its own line */}
           <span className="block">{line}</span>
           {e.zipCode && <span className="block">CEP {formatZipCode(e.zipCode)}</span>}
-          <span className="mt-0.5 block font-semibold text-zinc-900">Como chegar</span>
+          <span className="mt-0.5 block font-semibold text-ink">Como chegar</span>
         </span>
       </button>
 
@@ -103,21 +103,21 @@ function AddressButton({ establishment: e, onDemoTap }: { establishment: Establi
             href={mapLinks.googleMaps(query)}
             external
             onClick={() => setOpen(false)}
-            icon={<MapPin className="size-5 text-zinc-700" aria-hidden />}
+            icon={<MapPin className="size-5 text-ink-soft" aria-hidden />}
             label="Google Maps"
           />
           <SheetOption
             href={mapLinks.waze(query)}
             external
             onClick={() => setOpen(false)}
-            icon={<Navigation className="size-5 text-zinc-700" aria-hidden />}
+            icon={<Navigation className="size-5 text-ink-soft" aria-hidden />}
             label="Waze"
           />
           <SheetOption
             href={mapLinks.appleMaps(query)}
             external
             onClick={() => setOpen(false)}
-            icon={<MapPin className="size-5 text-zinc-700" aria-hidden />}
+            icon={<MapPin className="size-5 text-ink-soft" aria-hidden />}
             label="Apple Maps"
           />
         </div>
@@ -137,15 +137,15 @@ function ContactButton({ contact, onDemoTap }: { contact: Contact; onDemoTap?: (
       <button
         type="button"
         onClick={() => (onDemoTap ? onDemoTap() : setOpen(true))}
-        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-zinc-100"
+        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-muted"
       >
         {contact.whatsapp ? (
           <BrandIcon brand="whatsapp" className="size-4 shrink-0" colored />
         ) : (
-          <Phone className="size-4 shrink-0 text-zinc-400" aria-hidden />
+          <Phone className="size-4 shrink-0 text-ink-subtle" aria-hidden />
         )}
-        <span className="font-medium text-zinc-900">{number}</span>
-        <span className="text-zinc-500">
+        <span className="font-medium text-ink">{number}</span>
+        <span className="text-ink-faint">
           {PHONE_TYPE_LABEL[contact.type]}
           {contact.whatsapp && ' · WhatsApp'}
         </span>
@@ -156,7 +156,7 @@ function ContactButton({ contact, onDemoTap }: { contact: Contact; onDemoTap?: (
           <SheetOption
             href={callLink(contact.phone)}
             onClick={() => setOpen(false)}
-            icon={<Phone className="size-5 text-zinc-700" aria-hidden />}
+            icon={<Phone className="size-5 text-ink-soft" aria-hidden />}
             label="Ligar para o estabelecimento"
           />
           {contact.whatsapp && (
@@ -194,7 +194,7 @@ function SocialRow({ links, name }: { links: SocialLinks; name: string }) {
             rel="noopener noreferrer"
             aria-label={`${item.label} de ${name}`}
             title={item.label}
-            className="flex size-10 items-center justify-center rounded-full bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100 hover:text-zinc-900"
+            className="flex size-10 items-center justify-center rounded-full bg-card text-ink-soft ring-1 ring-line hover:bg-muted hover:text-ink"
           >
             {item.icon}
           </a>

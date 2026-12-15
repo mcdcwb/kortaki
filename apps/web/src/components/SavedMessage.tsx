@@ -13,7 +13,7 @@ export function SavedMessage({ savedAt }: { savedAt: number | null }) {
   }, [savedAt])
 
   return (
-    <p role="status" className="flex h-6 items-center justify-center gap-1.5 text-sm font-medium text-emerald-700">
+    <p role="status" className="flex h-6 items-center justify-center gap-1.5 text-sm font-medium text-ok">
       {visible && (
         <>
           <Check className="size-4" aria-hidden />

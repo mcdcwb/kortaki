@@ -31,7 +31,7 @@ function useHighlightFromAddress(ready: boolean) {
 
   return (id: string) =>
     `scroll-mt-6 rounded-2xl transition-shadow duration-500 ${
-      highlighted === anchorOf(id) ? 'ring-2 ring-zinc-900 ring-offset-2 ring-offset-zinc-50' : ''
+      highlighted === anchorOf(id) ? 'ring-2 ring-accent ring-offset-2 ring-offset-zinc-50' : ''
     }`
 }
 
@@ -50,12 +50,12 @@ export function AppointmentsPage() {
       ) : (
         <div className="space-y-8">
           <section>
-            <h2 className="mb-3 text-lg font-semibold text-zinc-900">Próximos</h2>
+            <h2 className="mb-3 text-lg font-semibold text-ink">Próximos</h2>
             {data.upcoming.length === 0 ? (
-              <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-                <CalendarDays className="size-10 text-zinc-300" aria-hidden />
-                <p className="mt-3 font-medium text-zinc-900">Nenhum horário marcado</p>
-                <p className="mt-1 text-sm text-zinc-500">Seus próximos agendamentos aparecem aqui.</p>
+              <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+                <CalendarDays className="size-10 text-ink-ghost" aria-hidden />
+                <p className="mt-3 font-medium text-ink">Nenhum horário marcado</p>
+                <p className="mt-1 text-sm text-ink-faint">Seus próximos agendamentos aparecem aqui.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -92,20 +92,20 @@ function HistorySection({ past, highlightClass }: { past: ClientAppointment[]; h
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
           aria-controls={listId}
-          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1 text-lg font-semibold text-zinc-900 hover:bg-zinc-100"
+          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1 text-lg font-semibold text-ink hover:bg-muted"
         >
           Histórico ({past.length})
           <ChevronDown
-            className={`size-5 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`size-5 text-ink-faint transition-transform ${open ? 'rotate-180' : ''}`}
             aria-hidden
           />
         </button>
       </h2>
       <div id={listId} hidden={!open}>
         {past.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-            <History className="size-10 text-zinc-300" aria-hidden />
-            <p className="mt-3 text-sm text-zinc-500">Seus agendamentos concluídos e cancelados aparecerão aqui.</p>
+          <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+            <History className="size-10 text-ink-ghost" aria-hidden />
+            <p className="mt-3 text-sm text-ink-faint">Seus agendamentos concluídos e cancelados aparecerão aqui.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -131,12 +131,12 @@ function CancelledNotice({ onClose }: { onClose: () => void }) {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[calc(100%-2.5rem)] max-w-md items-start gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg"
+      className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[calc(100%-2.5rem)] max-w-md items-start gap-3 rounded-2xl bg-accent px-4 py-3 text-sm text-on-accent shadow-lg"
     >
       <p className="flex-1">
         <span className="font-semibold">Agendamento cancelado.</span> Lembre de apagar o evento da sua agenda.
       </p>
-      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-m-1 rounded-full p-1 hover:bg-white/10">
+      <button type="button" onClick={onClose} aria-label="Fechar aviso" className="-m-1 rounded-full p-1 hover:bg-card/10">
         <X className="size-4" aria-hidden />
       </button>
     </div>
@@ -166,7 +166,7 @@ function UpcomingCard({ appointment, onCancelled }: { appointment: ClientAppoint
         appointment={appointment}
         actions={
           started ? (
-            <p className="flex h-10 flex-1 items-center text-sm font-medium text-emerald-700">Acontecendo agora</p>
+            <p className="flex h-10 flex-1 items-center text-sm font-medium text-ok">Acontecendo agora</p>
           ) : (
             <>
               {appointment.calendarPath && (
@@ -186,7 +186,7 @@ function UpcomingCard({ appointment, onCancelled }: { appointment: ClientAppoint
                 type="button"
                 onClick={handleCancel}
                 disabled={cancel.isPending}
-                className="flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-300 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+                className="flex h-10 flex-1 items-center justify-center rounded-xl border border-line-strong text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-60"
               >
                 {cancel.isPending ? 'Cancelando...' : 'Cancelar'}
               </button>
@@ -222,7 +222,7 @@ function PastCard({ appointment }: { appointment: ClientAppointment }) {
               onClick={() => setReviewing(true)}
               disabled={!canReview}
               aria-label={canReview ? `Sua nota: ${review.rating} de 5. Editar avaliação` : undefined}
-              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-300 text-sm font-semibold text-zinc-900 hover:bg-zinc-50 disabled:border-transparent disabled:hover:bg-transparent"
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-line-strong text-sm font-semibold text-ink hover:bg-soft disabled:border-transparent disabled:hover:bg-transparent"
             >
               <Stars rating={review.rating} size="size-3.5" />
               {canReview && <span>Editar</span>}
@@ -231,7 +231,7 @@ function PastCard({ appointment }: { appointment: ClientAppointment }) {
             <button
               type="button"
               onClick={() => setReviewing(true)}
-              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-on-accent hover:bg-accent-hover"
             >
               <Star className="size-4" aria-hidden />
               Avaliar

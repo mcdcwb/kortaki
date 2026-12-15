@@ -26,13 +26,13 @@ export function ShareLinkCard({ slug, name }: { slug: string; name: string }) {
   }
 
   const buttonClass =
-    'flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white text-sm font-semibold text-zinc-900 hover:bg-zinc-50'
+    'flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line-strong bg-card text-sm font-semibold text-ink hover:bg-soft'
 
   return (
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200">
-      <h2 className="font-semibold text-zinc-900">Seu link de agendamento</h2>
-      <p className="mt-1 text-sm text-zinc-600">Compartilhe com seus clientes para eles agendarem.</p>
-      <p className="mt-4 rounded-xl bg-zinc-100 px-4 py-3 text-sm break-all text-zinc-800">{link}</p>
+    <section className="rounded-2xl bg-card p-5 ring-1 ring-line">
+      <h2 className="font-semibold text-ink">Seu link de agendamento</h2>
+      <p className="mt-1 text-sm text-ink-muted">Compartilhe com seus clientes para eles agendarem.</p>
+      <p className="mt-4 rounded-xl bg-muted px-4 py-3 text-sm break-all text-ink">{link}</p>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={copy} className={buttonClass}>
           {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}

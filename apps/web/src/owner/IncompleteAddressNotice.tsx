@@ -9,7 +9,7 @@ export function IncompleteAddressNotice({ children }: { children?: ReactNode }) 
   return (
     <div
       role="status"
-      className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200"
+      className="flex items-start gap-3 rounded-2xl bg-warn-soft p-4 text-warn ring-1 ring-warn-line"
     >
       <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">

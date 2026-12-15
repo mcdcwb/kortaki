@@ -4,7 +4,7 @@ import { Button } from './Button'
 export function LoadingBlock() {
   return (
     <div className="flex justify-center py-16" role="status">
-      <div className="size-8 animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900" />
+      <div className="size-8 animate-spin rounded-full border-4 border-line border-t-zinc-900" />
       <span className="sr-only">Carregando...</span>
     </div>
   )
@@ -15,8 +15,8 @@ export function ErrorBlock({ error, onRetry }: { error: unknown; onRetry: () => 
   const message = error instanceof ApiError ? error.message : 'Erro inesperado.'
 
   return (
-    <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-zinc-200">
-      <p className="text-zinc-700">{message}</p>
+    <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-line">
+      <p className="text-ink-soft">{message}</p>
       <Button variant="secondary" onClick={onRetry} className="mt-4">
         Tentar de novo
       </Button>

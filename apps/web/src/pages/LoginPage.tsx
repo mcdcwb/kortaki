@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { switchAuthScreen } from '../auth/redirect'
+import { ThemeMenuButton } from '../components/Appearance'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
@@ -28,6 +29,7 @@ export function LoginPage() {
     <AuthLayout
       title="Entrar"
       subtitle="Use seu email e senha para continuar."
+      headerAction={<ThemeMenuButton />}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormAlert message={formError} />
@@ -62,16 +64,16 @@ export function LoginPage() {
       </form>
 
       {/* Sign-up right under the login: the two go together */}
-      <div className="mt-6 space-y-3 text-center text-sm text-zinc-600">
+      <div className="mt-6 space-y-3 text-center text-sm text-ink-muted">
         <p>
           Ainda não tem conta?{' '}
-          <Link to={signUpLink} className="font-semibold text-zinc-900 underline">
+          <Link to={signUpLink} className="font-semibold text-ink underline">
             Cadastre-se
           </Link>
         </p>
         <p>
           Tem um negócio?{' '}
-          <Link to="/cadastre-seu-negocio" className="font-semibold text-zinc-900 underline">
+          <Link to="/cadastre-seu-negocio" className="font-semibold text-ink underline">
             Cadastre seu negócio
           </Link>
         </p>
@@ -109,10 +111,10 @@ function DemoButtons() {
 
   return (
     <section className="mt-14">
-      <div className="mb-4 flex items-center gap-3 text-sm text-zinc-500">
-        <span className="h-px flex-1 bg-zinc-200" />
+      <div className="mb-4 flex items-center gap-3 text-sm text-ink-faint">
+        <span className="h-px flex-1 bg-strong" />
         ou experimente sem cadastro
-        <span className="h-px flex-1 bg-zinc-200" />
+        <span className="h-px flex-1 bg-strong" />
       </div>
       <div className="space-y-3">
         <FormAlert message={error} />

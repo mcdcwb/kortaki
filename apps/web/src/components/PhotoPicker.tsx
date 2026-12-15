@@ -94,14 +94,14 @@ export function PhotoPicker({
           textSize={large ? 'text-4xl' : 'text-3xl'}
         />
         {busy && (
-          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/60">
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-card/60">
             <span
-              className={`animate-spin rounded-full border-4 border-zinc-200 border-t-zinc-900 ${large ? 'size-8' : 'size-6'}`}
+              className={`animate-spin rounded-full border-4 border-line border-t-zinc-900 ${large ? 'size-8' : 'size-6'}`}
             />
           </span>
         )}
         <span
-          className={`absolute -right-1 -bottom-1 flex items-center justify-center rounded-full bg-zinc-900 text-white ring-4 ring-zinc-50 ${
+          className={`absolute -right-1 -bottom-1 flex items-center justify-center rounded-full bg-accent text-on-accent ring-4 ring-page ${
             large ? 'size-10' : 'size-8'
           }`}
         >
@@ -117,7 +117,7 @@ export function PhotoPicker({
               type="button"
               onClick={pick}
               disabled={busy}
-              className="rounded-lg px-2 py-1 text-sm font-semibold text-zinc-900 hover:bg-zinc-100"
+              className="rounded-lg px-2 py-1 text-sm font-semibold text-ink hover:bg-muted"
             >
               {hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
             </button>
@@ -126,7 +126,7 @@ export function PhotoPicker({
                 type="button"
                 onClick={remove}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-ink-faint hover:bg-muted hover:text-danger"
               >
                 <Trash2 className="size-4" aria-hidden />
                 Remover
@@ -167,7 +167,7 @@ export function PhotoPicker({
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
-            className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 bg-white text-base font-semibold text-zinc-900 hover:bg-zinc-50"
+            className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-line-strong bg-card text-base font-semibold text-ink hover:bg-soft"
           >
             Cancelar
           </button>

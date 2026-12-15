@@ -45,7 +45,7 @@ export function BookingPage() {
   const { data, isPending, error, refetch } = usePublicPage(slug)
 
   return (
-    <div className="min-h-dvh bg-zinc-50">
+    <div className="min-h-dvh bg-page">
       <main className="mx-auto w-full max-w-lg px-5 pt-4 pb-10">
         {isPending ? (
           <LoadingBlock />
@@ -103,7 +103,7 @@ function TotalPrice({ choice, className = '' }: { choice: Choice; className?: st
   if (choice.estimatedCents === choice.priceCents) return <span className={className}>{formatPrice(choice.priceCents)}</span>
   return (
     <span className={`inline-flex items-baseline gap-1.5 ${className}`}>
-      <s className="text-sm font-normal text-zinc-400">{formatPrice(choice.priceCents)}</s>
+      <s className="text-sm font-normal text-ink-subtle">{formatPrice(choice.priceCents)}</s>
       <span>{formatPrice(choice.estimatedCents)}</span>
     </span>
   )
@@ -259,7 +259,7 @@ type StepProps = {
 
 function Step({ title, name, back, notice, children }: StepProps) {
   const backClass =
-    '-ml-2 mb-2 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-zinc-600 hover:text-zinc-900'
+    '-ml-2 mb-2 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-ink-muted hover:text-ink'
   const backContent = (
     <>
       <ChevronLeft className="size-5" aria-hidden />
@@ -279,11 +279,11 @@ function Step({ title, name, back, notice, children }: StepProps) {
             {backContent}
           </button>
         )}
-        <p className="text-sm text-zinc-500">{name}</p>
-        <h1 className="text-2xl font-semibold text-zinc-900">{title}</h1>
+        <p className="text-sm text-ink-faint">{name}</p>
+        <h1 className="text-2xl font-semibold text-ink">{title}</h1>
       </header>
       {notice && (
-        <p role="alert" className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p role="alert" className="mb-4 flex items-start gap-2 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn ring-1 ring-warn-line">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
           {notice}
         </p>
@@ -293,8 +293,8 @@ function Step({ title, name, back, notice, children }: StepProps) {
   )
 }
 
-const listClass = 'divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200'
-const rowClass = 'flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-zinc-50'
+const listClass = 'divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line'
+const rowClass = 'flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-soft'
 
 // ─── 1. Services ─────────────────────────────────────────
 
@@ -329,7 +329,7 @@ function ServiceStep({
 
   if (services.length === 0) {
     return (
-      <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
+      <p className="rounded-2xl bg-card p-5 text-center text-ink-muted ring-1 ring-line">
         Este estabelecimento ainda não abriu a agenda online.
       </p>
     )
@@ -343,7 +343,7 @@ function ServiceStep({
 
   return (
     <>
-      <p className="mb-3 text-sm text-zinc-600">Marque até {MAX_SERVICES_PER_BOOKING} serviços para fazer no mesmo horário.</p>
+      <p className="mb-3 text-sm text-ink-muted">Marque até {MAX_SERVICES_PER_BOOKING} serviços para fazer no mesmo horário.</p>
       <ul className={listClass}>
         {services.map((service) => {
           const checked = picked.includes(service.id)
@@ -357,20 +357,20 @@ function ServiceStep({
                 aria-checked={checked}
                 disabled={disabled}
                 onClick={() => toggle(service.id)}
-                className={`${rowClass} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white`}
+                className={`${rowClass} disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card`}
               >
                 <span
                   className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition ${
-                    checked ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300 bg-white'
+                    checked ? 'border-accent bg-accent text-on-accent' : 'border-line-strong bg-card'
                   }`}
                   aria-hidden
                 >
                   {checked && <Check className="size-4" strokeWidth={3} />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-zinc-900">{service.name}</p>
-                  {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
-                  <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
+                  <p className="font-medium text-ink">{service.name}</p>
+                  {service.description && <p className="text-sm text-ink-faint">{service.description}</p>}
+                  <p className="mt-0.5 text-sm text-ink-muted">{formatDuration(service.durationMinutes)}</p>
                   {plan && (
                     <div className="mt-1">
                       <PlanNote plan={plan} />
@@ -380,7 +380,7 @@ function ServiceStep({
                 <PlanPrice
                   cents={service.priceCents}
                   covered={plan?.limitReached === null}
-                  className="shrink-0 font-semibold text-zinc-900"
+                  className="shrink-0 font-semibold text-ink"
                 />
               </button>
             </li>
@@ -388,20 +388,20 @@ function ServiceStep({
         })}
       </ul>
       {full && (
-        <p className="mt-3 text-sm text-zinc-500">
+        <p className="mt-3 text-sm text-ink-faint">
           Você já marcou {MAX_SERVICES_PER_BOOKING} serviços, o máximo por agendamento.
         </p>
       )}
 
       {/* Summary + "Continuar", always in sight */}
       {choice.services.length > 0 && (
-        <div className={`sticky ${barBottom} -mx-5 mt-4 border-t border-zinc-200 bg-zinc-50/95 px-5 pt-3 pb-4 backdrop-blur`}>
+        <div className={`sticky ${barBottom} -mx-5 mt-4 border-t border-line bg-page/95 px-5 pt-3 pb-4 backdrop-blur`}>
           <div className="mb-3 flex items-baseline justify-between gap-3">
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-ink-muted">
               {choice.services.length} {choice.services.length === 1 ? 'serviço' : 'serviços'} ·{' '}
               {formatDuration(choice.durationMinutes)}
             </p>
-            <TotalPrice choice={choice} className="text-lg font-semibold text-zinc-900" />
+            <TotalPrice choice={choice} className="text-lg font-semibold text-ink" />
           </div>
           {error && (
             <div className="mb-3">
@@ -431,7 +431,7 @@ type ProfessionalStepProps = {
 function ProfessionalStep({ data, choice, eligibleIds, onPick, onChangeServices }: ProfessionalStepProps) {
   const professionals = data.professionals.filter((p) => eligibleIds.includes(p.id))
   const summary = (
-    <p className="mb-3 text-sm text-zinc-600">
+    <p className="mb-3 text-sm text-ink-muted">
       {namesOf(choice.services)} · {formatDuration(choice.durationMinutes)} ·{' '}
       <TotalPrice choice={choice} />
     </p>
@@ -441,7 +441,7 @@ function ProfessionalStep({ data, choice, eligibleIds, onPick, onChangeServices 
     return (
       <>
         {summary}
-        <div className="rounded-2xl bg-amber-50 p-5 text-amber-900 ring-1 ring-amber-200">
+        <div className="rounded-2xl bg-warn-soft p-5 text-warn ring-1 ring-warn-line">
           <p className="flex items-start gap-2 font-medium">
             <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden />
             Nenhum profissional faz todos esses serviços juntos.
@@ -461,27 +461,27 @@ function ProfessionalStep({ data, choice, eligibleIds, onPick, onChangeServices 
     <>
       {summary}
       {choice.services.length > 1 && (
-        <p className="mb-3 text-sm text-zinc-500">Aparecem só os profissionais que fazem todos os serviços escolhidos.</p>
+        <p className="mb-3 text-sm text-ink-faint">Aparecem só os profissionais que fazem todos os serviços escolhidos.</p>
       )}
       <ul className={listClass}>
         <li>
           <button type="button" onClick={() => onPick(null)} className={rowClass}>
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
               <Users className="size-5" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-zinc-900">Qualquer um</p>
-              <p className="text-sm text-zinc-500">Mostra mais horários livres</p>
+              <p className="font-medium text-ink">Qualquer um</p>
+              <p className="text-sm text-ink-faint">Mostra mais horários livres</p>
             </div>
-            <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+            <ChevronRight className="size-5 shrink-0 text-ink-subtle" aria-hidden />
           </button>
         </li>
         {professionals.map((pro) => (
           <li key={pro.id}>
             <button type="button" onClick={() => onPick(pro.id)} className={rowClass}>
               <Avatar name={pro.name} url={pro.avatarUrl} size="size-11" />
-              <p className="min-w-0 flex-1 font-medium text-zinc-900">{pro.name}</p>
-              <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+              <p className="min-w-0 flex-1 font-medium text-ink">{pro.name}</p>
+              <ChevronRight className="size-5 shrink-0 text-ink-subtle" aria-hidden />
             </button>
           </li>
         ))}
@@ -508,7 +508,7 @@ function DateTimeStep({ data, choice, professionalId, day, onPickDay, onPickTime
 
   if (!day) {
     return (
-      <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
+      <p className="rounded-2xl bg-card p-5 text-center text-ink-muted ring-1 ring-line">
         Nenhum dia disponível para agendamento no momento.
       </p>
     )
@@ -537,10 +537,10 @@ function DateTimeStep({ data, choice, professionalId, day, onPickDay, onPickTime
                 onClick={() => onPickDay(d)}
                 className={`flex h-20 w-14 shrink-0 flex-col items-center justify-center rounded-2xl text-sm transition ${
                   selected
-                    ? 'bg-zinc-900 text-white'
+                    ? 'bg-accent text-on-accent'
                     : open
-                      ? 'bg-white text-zinc-900 ring-1 ring-zinc-200 hover:ring-zinc-400'
-                      : 'bg-transparent text-zinc-300 ring-1 ring-zinc-100'
+                      ? 'bg-card text-ink ring-1 ring-line hover:ring-line-hover'
+                      : 'bg-transparent text-ink-ghost ring-1 ring-line-soft'
                 }`}
               >
                 <span className="text-xs capitalize">{weekday}</span>
@@ -552,7 +552,7 @@ function DateTimeStep({ data, choice, professionalId, day, onPickDay, onPickTime
         </div>
       </div>
 
-      <h2 className="mt-5 mb-3 font-semibold text-zinc-900 first-letter:uppercase">{formatDayLong(day)}</h2>
+      <h2 className="mt-5 mb-3 font-semibold text-ink first-letter:uppercase">{formatDayLong(day)}</h2>
       <TimeGrid
         slug={data.establishment.slug}
         serviceIds={choice.services.map((s) => s.id)}
@@ -580,7 +580,7 @@ function TimeGrid({ slug, serviceIds, professionalId, day, onPick }: TimeGridPro
 
   if (data.times.length === 0) {
     return (
-      <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
+      <p className="rounded-2xl bg-card p-5 text-center text-ink-muted ring-1 ring-line">
         Nenhum horário livre neste dia. Tente outro dia.
       </p>
     )
@@ -596,14 +596,14 @@ function TimeGrid({ slug, serviceIds, professionalId, day, onPick }: TimeGridPro
     <div className="space-y-4">
       {groups.map((group) => (
         <section key={group.label}>
-          <h3 className="mb-2 text-sm font-medium text-zinc-500">{group.label}</h3>
+          <h3 className="mb-2 text-sm font-medium text-ink-faint">{group.label}</h3>
           <div className="grid grid-cols-4 gap-2">
             {group.times.map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => onPick(t)}
-                className="h-11 rounded-xl bg-white text-sm font-semibold text-zinc-900 ring-1 ring-zinc-200 hover:ring-zinc-900"
+                className="h-11 rounded-xl bg-card text-sm font-semibold text-ink ring-1 ring-line hover:ring-accent"
               >
                 {t}
               </button>
@@ -696,7 +696,7 @@ function proName(data: PublicPage, professionalId: string | null) {
 /** Short summary of what was chosen so far. */
 function Summary({ data, choice, professionalId }: { data: PublicPage; choice: Choice; professionalId: string | null }) {
   return (
-    <p className="text-sm text-zinc-600">
+    <p className="text-sm text-ink-muted">
       {namesOf(choice.services)} · {formatDuration(choice.durationMinutes)} · {proName(data, professionalId)}
     </p>
   )
@@ -780,15 +780,15 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
   return (
     <>
       {/* Each service, with what the plan covers */}
-      <ul className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+      <ul className="divide-y divide-line-soft rounded-2xl bg-card px-5 ring-1 ring-line">
         {choice.services.map((service) => {
           const plan = planOf(service.id)
           const limit = coverageOf(service.id)?.limitReached ?? null
           return (
             <li key={service.id} className="flex items-start justify-between gap-4 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-zinc-900">{service.name}</p>
-                <p className="text-sm text-zinc-500">{formatDuration(service.durationMinutes)}</p>
+                <p className="text-sm font-medium text-ink">{service.name}</p>
+                <p className="text-sm text-ink-faint">{formatDuration(service.durationMinutes)}</p>
                 {plan ? (
                   <div className="mt-1">
                     <PlanBadge planName={plan} />
@@ -802,7 +802,7 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
                   )
                 )}
               </div>
-              <PlanPrice cents={service.priceCents} covered={!!plan} className="shrink-0 text-sm font-medium text-zinc-900" />
+              <PlanPrice cents={service.priceCents} covered={!!plan} className="shrink-0 text-sm font-medium text-ink" />
             </li>
           )
         })}
@@ -811,7 +811,7 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
             <button
               type="button"
               onClick={onAddService}
-              className="-mx-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-50"
+              className="-mx-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-ink hover:bg-soft"
             >
               <Plus className="size-4" aria-hidden />
               Adicionar outro serviço
@@ -819,24 +819,24 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
           </li>
         )}
         <li className="flex items-baseline justify-between gap-4 py-3">
-          <span className="text-sm font-semibold text-zinc-900">
+          <span className="text-sm font-semibold text-ink">
             {covered.length > 0 ? 'A pagar no local' : 'Total'}
           </span>
-          <span className="text-base font-semibold text-zinc-900">{formatPrice(payAtPlace)}</span>
+          <span className="text-base font-semibold text-ink">{formatPrice(payAtPlace)}</span>
         </li>
       </ul>
 
-      <dl className="mt-3 divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+      <dl className="mt-3 divide-y divide-line-soft rounded-2xl bg-card px-5 ring-1 ring-line">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-4 py-3">
-            <dt className="text-sm text-zinc-500">{label}</dt>
-            <dd className="text-right text-sm font-medium text-zinc-900 first-letter:uppercase">{value}</dd>
+            <dt className="text-sm text-ink-faint">{label}</dt>
+            <dd className="text-right text-sm font-medium text-ink first-letter:uppercase">{value}</dd>
           </div>
         ))}
       </dl>
 
       {covered.length > 0 ? (
-        <p className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ok">
           <BadgeCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             {covered.length === choice.services.length
@@ -851,7 +851,7 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
           </span>
         </p>
       ) : (
-        <p className="mt-3 text-sm text-zinc-500">O pagamento é feito no local.</p>
+        <p className="mt-3 text-sm text-ink-faint">O pagamento é feito no local.</p>
       )}
 
       <div className="mt-6 space-y-3">
@@ -861,20 +861,20 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
           <>
             <Link
               to={authLink('/entrar', back)}
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-base font-semibold text-white hover:bg-zinc-800"
+              className="flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-on-accent hover:bg-accent-hover"
             >
               Entrar para confirmar
             </Link>
-            <p className="text-center text-sm text-zinc-600">
+            <p className="text-center text-sm text-ink-muted">
               Ainda não tem conta?{' '}
-              <Link to={authLink('/cadastro', back)} className="font-semibold text-zinc-900 underline">
+              <Link to={authLink('/cadastro', back)} className="font-semibold text-ink underline">
                 Criar conta
               </Link>
             </p>
           </>
         ) : user.role !== 'CLIENT' ? (
           <>
-            <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
               Você está logado como dono de um estabelecimento. Para agendar, entre com uma conta de cliente.
             </p>
             <Button variant="secondary" onClick={() => logout()}>
@@ -882,9 +882,9 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTime
             </Button>
           </>
         ) : needsCpf ? (
-          <section className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200">
-            <h2 className="font-semibold text-zinc-900">Informe seu CPF para agendar</h2>
-            <p className="mt-1 mb-4 text-sm text-zinc-600">Falta só isso para completar seu cadastro.</p>
+          <section className="rounded-2xl bg-card p-5 ring-1 ring-line">
+            <h2 className="font-semibold text-ink">Informe seu CPF para agendar</h2>
+            <p className="mt-1 mb-4 text-sm text-ink-muted">Falta só isso para completar seu cadastro.</p>
             <CpfForm submitLabel="Salvar CPF" onSaved={() => setApiAskedCpf(false)} />
           </section>
         ) : (
@@ -905,26 +905,26 @@ function Success({ data, appointment, day, time }: SuccessProps) {
   const covered = appointment.services.filter((s) => s.planName)
   return (
     <div className="flex flex-col items-center pt-12 text-center">
-      <div className="flex size-16 items-center justify-center rounded-full bg-emerald-100">
-        <CalendarCheck className="size-8 text-emerald-700" aria-hidden />
+      <div className="flex size-16 items-center justify-center rounded-full bg-ok-soft">
+        <CalendarCheck className="size-8 text-ok" aria-hidden />
       </div>
-      <h1 className="mt-4 text-2xl font-semibold text-zinc-900">Agendado!</h1>
-      <p className="mt-2 text-zinc-700">
+      <h1 className="mt-4 text-2xl font-semibold text-ink">Agendado!</h1>
+      <p className="mt-2 text-ink-soft">
         {namesOf(appointment.services)} com {appointment.professional.name}
       </p>
-      <p className="font-semibold text-zinc-900 first-letter:uppercase">
+      <p className="font-semibold text-ink first-letter:uppercase">
         {formatDayLong(day)}, às {time}
       </p>
-      <p className="mt-1 text-sm text-zinc-500">{data.establishment.name}</p>
+      <p className="mt-1 text-sm text-ink-faint">{data.establishment.name}</p>
       {covered.length > 0 && (
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-800">
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ok-soft px-3 py-1 text-sm font-medium text-ok">
           <BadgeCheck className="size-4 shrink-0" aria-hidden />
           {covered.length === appointment.services.length
             ? `Coberto pelo plano ${covered[0].planName}`
             : `${namesOf(covered)} pelo plano ${covered[0].planName}`}
         </p>
       )}
-      <p className="mt-2 text-sm text-zinc-600">
+      <p className="mt-2 text-sm text-ink-muted">
         {appointment.payAtPlaceCents > 0
           ? `A pagar no local: ${formatPrice(appointment.payAtPlaceCents)}`
           : 'Nada a pagar no local'}
@@ -944,13 +944,13 @@ function Success({ data, appointment, day, time }: SuccessProps) {
         />
         <Link
           to="/agendamentos"
-          className="flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-base font-semibold text-white hover:bg-zinc-800"
+          className="flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-on-accent hover:bg-accent-hover"
         >
           Ver meus agendamentos
         </Link>
         <Link
           to={`/${data.establishment.slug}`}
-          className="flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 bg-white text-base font-semibold text-zinc-900 hover:bg-zinc-50"
+          className="flex h-12 w-full items-center justify-center rounded-xl border border-line-strong bg-card text-base font-semibold text-ink hover:bg-soft"
         >
           Voltar para {data.establishment.name}
         </Link>

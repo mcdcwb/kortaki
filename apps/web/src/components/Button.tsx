@@ -15,8 +15,8 @@ export function Button({
 }: ButtonProps) {
   const styles =
     variant === 'primary'
-      ? 'bg-zinc-900 text-white hover:bg-zinc-800'
-      : 'border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50'
+      ? 'bg-accent text-on-accent hover:bg-accent-hover'
+      : 'border border-line-strong bg-card text-ink hover:bg-soft'
 
   return (
     <button

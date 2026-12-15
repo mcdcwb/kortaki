@@ -35,8 +35,11 @@ export default defineConfig({
         // Opens like an app, without the browser bar
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#fafafa', // splash screen while opening (Android)
-        theme_color: '#ffffff', // phone's top bar
+        // Splash screen while opening (Android). One color only (the manifest can't follow the
+        // light/dark choice): a neutral gray that doesn't glare in dark mode. The page sets the
+        // right color from the first paint (index.html).
+        background_color: '#71717a',
+        theme_color: '#71717a', // phone's top bar until the page sets its own
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

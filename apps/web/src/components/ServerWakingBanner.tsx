@@ -12,10 +12,10 @@ export function ServerWakingBanner() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-50 bg-amber-100 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-center text-sm text-amber-900"
+      className="sticky top-0 z-50 bg-warn-soft px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-center text-sm text-warn"
     >
       <span className="inline-flex items-center gap-2">
-        <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-amber-300 border-t-amber-800" aria-hidden />
+        <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-warn-line border-t-amber-800" aria-hidden />
         Ligando o servidor... Na primeira vez isso pode levar até 1 minuto.
       </span>
     </div>

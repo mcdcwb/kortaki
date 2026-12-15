@@ -19,16 +19,16 @@ export function ReviewsPage() {
   const reviews = data?.pages.flatMap((page) => page.reviews) ?? []
 
   return (
-    <div className="min-h-dvh bg-zinc-50">
+    <div className="min-h-dvh bg-page">
       <main className="mx-auto w-full max-w-lg px-5 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-10">
         <Link
           to={`/${slug}`}
-          className="-ml-2 mb-2 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-zinc-600 hover:text-zinc-900"
+          className="-ml-2 mb-2 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-ink-muted hover:text-ink"
         >
           <ChevronLeft className="size-5" aria-hidden />
           {first?.establishment.name ?? 'Voltar'}
         </Link>
-        <h1 className="text-2xl font-semibold text-zinc-900">Avaliações</h1>
+        <h1 className="text-2xl font-semibold text-ink">Avaliações</h1>
 
         {isPending ? (
           <LoadingBlock />
@@ -39,22 +39,22 @@ export function ReviewsPage() {
         ) : (
           <>
             {first && first.rating.average !== null ? (
-              <div className="mt-4 flex items-center gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-zinc-200">
-                <p className="text-4xl font-semibold text-zinc-900">{formatRating(first.rating.average)}</p>
+              <div className="mt-4 flex items-center gap-4 rounded-2xl bg-card px-5 py-4 ring-1 ring-line">
+                <p className="text-4xl font-semibold text-ink">{formatRating(first.rating.average)}</p>
                 <div>
                   <Stars rating={first.rating.average} size="size-5" />
-                  <p className="mt-0.5 text-sm text-zinc-500">{reviewCountLabel(first.rating.count)}</p>
+                  <p className="mt-0.5 text-sm text-ink-faint">{reviewCountLabel(first.rating.count)}</p>
                 </div>
               </div>
             ) : (
-              <div className="mt-6 flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-                <Star className="size-10 text-zinc-300" aria-hidden />
-                <p className="mt-3 text-sm text-zinc-500">Ainda não há avaliações.</p>
+              <div className="mt-6 flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+                <Star className="size-10 text-ink-ghost" aria-hidden />
+                <p className="mt-3 text-sm text-ink-faint">Ainda não há avaliações.</p>
               </div>
             )}
 
             {reviews.length > 0 && (
-              <div className="mt-4 divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+              <div className="mt-4 divide-y divide-line-soft rounded-2xl bg-card px-5 ring-1 ring-line">
                 {reviews.map((review) => (
                   <ReviewItem key={review.id} review={review} />
                 ))}

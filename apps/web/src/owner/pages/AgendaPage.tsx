@@ -62,11 +62,11 @@ export function AgendaPage() {
   return (
     <>
       <header className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-zinc-900">Agenda</h1>
+        <h1 className="text-2xl font-semibold text-ink">Agenda</h1>
         {/* The owner books for a client (phone, WhatsApp or walk-in), on the day and professional on screen */}
         <Link
           to={`/painel/agenda/novo${newBookingQuery(dayParam, professionalFilter)}`}
-          className="flex h-10 items-center gap-1 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-zinc-800"
+          className="flex h-10 items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover"
         >
           <Plus className="size-4" aria-hidden />
           Novo
@@ -128,7 +128,7 @@ type DayNavigatorProps = { date: string; today: string; loading: boolean; onChan
 function DayNavigator({ date, today, loading, onChange }: DayNavigatorProps) {
   const title = dayTitle(date, today)
   const arrow =
-    'flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50'
+    'flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-ink-soft ring-1 ring-line hover:bg-soft'
 
   return (
     <div className="mb-4">
@@ -138,11 +138,11 @@ function DayNavigator({ date, today, loading, onChange }: DayNavigatorProps) {
         </button>
 
         {/* Tapping the date opens the phone's calendar */}
-        <label className="relative flex h-11 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl bg-white ring-1 ring-zinc-200 hover:bg-zinc-50">
-          <span className={`text-sm font-semibold text-zinc-900 ${loading ? 'opacity-50' : ''}`}>
+        <label className="relative flex h-11 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl bg-card ring-1 ring-line hover:bg-soft">
+          <span className={`text-sm font-semibold text-ink ${loading ? 'opacity-50' : ''}`}>
             {title ?? formatDayLong(date).split(',')[0]}
           </span>
-          <span className="text-xs text-zinc-500 first-letter:uppercase">
+          <span className="text-xs text-ink-faint first-letter:uppercase">
             {title ? formatDayLong(date) : formatDayLong(date).split(', ')[1]}
           </span>
           <input
@@ -164,7 +164,7 @@ function DayNavigator({ date, today, loading, onChange }: DayNavigatorProps) {
         <button
           type="button"
           onClick={() => onChange(today)}
-          className="mt-2 w-full rounded-lg py-1 text-sm font-semibold text-zinc-700 hover:bg-zinc-100"
+          className="mt-2 w-full rounded-lg py-1 text-sm font-semibold text-ink-soft hover:bg-muted"
         >
           Voltar para hoje
         </button>
@@ -197,7 +197,7 @@ function ProfessionalFilter({ professionals, selected, onChange }: ProfessionalF
               aria-checked={active}
               onClick={() => onChange(option.id)}
               className={`h-9 shrink-0 rounded-full px-4 text-sm font-medium transition ${
-                active ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 hover:ring-zinc-400'
+                active ? 'bg-accent text-on-accent' : 'bg-card text-ink-soft ring-1 ring-line hover:ring-line-hover'
               }`}
             >
               {option.name}
@@ -251,14 +251,14 @@ function DayList({ appointments, timezone, kind, showProfessional, newBookingHre
           {upcoming.length > 0 ? (
             upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))
           ) : (
-            <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-6 text-center ring-1 ring-zinc-200">
-              <CalendarDays className="size-8 text-zinc-300" aria-hidden />
-              <p className="mt-2 text-sm text-zinc-600">Nenhum agendamento a seguir neste dia.</p>
+            <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-6 text-center ring-1 ring-line">
+              <CalendarDays className="size-8 text-ink-ghost" aria-hidden />
+              <p className="mt-2 text-sm text-ink-muted">Nenhum agendamento a seguir neste dia.</p>
               {/* A past day can't get new bookings (the new booking screen starts today) */}
               {kind !== 'past' && (
                 <Link
                   to={newBookingHref}
-                  className="mt-3 flex h-10 items-center gap-1 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-zinc-800"
+                  className="mt-3 flex h-10 items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover"
                 >
                   <Plus className="size-4" aria-hidden />
                   Novo agendamento
@@ -291,8 +291,8 @@ function DayList({ appointments, timezone, kind, showProfessional, newBookingHre
 function ListSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-3 text-sm font-semibold text-zinc-700">
-        {title} <span className="font-normal text-zinc-500">({count})</span>
+      <h2 className="mb-3 text-sm font-semibold text-ink-soft">
+        {title} <span className="font-normal text-ink-faint">({count})</span>
       </h2>
       <div className="space-y-3">{children}</div>
     </section>
@@ -304,8 +304,8 @@ function Collapsible({ title, muted, children }: { title: string; muted?: boolea
   return (
     <details className="group">
       <summary
-        className={`flex cursor-pointer list-none items-center gap-1 text-sm font-semibold hover:text-zinc-900 ${
-          muted ? 'text-zinc-500' : 'text-zinc-700'
+        className={`flex cursor-pointer list-none items-center gap-1 text-sm font-semibold hover:text-ink ${
+          muted ? 'text-ink-faint' : 'text-ink-soft'
         }`}
       >
         <ChevronRight className="size-4 shrink-0 transition group-open:rotate-90" aria-hidden />
@@ -345,12 +345,12 @@ function DaySummary({ kind, upcoming, attended, missed, cancelled }: DaySummaryP
 
 function SummaryBox({ label, total, count }: { label: string; total?: GroupTotal; count?: number }) {
   return (
-    <div className="min-w-0 rounded-xl bg-white px-3 py-2.5 ring-1 ring-zinc-200">
-      <p className="text-xs font-medium text-zinc-500">{label}</p>
-      <p className="mt-0.5 text-lg font-semibold text-zinc-900">{total ? total.count : count}</p>
-      {total && <p className="text-sm text-zinc-700">{formatPrice(total.cents)}</p>}
+    <div className="min-w-0 rounded-xl bg-card px-3 py-2.5 ring-1 ring-line">
+      <p className="text-xs font-medium text-ink-faint">{label}</p>
+      <p className="mt-0.5 text-lg font-semibold text-ink">{total ? total.count : count}</p>
+      {total && <p className="text-sm text-ink-soft">{formatPrice(total.cents)}</p>}
       {/* R$ 0,00 doesn't mean the day earned nothing: the plan was paid in the monthly fee */}
-      {total && total.byPlan > 0 && <p className="text-xs text-violet-700">{total.byPlan} pelo plano</p>}
+      {total && total.byPlan > 0 && <p className="text-xs text-plan">{total.byPlan} pelo plano</p>}
     </div>
   )
 }
@@ -364,8 +364,8 @@ type ItemProps = {
 }
 
 const STATUS_TAG: Partial<Record<OwnerAppointment['status'], { label: string; className: string }>> = {
-  COMPLETED: { label: 'Concluído', className: 'bg-emerald-50 text-emerald-700' },
-  NO_SHOW: { label: 'Não compareceu', className: 'bg-amber-50 text-amber-800' },
+  COMPLETED: { label: 'Concluído', className: 'bg-ok-soft text-ok' },
+  NO_SHOW: { label: 'Não compareceu', className: 'bg-warn-soft text-warn' },
 }
 
 function AppointmentItem({ appointment: a, timezone, showProfessional, highlight }: ItemProps) {
@@ -393,23 +393,23 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
   return (
     <article
       // While the menu is open, the card stays above the next ones (so the menu isn't covered)
-      className={`rounded-2xl bg-white p-4 ${highlight ? 'ring-2 ring-zinc-900' : 'ring-1 ring-zinc-200'} ${
+      className={`rounded-2xl bg-card p-4 ${highlight ? 'ring-2 ring-accent' : 'ring-1 ring-line'} ${
         menuOpen ? 'relative z-20' : ''
       }`}
     >
       {highlight && (
-        <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-900 uppercase">
+        <p className="mb-2 text-xs font-semibold tracking-wide text-ink uppercase">
           {highlight === 'now' ? 'Agora' : 'Próximo'}
         </p>
       )}
       <div className="flex gap-3">
-        <div className={`w-12 shrink-0 ${cancelled ? 'text-zinc-400 line-through opacity-70' : ''}`}>
-          <p className="font-semibold text-zinc-900">{timeInZone(a.startsAt, timezone)}</p>
-          <p className="text-sm text-zinc-500">{timeInZone(a.endsAt, timezone)}</p>
+        <div className={`w-12 shrink-0 ${cancelled ? 'text-ink-subtle line-through opacity-70' : ''}`}>
+          <p className="font-semibold text-ink">{timeInZone(a.startsAt, timezone)}</p>
+          <p className="text-sm text-ink-faint">{timeInZone(a.endsAt, timezone)}</p>
         </div>
 
         <div className={`min-w-0 flex-1 ${cancelled ? 'opacity-70' : ''}`}>
-          <p className={`truncate font-medium ${cancelled ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
+          <p className={`truncate font-medium ${cancelled ? 'text-ink-faint line-through' : 'text-ink'}`}>
             {a.client.name}
           </p>
           {tag && (
@@ -418,7 +418,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
             </p>
           )}
           {/* Flows like text: a long list of services wraps and the professional follows it */}
-          <div className="text-sm text-zinc-600">
+          <div className="text-sm text-ink-muted">
             {namesOf(a.services)}
             {showProfessional && (
               <span className="ml-1.5 inline-flex items-center gap-1.5 align-middle whitespace-nowrap">
@@ -428,11 +428,11 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
               </span>
             )}
           </div>
-          {a.bookedByOwner && <p className="mt-0.5 text-xs text-zinc-500">Agendado pelo estabelecimento</p>}
+          {a.bookedByOwner && <p className="mt-0.5 text-xs text-ink-faint">Agendado pelo estabelecimento</p>}
           {/* Plan tag and phone each on their own line, so they don't wrap badly on small screens */}
           {plan && (
             <div className="mt-1.5">
-              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-plan-soft px-2 py-0.5 text-xs font-medium text-plan">
                 <Repeat className="size-3 shrink-0" aria-hidden />
                 <span className="min-w-0">
                   {/* The plan's name is already beside the value */}
@@ -443,13 +443,13 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
               </span>
             </div>
           )}
-          {a.client.phone && <p className="mt-1 text-sm text-zinc-500">{formatPhone(a.client.phone)}</p>}
+          {a.client.phone && <p className="mt-1 text-sm text-ink-faint">{formatPhone(a.client.phone)}</p>}
         </div>
 
         <div className="flex max-w-36 shrink-0 flex-col items-end">
           <div className="-mt-1.5 -mr-1.5 flex items-center">
             {/* Value of the booking: what is paid at the place (R$ 0,00 when the plan covers it all) */}
-            <p className={`text-sm font-semibold ${cancelled ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}>
+            <p className={`text-sm font-semibold ${cancelled ? 'text-ink-subtle line-through' : 'text-ink'}`}>
               {formatPrice(a.payAtPlaceCents)}
             </p>
             <CardMenu
@@ -464,7 +464,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
               }}
             />
           </div>
-          {plan && <p className="pr-7 text-right text-xs font-medium text-violet-700">{plan}</p>}
+          {plan && <p className="pr-7 text-right text-xs font-medium text-plan">{plan}</p>}
         </div>
       </div>
 
@@ -514,12 +514,12 @@ function CardMenu({ appointment: a, open, onOpenChange, disabled, onChoose }: Ca
 
   if (actions.length === 0) return null
 
-  const itemClass = 'block w-full px-4 py-3 text-left text-sm font-medium hover:bg-zinc-50 disabled:opacity-60'
+  const itemClass = 'block w-full px-4 py-3 text-left text-sm font-medium hover:bg-soft disabled:opacity-60'
   const tone: Record<CardAction, string> = {
-    complete: 'text-emerald-700',
-    'no-show': 'text-amber-800',
-    cancel: 'text-red-600',
-    whatsapp: 'text-zinc-900',
+    complete: 'text-ok',
+    'no-show': 'text-warn',
+    cancel: 'text-danger',
+    whatsapp: 'text-ink',
   }
 
   return (
@@ -530,14 +530,14 @@ function CardMenu({ appointment: a, open, onOpenChange, disabled, onChoose }: Ca
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Ações do agendamento de ${a.client.name}`}
-        className="flex size-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+        className="flex size-8 items-center justify-center rounded-lg text-ink-faint hover:bg-muted hover:text-ink"
       >
         <ChevronDown className={`size-5 transition ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-20 mt-1 w-60 overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-zinc-200"
+          className="absolute top-full right-0 z-20 mt-1 w-60 overflow-hidden rounded-xl bg-card py-1 shadow-lg ring-1 ring-line"
         >
           {actions.map((action) =>
             action === 'whatsapp' ? (
@@ -585,28 +585,28 @@ function FirstSteps({ setup }: { setup: Setup }) {
   const doneCount = steps.filter((s) => s.done).length
 
   return (
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200">
+    <section className="rounded-2xl bg-card p-5 ring-1 ring-line">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold text-zinc-900">Primeiros passos</h2>
-        <span className="text-sm text-zinc-500">
+        <h2 className="font-semibold text-ink">Primeiros passos</h2>
+        <span className="text-sm text-ink-faint">
           {doneCount} de {steps.length}
         </span>
       </div>
-      <p className="mt-1 text-sm text-zinc-600">Complete para começar a receber agendamentos.</p>
+      <p className="mt-1 text-sm text-ink-muted">Complete para começar a receber agendamentos.</p>
 
-      <ul className="mt-4 divide-y divide-zinc-100">
+      <ul className="mt-4 divide-y divide-line-soft">
         {steps.map((step) => (
           <li key={step.to}>
             <Link to={step.to} className="flex items-center gap-3 py-3">
               {step.done ? (
-                <CheckCircle2 className="size-6 shrink-0 text-emerald-600" aria-label="Feito" />
+                <CheckCircle2 className="size-6 shrink-0 text-ok" aria-label="Feito" />
               ) : (
-                <Circle className="size-6 shrink-0 text-zinc-300" aria-label="A fazer" />
+                <Circle className="size-6 shrink-0 text-ink-ghost" aria-label="A fazer" />
               )}
-              <span className={`flex-1 ${step.done ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}>
+              <span className={`flex-1 ${step.done ? 'text-ink-subtle line-through' : 'text-ink'}`}>
                 {step.label}
               </span>
-              <ChevronRight className="size-5 text-zinc-400" aria-hidden />
+              <ChevronRight className="size-5 text-ink-subtle" aria-hidden />
             </Link>
           </li>
         ))}

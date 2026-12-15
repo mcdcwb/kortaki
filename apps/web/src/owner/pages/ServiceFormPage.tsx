@@ -151,7 +151,7 @@ function ServiceForm({ service, professionals }: FormProps) {
           ))}
         </SelectField>
       </div>
-      <p className="-mt-2 text-sm text-zinc-500">
+      <p className="-mt-2 text-sm text-ink-faint">
         A duração é o tempo total, incluindo lavar, secar, limpeza etc.
       </p>
 
@@ -171,7 +171,7 @@ function ServiceForm({ service, professionals }: FormProps) {
             </option>
           ))}
         </SelectField>
-        <p className="mt-1.5 text-sm text-zinc-500">
+        <p className="mt-1.5 text-sm text-ink-faint">
           Parte da duração usada para limpar e preparar para o próximo cliente. Quando o cliente marca vários serviços
           juntos, esse tempo só conta no último.
         </p>
@@ -249,10 +249,10 @@ function ProfessionalsField({ team, hasAnyProfessional, selected, onChange, erro
 
   return (
     <fieldset>
-      <legend className="mb-1.5 text-sm font-medium text-zinc-800">Profissionais que fazem este serviço</legend>
+      <legend className="mb-1.5 text-sm font-medium text-ink">Profissionais que fazem este serviço</legend>
 
       {team.length === 0 ? (
-        <p className="rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
+        <p className="rounded-xl bg-muted px-4 py-3 text-sm text-ink-soft">
           {hasAnyProfessional ? 'Todos os profissionais da equipe estão desativados.' : 'Você ainda não cadastrou sua equipe.'}{' '}
           <Link to="/painel/equipe" className="font-semibold underline">
             Ir para a Equipe
@@ -260,7 +260,7 @@ function ProfessionalsField({ team, hasAnyProfessional, selected, onChange, erro
         </p>
       ) : (
         <>
-          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+          <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
             <li>
               <CheckRow checked={allChecked} onChange={toggleAll} label={<span className="font-medium">Todos</span>} />
             </li>
@@ -275,13 +275,13 @@ function ProfessionalsField({ team, hasAnyProfessional, selected, onChange, erro
             ))}
           </ul>
           {bookable && noneChecked && (
-            <p className="mt-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="mt-2 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
               Sem nenhum profissional marcado, os clientes não conseguem agendar este serviço.
             </p>
           )}
         </>
       )}
-      {error && <p className="mt-1.5 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
     </fieldset>
   )
 }

@@ -24,7 +24,7 @@ export function EstablishmentPage() {
   const { data, isPending, error, refetch } = usePublicPage(slug)
 
   return (
-    <div className="min-h-dvh bg-zinc-50">
+    <div className="min-h-dvh bg-page">
       <main className="mx-auto w-full max-w-lg pb-10">
         {isPending ? (
           <LoadingBlock />
@@ -47,9 +47,9 @@ export function EstablishmentPage() {
 export function NotFoundPage() {
   return (
     <div className="flex flex-col items-center px-6 pt-24 text-center">
-      <Store className="size-12 text-zinc-300" aria-hidden />
-      <h1 className="mt-4 text-xl font-semibold text-zinc-900">Página não encontrada</h1>
-      <p className="mt-2 text-zinc-600">Confira se o link está certo ou peça um novo link ao estabelecimento.</p>
+      <Store className="size-12 text-ink-ghost" aria-hidden />
+      <h1 className="mt-4 text-xl font-semibold text-ink">Página não encontrada</h1>
+      <p className="mt-2 text-ink-muted">Confira se o link está certo ou peça um novo link ao estabelecimento.</p>
     </div>
   )
 }
@@ -59,7 +59,7 @@ function DemoOnlyNotice({ slug }: { slug: string }) {
   const { user } = useAuth()
   if (!demoBlockedAt(user?.email, slug)) return null
   return (
-    <p role="status" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <p role="status" className="mt-4 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
       {DEMO_ONLY_MESSAGE}
     </p>
   )
@@ -83,19 +83,19 @@ function Page({ data }: { data: PublicPage }) {
       </div>
       <div className="px-5">
         {/* relative z-10: drawn above the cover (which is relative because of the heart) */}
-        <div className="relative z-10 -mt-12 size-24 overflow-hidden rounded-full bg-white ring-4 ring-zinc-50">
+        <div className="relative z-10 -mt-12 size-24 overflow-hidden rounded-full bg-card ring-4 ring-page">
           {e.logoUrl ? (
             <img src={e.logoUrl} alt={`Logo de ${e.name}`} className="size-full object-cover" />
           ) : (
-            <div className="flex size-full items-center justify-center bg-zinc-200 text-3xl font-semibold text-zinc-600">
+            <div className="flex size-full items-center justify-center bg-strong text-3xl font-semibold text-ink-muted">
               {e.name.charAt(0).toUpperCase()}
             </div>
           )}
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold text-zinc-900">{e.name}</h1>
+        <h1 className="mt-3 text-2xl font-semibold text-ink">{e.name}</h1>
         <RatingLine rating={data.rating} />
-        {e.description && <p className="mt-1 whitespace-pre-line text-zinc-600">{e.description}</p>}
+        {e.description && <p className="mt-1 whitespace-pre-line text-ink-muted">{e.description}</p>}
 
         <ContactInfo establishment={e} />
 
@@ -104,7 +104,7 @@ function Page({ data }: { data: PublicPage }) {
         {services.length > 0 && (
           <Link
             to={bookingPath}
-            className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-base font-semibold text-white hover:bg-zinc-800"
+            className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-on-accent hover:bg-accent-hover"
           >
             Agendar horário
           </Link>
@@ -128,10 +128,10 @@ function Page({ data }: { data: PublicPage }) {
 function RatingLine({ rating }: { rating: PublicPage['rating'] }) {
   if (rating.count === 0 || rating.average === null) return null
   return (
-    <a href="#avaliacoes" className="mt-1 inline-flex items-center gap-1.5 text-sm text-zinc-700 hover:underline">
-      <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden />
-      <span className="font-semibold text-zinc-900">{formatRating(rating.average)}</span>
-      <span className="text-zinc-500">· {reviewCountLabel(rating.count)}</span>
+    <a href="#avaliacoes" className="mt-1 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:underline">
+      <Star className="size-4 fill-star text-star" aria-hidden />
+      <span className="font-semibold text-ink">{formatRating(rating.average)}</span>
+      <span className="text-ink-faint">· {reviewCountLabel(rating.count)}</span>
     </a>
   )
 }
@@ -144,15 +144,15 @@ function ReviewsSection({ data }: { data: PublicPage }) {
   return (
     <section id="avaliacoes" className="mt-8 scroll-mt-6">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          <Star className="size-5 fill-amber-400 text-amber-400" aria-hidden />
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
+          <Star className="size-5 fill-star text-star" aria-hidden />
           Avaliações
-          <span className="text-base font-normal text-zinc-500">
+          <span className="text-base font-normal text-ink-faint">
             {formatRating(rating.average)} · {reviewCountLabel(rating.count)}
           </span>
         </h2>
       </div>
-      <div className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+      <div className="divide-y divide-line-soft rounded-2xl bg-card px-5 ring-1 ring-line">
         {latestReviews.map((review) => (
           <ReviewItem key={review.id} review={review} />
         ))}
@@ -160,7 +160,7 @@ function ReviewsSection({ data }: { data: PublicPage }) {
       {rating.count > latestReviews.length && (
         <Link
           to={`/${establishment.slug}/avaliacoes`}
-          className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-zinc-300 bg-white text-sm font-semibold text-zinc-900 hover:bg-zinc-50"
+          className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-line-strong bg-card text-sm font-semibold text-ink hover:bg-soft"
         >
           Ver todas as {reviewCountLabel(rating.count)}
         </Link>
@@ -192,11 +192,11 @@ function PlansSection({ data }: { data: PublicPage }) {
 
   return (
     <section id="planos" className="mt-8 scroll-mt-6">
-      <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold text-zinc-900">
-        <Repeat className="size-5 text-zinc-400" aria-hidden />
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold text-ink">
+        <Repeat className="size-5 text-ink-subtle" aria-hidden />
         Planos
       </h2>
-      <p className="mb-3 text-sm text-zinc-500">Pague por mês e agende sem pagar no local. Cancele quando quiser.</p>
+      <p className="mb-3 text-sm text-ink-faint">Pague por mês e agende sem pagar no local. Cancele quando quiser.</p>
       {error && (
         <div className="mb-3">
           <FormAlert message={error} />
@@ -208,16 +208,16 @@ function PlansSection({ data }: { data: PublicPage }) {
           return (
             <article
               key={plan.id}
-              className={`rounded-2xl bg-white p-5 ring-1 ${isMine ? 'ring-2 ring-emerald-600' : 'ring-zinc-200'}`}
+              className={`rounded-2xl bg-card p-5 ring-1 ${isMine ? 'ring-2 ring-ok' : 'ring-line'}`}
             >
               <div className="flex items-start justify-between gap-3">
-                <h3 className="font-semibold text-zinc-900">{plan.name}</h3>
+                <h3 className="font-semibold text-ink">{plan.name}</h3>
                 <p className="shrink-0 text-right">
-                  <span className="font-semibold text-zinc-900">{formatPrice(plan.priceCents)}</span>
-                  <span className="text-sm text-zinc-500">/mês</span>
+                  <span className="font-semibold text-ink">{formatPrice(plan.priceCents)}</span>
+                  <span className="text-sm text-ink-faint">/mês</span>
                 </p>
               </div>
-              {plan.description && <p className="mt-1 text-sm text-zinc-600">{plan.description}</p>}
+              {plan.description && <p className="mt-1 text-sm text-ink-muted">{plan.description}</p>}
               <div className="mt-3">
                 <PlanItems items={plan.items} />
               </div>
@@ -226,19 +226,19 @@ function PlansSection({ data }: { data: PublicPage }) {
                 {isMine ? (
                   <Link
                     to="/perfil/planos"
-                    className="flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-50 text-sm font-semibold text-emerald-800"
+                    className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ok-soft text-sm font-semibold text-ok"
                   >
                     <BadgeCheck className="size-4" aria-hidden />
                     Seu plano · ver uso do mês
                   </Link>
                 ) : user?.role === 'OWNER' ? null : current ? (
-                  <p className="text-center text-sm text-zinc-500">Você já assina outro plano aqui.</p>
+                  <p className="text-center text-sm text-ink-faint">Você já assina outro plano aqui.</p>
                 ) : !data.paymentsEnabled ? (
-                  <p className="text-center text-sm text-zinc-500">Assinatura online indisponível no momento.</p>
+                  <p className="text-center text-sm text-ink-faint">Assinatura online indisponível no momento.</p>
                 ) : !user ? (
                   <Link
                     to={authLink('/entrar', `/${establishment.slug}#planos`)}
-                    className="flex h-11 items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
+                    className="flex h-11 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent hover:bg-accent-hover"
                   >
                     Entrar para assinar
                   </Link>
@@ -247,7 +247,7 @@ function PlansSection({ data }: { data: PublicPage }) {
                     type="button"
                     onClick={() => handleSubscribe(plan.id)}
                     disabled={subscribe.isPending}
-                    className="flex h-11 w-full items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+                    className="flex h-11 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
                   >
                     {subscribe.isPending && subscribe.variables === plan.id ? 'Abrindo pagamento...' : 'Assinar'}
                   </button>
@@ -278,34 +278,34 @@ function ServicesSection({ services, bookingPath, slug }: ServicesSectionProps) 
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
           aria-controls={listId}
-          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1 text-lg font-semibold text-zinc-900 hover:bg-zinc-100"
+          className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between rounded-xl px-2 py-1 text-lg font-semibold text-ink hover:bg-muted"
         >
           Serviços
           <ChevronDown
-            className={`size-5 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`size-5 text-ink-faint transition-transform ${open ? 'rotate-180' : ''}`}
             aria-hidden
           />
         </button>
       </h2>
       <div id={listId} hidden={!open}>
         {services.length === 0 ? (
-          <p className="rounded-2xl bg-white p-5 text-center text-zinc-600 ring-1 ring-zinc-200">
+          <p className="rounded-2xl bg-card p-5 text-center text-ink-muted ring-1 ring-line">
             Este estabelecimento ainda não abriu a agenda online.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+          <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
             {services.map((service) => {
               const plan = planPriceOf(service.id)
               return (
                 <li key={service.id}>
                   <Link
                     to={`${bookingPath}?servico=${service.id}`}
-                    className="flex items-center gap-4 px-5 py-4 hover:bg-zinc-50"
+                    className="flex items-center gap-4 px-5 py-4 hover:bg-soft"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium text-zinc-900">{service.name}</p>
-                      {service.description && <p className="text-sm text-zinc-500">{service.description}</p>}
-                      <p className="mt-0.5 text-sm text-zinc-600">{formatDuration(service.durationMinutes)}</p>
+                      <p className="font-medium text-ink">{service.name}</p>
+                      {service.description && <p className="text-sm text-ink-faint">{service.description}</p>}
+                      <p className="mt-0.5 text-sm text-ink-muted">{formatDuration(service.durationMinutes)}</p>
                       {plan && (
                         <div className="mt-1">
                           <PlanNote plan={plan} />
@@ -315,9 +315,9 @@ function ServicesSection({ services, bookingPath, slug }: ServicesSectionProps) 
                     <PlanPrice
                       cents={service.priceCents}
                       covered={plan?.limitReached === null}
-                      className="shrink-0 font-semibold text-zinc-900"
+                      className="shrink-0 font-semibold text-ink"
                     />
-                    <ChevronRight className="size-5 shrink-0 text-zinc-400" aria-hidden />
+                    <ChevronRight className="size-5 shrink-0 text-ink-subtle" aria-hidden />
                   </Link>
                 </li>
               )
@@ -371,24 +371,24 @@ function WeekHours({ days, today }: { days: BusinessDay[]; today: number }) {
 
   return (
     <section className="mt-8">
-      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-zinc-900">
-        <Clock className="size-5 text-zinc-400" aria-hidden />
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-ink">
+        <Clock className="size-5 text-ink-subtle" aria-hidden />
         Horário de funcionamento
       </h2>
-      <ul className="divide-y divide-zinc-100 rounded-2xl bg-white px-5 ring-1 ring-zinc-200">
+      <ul className="divide-y divide-line-soft rounded-2xl bg-card px-5 ring-1 ring-line">
         {DISPLAY_ORDER.map((weekday) => {
           const day = days.find((d) => d.weekday === weekday)!
           const isToday = weekday === today
           return (
             <li
               key={weekday}
-              className={`flex justify-between gap-4 py-3 text-sm ${isToday ? 'font-semibold text-zinc-900' : 'text-zinc-700'}`}
+              className={`flex justify-between gap-4 py-3 text-sm ${isToday ? 'font-semibold text-ink' : 'text-ink-soft'}`}
             >
               <span>
                 {DAY_NAMES[weekday]}
-                {isToday && <span className="font-normal text-zinc-500"> (hoje)</span>}
+                {isToday && <span className="font-normal text-ink-faint"> (hoje)</span>}
               </span>
-              <span className={`text-right ${day.open ? '' : 'text-zinc-400'}`}>{dayHours(day)}</span>
+              <span className={`text-right ${day.open ? '' : 'text-ink-subtle'}`}>{dayHours(day)}</span>
             </li>
           )
         })}
@@ -402,24 +402,24 @@ function ClientFooter({ slug }: { slug: string }) {
   const { user } = useAuth()
 
   return (
-    <p className="mt-10 text-center text-sm text-zinc-500">
+    <p className="mt-10 text-center text-sm text-ink-faint">
       {user?.role === 'CLIENT' ? (
-        <Link to="/agendamentos" className="font-semibold text-zinc-900 underline">
+        <Link to="/agendamentos" className="font-semibold text-ink underline">
           Ver meus agendamentos
         </Link>
       ) : !user ? (
         // Both come back to this page, logged in
         <>
-          <Link to={authLink('/entrar', `/${slug}`)} className="font-semibold text-zinc-900 underline">
+          <Link to={authLink('/entrar', `/${slug}`)} className="font-semibold text-ink underline">
             Entrar
           </Link>
           {' ou '}
-          <Link to={authLink('/cadastro', `/${slug}`)} className="font-semibold text-zinc-900 underline">
+          <Link to={authLink('/cadastro', `/${slug}`)} className="font-semibold text-ink underline">
             criar conta
           </Link>
         </>
       ) : null}
-      <span className="mt-4 block text-xs text-zinc-400">Agendamento online por Kortakí</span>
+      <span className="mt-4 block text-xs text-ink-subtle">Agendamento online por Kortakí</span>
     </p>
   )
 }

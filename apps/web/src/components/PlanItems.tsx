@@ -14,10 +14,10 @@ export function PlanItems({ items }: { items: Item[] }) {
   return (
     <ul className="space-y-1.5">
       {items.map((item) => (
-        <li key={item.serviceName} className="flex items-start gap-2 text-sm text-zinc-700">
-          <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
+        <li key={item.serviceName} className="flex items-start gap-2 text-sm text-ink-soft">
+          <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
           <span>
-            <span className="font-medium text-zinc-900">{item.serviceName}</span>: {itemAllowance(item).toLowerCase()}
+            <span className="font-medium text-ink">{item.serviceName}</span>: {itemAllowance(item).toLowerCase()}
           </span>
         </li>
       ))}

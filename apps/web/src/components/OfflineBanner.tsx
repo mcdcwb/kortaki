@@ -23,7 +23,7 @@ export function OfflineBanner() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-50 bg-zinc-900 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-center text-sm text-white"
+      className="sticky top-0 z-50 bg-accent px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-center text-sm text-on-accent"
     >
       <span className="inline-flex items-center gap-2">
         <WifiOff className="size-4 shrink-0" aria-hidden />

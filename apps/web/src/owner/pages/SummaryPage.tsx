@@ -18,8 +18,8 @@ const PERIODS: { key: ReportPeriodKey; label: string }[] = [
 ]
 
 // Chart colors: categorical slots 1 and 2 of the data-viz palette (validated as a pair)
-const SERVICES_COLOR = '#257de0'
-const PLANS_COLOR = '#f47230'
+const SERVICES_COLOR = 'var(--color-chart-services)'
+const PLANS_COLOR = 'var(--color-chart-plans)'
 
 /** Today in São Paulo, "2026-12-16" (only to fill the custom dates at first). */
 function todayInBrazil() {
@@ -51,7 +51,7 @@ export function SummaryPage() {
             aria-pressed={period === p.key}
             onClick={() => setPeriod(p.key)}
             className={`h-9 shrink-0 rounded-full px-4 text-sm font-medium ring-1 ${
-              period === p.key ? 'bg-zinc-900 text-white ring-zinc-900' : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-50'
+              period === p.key ? 'bg-accent text-on-accent ring-accent' : 'bg-card text-ink-soft ring-line hover:bg-soft'
             }`}
           >
             {p.label}
@@ -60,11 +60,11 @@ export function SummaryPage() {
       </div>
 
       {period === 'custom' && (
-        <div className="mb-4 grid grid-cols-2 gap-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+        <div className="mb-4 grid grid-cols-2 gap-3 rounded-2xl bg-card p-4 ring-1 ring-line">
           <DateInput label="De" value={custom.from} onChange={(from) => setCustom((c) => ({ ...c, from }))} />
           <DateInput label="Até" value={custom.to} onChange={(to) => setCustom((c) => ({ ...c, to }))} />
           {!customValid && (
-            <p role="alert" className="col-span-2 text-sm text-red-600">
+            <p role="alert" className="col-span-2 text-sm text-danger">
               Escolha a data inicial antes da final.
             </p>
           )}
@@ -90,13 +90,13 @@ export function SummaryPage() {
 
 function DateInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="block text-sm font-medium text-zinc-700">
+    <label className="block text-sm font-medium text-ink-soft">
       {label}
       <input
         type="date"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 block h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base text-zinc-900"
+        className="mt-1 block h-11 w-full rounded-xl border border-line-strong bg-card px-3 text-base text-ink"
       />
     </label>
   )
@@ -133,12 +133,12 @@ function Cards({ data }: { data: Report }) {
       <Card label="Cancelamentos" value={String(totals.cancelled)} change={change('cancelled', true)} />
       <Card label="Não compareceu" value={String(totals.noShows)} change={change('noShows', true)} />
       {forecast && (
-        <div className="col-span-2 flex items-start gap-3 rounded-2xl bg-zinc-100 p-4">
-          <CalendarClock className="mt-0.5 size-5 shrink-0 text-zinc-500" aria-hidden />
+        <div className="col-span-2 flex items-start gap-3 rounded-2xl bg-muted p-4">
+          <CalendarClock className="mt-0.5 size-5 shrink-0 text-ink-faint" aria-hidden />
           <div>
-            <p className="text-sm text-zinc-600">Previsto</p>
-            <p className="text-xl font-semibold text-zinc-900">{formatPrice(forecast.servicesCents)}</p>
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-ink-muted">Previsto</p>
+            <p className="text-xl font-semibold text-ink">{formatPrice(forecast.servicesCents)}</p>
+            <p className="text-sm text-ink-muted">
               {forecast.appointments === 1 ? '1 agendamento' : `${forecast.appointments} agendamentos`} ainda por
               acontecer neste período. Não entra no faturamento.
             </p>
@@ -161,13 +161,13 @@ function Card({ label, value, hint, wide, change }: CardProps) {
   const tone = changeTone(change.percent, change.lowerIsBetter)
   const Icon = change.percent !== null && change.percent < 0 ? TrendingDown : TrendingUp
   return (
-    <div className={`rounded-2xl bg-white p-4 ring-1 ring-zinc-200 ${wide ? 'col-span-2' : ''}`}>
-      <p className="text-sm text-zinc-600">{label}</p>
-      <p className={`mt-1 font-semibold text-zinc-900 ${wide ? 'text-3xl' : 'text-xl'}`}>{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
+    <div className={`rounded-2xl bg-card p-4 ring-1 ring-line ${wide ? 'col-span-2' : ''}`}>
+      <p className="text-sm text-ink-muted">{label}</p>
+      <p className={`mt-1 font-semibold text-ink ${wide ? 'text-3xl' : 'text-xl'}`}>{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-ink-faint">{hint}</p>}
       <p
         className={`mt-2 flex items-start gap-1 text-xs ${
-          tone === 'good' ? 'text-emerald-700' : tone === 'bad' ? 'text-red-600' : 'text-zinc-500'
+          tone === 'good' ? 'text-ok' : tone === 'bad' ? 'text-danger' : 'text-ink-faint'
         }`}
       >
         {tone !== 'neutral' && <Icon className="mt-px size-3.5 shrink-0" aria-hidden />}
@@ -207,29 +207,29 @@ function RevenueChart({ chart }: { chart: Report['chart'] }) {
 
   return (
     <Section title="Faturamento no período" subtitle={chart.groupBy === 'month' ? 'Por mês' : 'Por dia'}>
-      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600">
+      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
         <Legend color={SERVICES_COLOR} label="Serviços avulsos" />
         <Legend color={PLANS_COLOR} label="Planos" />
       </div>
 
       {/* Readout of the touched bar (the tooltip, made for the finger) */}
-      <p className="mb-2 min-h-10 text-sm text-zinc-700" aria-live="polite">
+      <p className="mb-2 min-h-10 text-sm text-ink-soft" aria-live="polite">
         {active ? (
           <>
-            <span className="font-semibold text-zinc-900">
+            <span className="font-semibold text-ink">
               {pointLabel(active.date)} · {formatPrice(active.totalCents)}
             </span>
             <br />
             Serviços {formatPrice(active.servicesCents)} · Planos {formatPrice(active.plansCents)}
           </>
         ) : (
-          <span className="text-zinc-500">Toque numa barra para ver o valor.</span>
+          <span className="text-ink-faint">Toque numa barra para ver o valor.</span>
         )}
       </p>
 
       <div className="flex gap-2">
         {/* Axis: zero, half and the top, recessive */}
-        <div className="flex w-14 shrink-0 flex-col justify-between text-right text-[11px] text-zinc-500" style={{ height: CHART_HEIGHT }}>
+        <div className="flex w-14 shrink-0 flex-col justify-between text-right text-[11px] text-ink-faint" style={{ height: CHART_HEIGHT }}>
           <span>{shortMoney(max)}</span>
           <span>{shortMoney(max / 2)}</span>
           <span>R$ 0</span>
@@ -245,7 +245,7 @@ function RevenueChart({ chart }: { chart: Report['chart'] }) {
             onPointerLeave={() => setSelected(null)}
           >
             {[0, 0.5, 1].map((f) => (
-              <line key={f} x1={0} x2={width} y1={CHART_HEIGHT * f} y2={CHART_HEIGHT * f} stroke="#e4e4e7" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <line key={f} x1={0} x2={width} y1={CHART_HEIGHT * f} y2={CHART_HEIGHT * f} stroke="var(--color-line)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
             ))}
             {points.map((p, i) => {
               const x = i * slot + (slot - barWidth) / 2
@@ -281,7 +281,7 @@ function RevenueChart({ chart }: { chart: Report['chart'] }) {
               )
             })}
           </svg>
-          <div className="relative mt-1 h-4 text-[11px] text-zinc-500">
+          <div className="relative mt-1 h-4 text-[11px] text-ink-faint">
             {points.map((p, i) =>
               labeled.has(i) ? (
                 <span
@@ -298,9 +298,9 @@ function RevenueChart({ chart }: { chart: Report['chart'] }) {
       </div>
 
       <details className="mt-4 text-sm">
-        <summary className="cursor-pointer font-medium text-zinc-700">Ver em tabela</summary>
+        <summary className="cursor-pointer font-medium text-ink-soft">Ver em tabela</summary>
         <table className="mt-2 w-full text-left">
-          <thead className="text-xs text-zinc-500">
+          <thead className="text-xs text-ink-faint">
             <tr>
               <th className="py-1 font-medium">{chart.groupBy === 'month' ? 'Mês' : 'Dia'}</th>
               <th className="py-1 text-right font-medium">Serviços</th>
@@ -308,7 +308,7 @@ function RevenueChart({ chart }: { chart: Report['chart'] }) {
               <th className="py-1 text-right font-medium">Total</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100 text-zinc-800 tabular-nums">
+          <tbody className="divide-y divide-line-soft text-ink tabular-nums">
             {points.map((p) => (
               <tr key={p.date}>
                 <td className="py-1">{pointLabel(p.date)}</td>
@@ -337,9 +337,9 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
-      <h2 className="font-semibold text-zinc-900">{title}</h2>
-      {subtitle && <p className="text-sm text-zinc-500">{subtitle}</p>}
+    <section className="rounded-2xl bg-card p-4 ring-1 ring-line">
+      <h2 className="font-semibold text-ink">{title}</h2>
+      {subtitle && <p className="text-sm text-ink-faint">{subtitle}</p>}
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -350,18 +350,18 @@ function BarRow({ name, share, right, detail }: { name: string; share: number; r
   return (
     <li className="py-2">
       <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="min-w-0 truncate font-medium text-zinc-900">{name}</span>
-        <span className="shrink-0 tabular-nums text-zinc-900">{right}</span>
+        <span className="min-w-0 truncate font-medium text-ink">{name}</span>
+        <span className="shrink-0 tabular-nums text-ink">{right}</span>
       </div>
-      {detail && <p className="text-xs text-zinc-500">{detail}</p>}
-      <div className="mt-1 h-1.5 rounded-full bg-zinc-100">
+      {detail && <p className="text-xs text-ink-faint">{detail}</p>}
+      <div className="mt-1 h-1.5 rounded-full bg-muted">
         <div className="h-full rounded-full" style={{ width: `${Math.max(2, share * 100)}%`, background: SERVICES_COLOR }} />
       </div>
     </li>
   )
 }
 
-const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-zinc-500">{children}</p>
+const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-ink-faint">{children}</p>
 
 function ServicesList({ services }: { services: Report['services'] }) {
   const max = Math.max(1, ...services.map((s) => s.count))
@@ -370,7 +370,7 @@ function ServicesList({ services }: { services: Report['services'] }) {
       {services.length === 0 ? (
         <Empty>Nenhum atendimento no período.</Empty>
       ) : (
-        <ul className="divide-y divide-zinc-100">
+        <ul className="divide-y divide-line-soft">
           {services.map((s) => (
             <BarRow
               key={s.id}
@@ -393,7 +393,7 @@ function ProfessionalsList({ professionals }: { professionals: Report['professio
       {professionals.length === 0 ? (
         <Empty>Nenhum profissional ativo.</Empty>
       ) : (
-        <ul className="divide-y divide-zinc-100">
+        <ul className="divide-y divide-line-soft">
           {professionals.map((p) => (
             <BarRow
               key={p.id}
@@ -419,12 +419,12 @@ function Busiest({ busiest }: { busiest: Report['busiest'] }) {
         <Empty>Nenhum atendimento no período.</Empty>
       ) : (
         <div className="space-y-5">
-          <ul className="divide-y divide-zinc-100" aria-label="Por dia da semana">
+          <ul className="divide-y divide-line-soft" aria-label="Por dia da semana">
             {busiest.byWeekday.map((d) => (
               <BarRow key={d.weekday} name={d.label} share={d.attended / maxDay} right={count(d.attended)} />
             ))}
           </ul>
-          <ul className="divide-y divide-zinc-100" aria-label="Por horário">
+          <ul className="divide-y divide-line-soft" aria-label="Por horário">
             {busiest.byHour.map((h) => (
               <BarRow
                 key={h.hour}

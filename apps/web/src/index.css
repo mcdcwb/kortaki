@@ -1,5 +1,144 @@
 @import "tailwindcss";
 
+/* Dark mode by class: <html class="dark"> (set before the first paint by the
+   script in index.html, and by lib/theme.ts when the person changes it) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Named colors. Screens use these (bg-card, text-ink, ring-line...), never a
+ * loose palette color, so light and dark come from this one place.
+ * The light values are the ones the app always had.
+ */
+@theme {
+  --color-page: var(--k-page); /* screen background */
+  --color-card: var(--k-card); /* cards, sheets, menus */
+  --color-soft: var(--k-soft); /* hover on a card, very light areas */
+  --color-muted: var(--k-muted); /* chips, icon circles, quiet buttons */
+  --color-strong: var(--k-strong); /* avatar without photo, handles, empty stars */
+
+  --color-ink: var(--k-ink); /* main text */
+  --color-ink-soft: var(--k-ink-soft); /* strong secondary text */
+  --color-ink-muted: var(--k-ink-muted); /* secondary text */
+  --color-ink-faint: var(--k-ink-faint); /* small notes, labels */
+  --color-ink-subtle: var(--k-ink-subtle); /* placeholders, inactive icons */
+  --color-ink-ghost: var(--k-ink-ghost); /* big decorative icons */
+
+  --color-line: var(--k-line); /* card borders */
+  --color-line-soft: var(--k-line-soft); /* dividers inside a card */
+  --color-line-strong: var(--k-line-strong); /* field borders, switch off */
+  --color-line-hover: var(--k-line-hover);
+
+  --color-accent: var(--k-accent); /* main button, selected chip */
+  --color-accent-hover: var(--k-accent-hover);
+  --color-on-accent: var(--k-on-accent); /* text on the accent */
+
+  --color-ok: var(--k-ok); /* Concluído, confirmed */
+  --color-ok-soft: var(--k-ok-soft);
+  --color-ok-solid: var(--k-ok-solid); /* WhatsApp button, progress bar (white text) */
+  --color-ok-solid-hover: var(--k-ok-solid-hover);
+  --color-danger: var(--k-danger); /* Cancelado, errors */
+  --color-danger-soft: var(--k-danger-soft);
+  --color-danger-line: var(--k-danger-line);
+  --color-danger-solid: var(--k-danger-solid); /* red button (white text) */
+  --color-danger-solid-hover: var(--k-danger-solid-hover);
+  --color-warn: var(--k-warn); /* Não compareceu, notices */
+  --color-warn-soft: var(--k-warn-soft);
+  --color-warn-line: var(--k-warn-line);
+  --color-plan: var(--k-plan); /* No seu plano */
+  --color-plan-soft: var(--k-plan-soft);
+  --color-star: var(--k-star); /* review stars */
+
+  /* Summary chart (validated against both backgrounds) */
+  --color-chart-services: var(--k-chart-services);
+  --color-chart-plans: var(--k-chart-plans);
+}
+
+:root {
+  color-scheme: light;
+  --k-page: #fafafa;
+  --k-card: #ffffff;
+  --k-soft: #fafafa;
+  --k-muted: #f4f4f5;
+  --k-strong: #e4e4e7;
+  --k-ink: #18181b;
+  --k-ink-soft: #3f3f46;
+  --k-ink-muted: #52525b;
+  --k-ink-faint: #71717a;
+  --k-ink-subtle: #a1a1aa;
+  --k-ink-ghost: #d4d4d8;
+  --k-line: #e4e4e7;
+  --k-line-soft: #f4f4f5;
+  --k-line-strong: #d4d4d8;
+  --k-line-hover: #a1a1aa;
+  --k-accent: #18181b;
+  --k-accent-hover: #27272a;
+  --k-on-accent: #ffffff;
+  --k-ok: #047857;
+  --k-ok-soft: #ecfdf5;
+  --k-ok-solid: #059669;
+  --k-ok-solid-hover: #047857;
+  --k-danger: #dc2626;
+  --k-danger-soft: #fef2f2;
+  --k-danger-line: #fecaca;
+  --k-danger-solid: #b91c1c;
+  --k-danger-solid-hover: #991b1b;
+  --k-warn: #92400e;
+  --k-warn-soft: #fffbeb;
+  --k-warn-line: #fde68a;
+  --k-plan: #6d28d9;
+  --k-plan-soft: #f5f3ff;
+  --k-star: #fbbf24;
+  --k-chart-services: #257de0;
+  --k-chart-plans: #f47230;
+}
+
+/* Dark: very dark gray (not pure black), cards a bit lighter than the background */
+.dark {
+  color-scheme: dark;
+  --k-page: #141416;
+  --k-card: #1f1f23;
+  --k-soft: #26262b;
+  --k-muted: #2c2c32;
+  --k-strong: #3a3a41;
+  --k-ink: #f4f4f5;
+  --k-ink-soft: #e4e4e7;
+  --k-ink-muted: #c8c8cf;
+  --k-ink-faint: #a1a1aa;
+  --k-ink-subtle: #7d7d87;
+  --k-ink-ghost: #4f4f58;
+  --k-line: #33333a;
+  --k-line-soft: #2a2a30;
+  --k-line-strong: #4a4a52;
+  --k-line-hover: #6e6e78;
+  --k-accent: #f4f4f5;
+  --k-accent-hover: #d4d4d8;
+  --k-on-accent: #18181b;
+  --k-ok: #34d399;
+  --k-ok-soft: #0f2e25;
+  --k-ok-solid: #059669;
+  --k-ok-solid-hover: #047857;
+  --k-danger: #f87171;
+  --k-danger-soft: #3b1a1c;
+  --k-danger-line: #7f1d1d;
+  --k-danger-solid: #b91c1c;
+  --k-danger-solid-hover: #991b1b;
+  --k-warn: #fbbf24;
+  --k-warn-soft: #33270f;
+  --k-warn-line: #78350f;
+  --k-plan: #c4b5fd;
+  --k-plan-soft: #2a2140;
+  --k-star: #fbbf24;
+  --k-chart-services: #338ced;
+  --k-chart-plans: #e76624;
+}
+
+/* The page background is right from the first paint (no white flash) */
+html,
+body {
+  background-color: var(--k-page);
+  color: var(--k-ink);
+}
+
 /* Always keep room for the scrollbar: long pages (Resumo, Início) don't shift
    sideways compared with short ones when switching tabs on a computer */
 html {

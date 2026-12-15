@@ -149,7 +149,7 @@ export function RegisterClientPage() {
       footer={
         <p>
           Já tem conta?{' '}
-          <Link to={loginLink} className="font-semibold text-zinc-900 underline">
+          <Link to={loginLink} className="font-semibold text-ink underline">
             Entrar
           </Link>
         </p>
@@ -170,7 +170,7 @@ export function RegisterBusinessPage() {
       footer={
         <p>
           Já tem conta?{' '}
-          <Link to={switchAuthScreen('/entrar', searchParams)} className="font-semibold text-zinc-900 underline">
+          <Link to={switchAuthScreen('/entrar', searchParams)} className="font-semibold text-ink underline">
             Entrar
           </Link>
         </p>

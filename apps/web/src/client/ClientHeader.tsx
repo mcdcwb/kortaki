@@ -14,19 +14,19 @@ type ClientHeaderProps = {
 export function ClientHeader({ title, backTo, leading }: ClientHeaderProps) {
   return (
     <header className="mb-6">
-      <p className="text-sm font-bold tracking-tight text-zinc-900">Kortakí</p>
+      <p className="text-sm font-bold tracking-tight text-ink">Kortakí</p>
       <div className="mt-4 flex items-center gap-3">
         {backTo && (
           <Link
             to={backTo}
             aria-label="Voltar"
-            className="-my-1 -mr-1 -ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-zinc-900 hover:bg-zinc-100"
+            className="-my-1 -mr-1 -ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-muted"
           >
             <ChevronLeft className="size-7" aria-hidden />
           </Link>
         )}
         {leading}
-        <h1 className="min-w-0 truncate text-2xl font-semibold text-zinc-900">{title}</h1>
+        <h1 className="min-w-0 truncate text-2xl font-semibold text-ink">{title}</h1>
       </div>
     </header>
   )

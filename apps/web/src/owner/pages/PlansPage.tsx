@@ -26,23 +26,23 @@ export function PlansPage() {
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.plans.length === 0 ? (
         <EmptyList
-          icon={<Repeat className="size-10 text-zinc-300" aria-hidden />}
+          icon={<Repeat className="size-10 text-ink-ghost" aria-hidden />}
           title="Nenhum plano ainda"
           text="Crie um plano com os serviços incluídos (ex.: 4 cortes por mês) e o preço mensal."
           action={<NewButton to={NEW} label="Criar plano" />}
         />
       ) : (
-        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
           {data.plans.map((plan) => (
             <ListRow key={plan.id} to={`/painel/servicos/planos/${plan.id}`}>
               <div className="flex items-center gap-2">
-                <p className={`truncate font-medium ${plan.active ? 'text-zinc-900' : 'text-zinc-500'}`}>{plan.name}</p>
+                <p className={`truncate font-medium ${plan.active ? 'text-ink' : 'text-ink-faint'}`}>{plan.name}</p>
                 {!plan.active && <InactiveBadge />}
               </div>
-              <p className="truncate text-sm text-zinc-500">
+              <p className="truncate text-sm text-ink-faint">
                 {formatPrice(plan.priceCents)}/mês · {plan.items.map((i) => i.serviceName).join(', ')}
               </p>
-              <p className="text-sm text-zinc-600">
+              <p className="text-sm text-ink-muted">
                 {plan.subscriberCount === 0
                   ? 'Nenhum assinante'
                   : `${plan.subscriberCount} ${plan.subscriberCount === 1 ? 'assinante' : 'assinantes'}`}

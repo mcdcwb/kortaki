@@ -53,19 +53,19 @@ export function MyPlansPage() {
       <ClientHeader title="Meus planos" backTo="/perfil" />
 
       {payment.waiting && (
-        <p role="status" className="mb-4 flex items-center gap-3 rounded-2xl bg-zinc-900 px-4 py-3 text-sm text-white">
+        <p role="status" className="mb-4 flex items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-sm text-on-accent">
           <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden />
           Confirmando seu pagamento com o Stripe...
         </p>
       )}
       {payment.confirmed && (
-        <p role="status" className="mb-4 flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <p role="status" className="mb-4 flex items-center gap-3 rounded-2xl bg-ok-soft px-4 py-3 text-sm text-ok">
           <CheckCircle2 className="size-5 shrink-0" aria-hidden />
           Pagamento confirmado! Seu plano já está valendo.
         </p>
       )}
       {payment.returned && payment.timedOut && !payment.confirmed && (
-        <p role="status" className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p role="status" className="mb-4 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
           O pagamento ainda não foi confirmado. Isso pode levar alguns minutos: volte a esta tela daqui a pouco.
         </p>
       )}
@@ -76,10 +76,10 @@ export function MyPlansPage() {
         <ErrorBlock error={error} onRetry={refetch} />
       ) : data.subscriptions.length === 0 ? (
         !payment.waiting && (
-          <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-8 text-center ring-1 ring-zinc-200">
-            <Repeat className="size-10 text-zinc-300" aria-hidden />
-            <p className="mt-3 font-medium text-zinc-900">Você não tem plano</p>
-            <p className="mt-1 text-sm text-zinc-500">
+          <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-8 text-center ring-1 ring-line">
+            <Repeat className="size-10 text-ink-ghost" aria-hidden />
+            <p className="mt-3 font-medium text-ink">Você não tem plano</p>
+            <p className="mt-1 text-sm text-ink-faint">
               Os planos aparecem na página de cada estabelecimento, quando ele oferece.
             </p>
           </div>
@@ -112,19 +112,19 @@ function SubscriptionCard({ subscription: sub }: { subscription: MySubscription 
   }
 
   return (
-    <article className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+    <article className="rounded-2xl bg-card p-4 ring-1 ring-line">
       <Link to={`/${e.slug}`} className="flex items-center gap-3">
         <EstablishmentLogo name={e.name} logoUrl={e.logoUrl} size="size-10" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-zinc-900">{sub.plan.name}</p>
-          <p className="truncate text-sm text-zinc-500">
+          <p className="truncate font-semibold text-ink">{sub.plan.name}</p>
+          <p className="truncate text-sm text-ink-faint">
             {e.name} · {formatPrice(sub.plan.priceCents)}/mês
           </p>
         </div>
       </Link>
 
       {sub.status === 'PAST_DUE' ? (
-        <div className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="mt-3 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
           <p className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="size-4" aria-hidden />
             Pagamento pendente
@@ -137,32 +137,32 @@ function SubscriptionCard({ subscription: sub }: { subscription: MySubscription 
               href={sub.pendingInvoiceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-flex h-10 items-center rounded-xl bg-red-700 px-4 font-semibold text-white hover:bg-red-800"
+              className="mt-2 inline-flex h-10 items-center rounded-xl bg-danger-solid px-4 font-semibold text-white hover:bg-danger-solid-hover"
             >
               Pagar agora
             </a>
           )}
         </div>
       ) : sub.cancelAtPeriodEnd ? (
-        <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p className="mt-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
           Cancelado: vale até <span className="font-semibold">{formatDay(sub.currentPeriodEnd)}</span> e não será mais
           cobrado.
         </p>
       ) : (
-        <p className="mt-3 text-sm text-zinc-600">
-          Próxima cobrança: <span className="font-semibold text-zinc-900">{formatDay(sub.currentPeriodEnd)}</span>
+        <p className="mt-3 text-sm text-ink-muted">
+          Próxima cobrança: <span className="font-semibold text-ink">{formatDay(sub.currentPeriodEnd)}</span>
         </p>
       )}
 
-      <h3 className="mt-4 text-sm font-semibold text-zinc-900">
-        Uso deste mês <span className="font-normal text-zinc-500">({formatDay(sub.currentPeriodStart)} a {formatDay(sub.currentPeriodEnd)})</span>
+      <h3 className="mt-4 text-sm font-semibold text-ink">
+        Uso deste mês <span className="font-normal text-ink-faint">({formatDay(sub.currentPeriodStart)} a {formatDay(sub.currentPeriodEnd)})</span>
       </h3>
       <ul className="mt-2 space-y-3">
         {sub.items.map((item) => (
           <li key={item.serviceId}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium text-zinc-900">{item.serviceName}</span>
-              <span className="shrink-0 text-zinc-600">
+              <span className="font-medium text-ink">{item.serviceName}</span>
+              <span className="shrink-0 text-ink-muted">
                 {item.quantityPerMonth !== null
                   ? `${item.used} de ${item.quantityPerMonth} · faltam ${item.remaining}`
                   : item.maxPerWeek !== null
@@ -171,19 +171,19 @@ function SubscriptionCard({ subscription: sub }: { subscription: MySubscription 
               </span>
             </div>
             {item.quantityPerMonth !== null ? (
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-zinc-100">
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-emerald-600"
+                  className="h-full rounded-full bg-ok-solid"
                   style={{ width: `${Math.min(100, (item.used / item.quantityPerMonth) * 100)}%` }}
                 />
               </div>
             ) : (
-              <p className="text-xs text-zinc-500">{itemAllowance(item)}</p>
+              <p className="text-xs text-ink-faint">{itemAllowance(item)}</p>
             )}
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-zinc-500">
+      <p className="mt-3 text-xs text-ink-faint">
         Agendamentos já marcados contam no mês em que acontecem. O que não usar não passa para o mês seguinte.
       </p>
 
@@ -197,7 +197,7 @@ function SubscriptionCard({ subscription: sub }: { subscription: MySubscription 
           type="button"
           onClick={handleCancel}
           disabled={cancel.isPending}
-          className="mt-4 flex h-10 w-full items-center justify-center rounded-xl border border-zinc-300 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+          className="mt-4 flex h-10 w-full items-center justify-center rounded-xl border border-line-strong text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-60"
         >
           {cancel.isPending ? 'Cancelando...' : 'Cancelar assinatura'}
         </button>

@@ -25,7 +25,7 @@ export function AddToCalendarButton({ event, calendarPath, className = '' }: Add
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white text-sm font-semibold text-zinc-900 hover:bg-zinc-50 ${className}`}
+        className={`flex h-10 items-center justify-center gap-2 rounded-xl border border-line-strong bg-card text-sm font-semibold text-ink hover:bg-soft ${className}`}
       >
         <CalendarPlus className="size-4" aria-hidden />
         Adicionar à agenda
@@ -42,18 +42,18 @@ export function AddToCalendarButton({ event, calendarPath, className = '' }: Add
             href={googleCalendarLink(event)}
             external
             onClick={() => setOpen(false)}
-            icon={<CalendarPlus className="size-5 text-zinc-700" aria-hidden />}
+            icon={<CalendarPlus className="size-5 text-ink-soft" aria-hidden />}
             label="Google Agenda"
           />
           <SheetOption
             href={apiUrl(calendarPath)}
             external
             onClick={() => setOpen(false)}
-            icon={<Download className="size-5 text-zinc-700" aria-hidden />}
+            icon={<Download className="size-5 text-ink-soft" aria-hidden />}
             label="Outras agendas"
           />
         </div>
-        <p className="mt-3 px-3 text-xs text-zinc-500">
+        <p className="mt-3 px-3 text-xs text-ink-faint">
           "Outras agendas" baixa um arquivo com lembretes 1 dia antes e 2 horas antes. No iPhone, ele abre direto no
           Calendário.
         </p>

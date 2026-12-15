@@ -5,6 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Agende seu horário em barbearias, salões e manicures." />
     <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <!-- Light or dark before the first paint (no white flash). The same rules as src/lib/theme.ts:
+         "kortaki.theme" = "light" | "dark" | missing ("Automático": follows the phone). -->
+    <script>
+      ;(function () {
+        var choice = null
+        try {
+          choice = localStorage.getItem('kortaki.theme')
+        } catch (e) {}
+        var dark =
+          choice === 'dark' ||
+          (choice !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        var root = document.documentElement
+        if (dark) root.classList.add('dark')
+        root.style.colorScheme = dark ? 'dark' : 'light'
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#141416' : '#ffffff')
+        document.querySelector('meta[name="color-scheme"]').setAttribute('content', dark ? 'dark' : 'light')
+      })()
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <!-- iPhone: "Adicionar à Tela de Início" opens like an app, with this name and icon -->
