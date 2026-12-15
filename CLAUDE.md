@@ -6,7 +6,9 @@ Projeto de portfólio do Luan (GitHub: mcdcwb/kortaki).
 ## Regras para o Claude
 
 - NUNCA adicionar "Co-Authored-By: Claude" nem qualquer menção ao Claude nos commits ou PRs.
-- Nunca fazer git push, a não ser que eu peça explicitamente na mensagem.
+- Pode fazer push quando o usuário pedir. Se a mudança tiver migração de banco, fazer o commit mas NÃO fazer
+  push: avisar que precisa fazer a cópia de segurança no Neon antes, e só fazer o push depois que o usuário
+  confirmar.
 - Explicar as coisas de forma simples e direta, sem jargão desnecessário.
 - Fazer uma etapa por vez e, no final de cada uma, explicar o que foi feito e como testar.
 - Mensagens de commit curtas e em português (ex: "cria cadastro de serviços").
