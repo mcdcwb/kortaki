@@ -1,5 +1,5 @@
-import { CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle, Plus, Repeat } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Plus, Repeat } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { FormAlert } from '../../components/FormAlert'
@@ -8,7 +8,16 @@ import { ApiError } from '../../lib/api'
 import { formatDayLong, formatPrice, shiftDay, timeInZone } from '../../lib/format'
 import { formatPhone } from '../../lib/phone'
 import { namesOf, planLabel } from '../../lib/services'
-import { dayKind, splitAgenda, summaryBoxes, totalOf, type DayKind, type GroupTotal } from '../agenda-sections'
+import {
+  cardActions,
+  dayKind,
+  splitAgenda,
+  summaryBoxes,
+  totalOf,
+  type CardAction,
+  type DayKind,
+  type GroupTotal,
+} from '../agenda-sections'
 import {
   useDayAppointments,
   useEstablishment,
@@ -238,16 +247,17 @@ function DayList({ appointments, timezone, kind, showProfessional }: DayListProp
         cancelled={cancelled.length}
       />
 
-      <div className="space-y-8">
+      <div className="space-y-6">
         {upcoming.length > 0 && (
-          <ListSection title="A seguir" count={upcoming.length}>
+          <ListSection title="Agendados" count={upcoming.length}>
             {upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))}
           </ListSection>
         )}
+        {/* Always starts closed: what matters on the schedule is what's still coming */}
         {attended.length > 0 && (
-          <ListSection title="Atendidos" count={attended.length}>
+          <Collapsible title={`Atendidos (${attended.length}) · ${formatPrice(totalOf(attended).cents)}`}>
             {attended.map((a) => item(a))}
-          </ListSection>
+          </Collapsible>
         )}
         {noShows.length > 0 && (
           <ListSection title="Faltas" count={noShows.length}>
@@ -255,13 +265,9 @@ function DayList({ appointments, timezone, kind, showProfessional }: DayListProp
           </ListSection>
         )}
         {cancelled.length > 0 && (
-          <details className="group">
-            <summary className="mb-3 flex cursor-pointer list-none items-center gap-1 text-sm font-semibold text-zinc-500 hover:text-zinc-900">
-              <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden />
-              Cancelados ({cancelled.length})
-            </summary>
-            <div className="space-y-3">{cancelled.map((a) => item(a))}</div>
-          </details>
+          <Collapsible title={`Cancelados (${cancelled.length})`} muted>
+            {cancelled.map((a) => item(a))}
+          </Collapsible>
         )}
       </div>
     </>
@@ -279,6 +285,23 @@ function ListSection({ title, count, children }: { title: string; count: number;
   )
 }
 
+/** Closed section; the title opens it, with an arrow that turns. */
+function Collapsible({ title, muted, children }: { title: string; muted?: boolean; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary
+        className={`flex cursor-pointer list-none items-center gap-1 text-sm font-semibold hover:text-zinc-900 ${
+          muted ? 'text-zinc-500' : 'text-zinc-700'
+        }`}
+      >
+        <ChevronRight className="size-4 shrink-0 transition group-open:rotate-90" aria-hidden />
+        {title}
+      </summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
+  )
+}
+
 // ─── Summary of the day ──────────────────────────────────
 
 type DaySummaryProps = { kind: DayKind; upcoming: GroupTotal; attended: GroupTotal; missed: number; cancelled: number }
@@ -292,7 +315,7 @@ function DaySummary({ kind, upcoming, attended, missed, cancelled }: DaySummaryP
         box === 'attended' ? (
           <SummaryBox key={box} label="Atendidos" total={attended} />
         ) : box === 'upcoming' ? (
-          <SummaryBox key={box} label="A seguir" total={upcoming} />
+          <SummaryBox key={box} label="Agendados" total={upcoming} />
         ) : (
           // Future days: a no-show can't have happened yet
           <SummaryBox
@@ -326,15 +349,18 @@ type ItemProps = {
   highlight?: 'next' | 'now'
 }
 
+const STATUS_TAG: Partial<Record<OwnerAppointment['status'], { label: string; className: string }>> = {
+  COMPLETED: { label: 'Concluído', className: 'bg-emerald-50 text-emerald-700' },
+  NO_SHOW: { label: 'Não compareceu', className: 'bg-amber-50 text-amber-800' },
+}
+
 function AppointmentItem({ appointment: a, timezone, showProfessional, highlight }: ItemProps) {
   const setStatus = useSetAppointmentStatus()
   const [error, setError] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
 
-  const now = new Date()
-  const started = new Date(a.startsAt) <= now
-  const ended = new Date(a.endsAt) <= now
-  const isActive = a.status === 'PENDING' || a.status === 'CONFIRMED'
   const cancelled = a.status === 'CANCELLED'
+  const tag = STATUS_TAG[a.status]
   const covered = a.services.filter((s) => s.planName)
   const plan = covered.length > 0 ? planLabel(covered[0].planName!) : null
 
@@ -350,13 +376,12 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
     }
   }
 
-  const button =
-    'flex h-9 flex-1 items-center justify-center rounded-lg border border-zinc-300 px-2 text-sm font-semibold hover:bg-zinc-50 disabled:opacity-60'
-  const smallLink = 'text-sm font-medium text-zinc-500 underline hover:text-zinc-900 disabled:opacity-60'
-
   return (
     <article
-      className={`rounded-2xl bg-white p-4 ${highlight ? 'ring-2 ring-zinc-900' : 'ring-1 ring-zinc-200'} ${cancelled ? 'opacity-70' : ''}`}
+      // While the menu is open, the card stays above the next ones (so the menu isn't covered)
+      className={`rounded-2xl bg-white p-4 ${highlight ? 'ring-2 ring-zinc-900' : 'ring-1 ring-zinc-200'} ${
+        menuOpen ? 'relative z-20' : ''
+      }`}
     >
       {highlight && (
         <p className="mb-2 text-xs font-semibold tracking-wide text-zinc-900 uppercase">
@@ -364,31 +389,31 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
         </p>
       )}
       <div className="flex gap-3">
-        <div className={`w-12 shrink-0 ${cancelled ? 'text-zinc-400 line-through' : ''}`}>
+        <div className={`w-12 shrink-0 ${cancelled ? 'text-zinc-400 line-through opacity-70' : ''}`}>
           <p className="font-semibold text-zinc-900">{timeInZone(a.startsAt, timezone)}</p>
           <p className="text-sm text-zinc-500">{timeInZone(a.endsAt, timezone)}</p>
         </div>
 
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${cancelled ? 'opacity-70' : ''}`}>
           <p className={`truncate font-medium ${cancelled ? 'text-zinc-500 line-through' : 'text-zinc-900'}`}>
             {a.client.name}
           </p>
-          <div className="flex items-center gap-1.5 text-sm text-zinc-600">
-            <span className={a.services.length > 1 ? 'min-w-0' : 'min-w-0 truncate'}>{namesOf(a.services)}</span>
-            {showProfessional && (
-              <>
-                <span aria-hidden>·</span>
-                <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-5" textSize="text-[0.625rem]" />
-                <span className="shrink-0">{a.professional.name}</span>
-              </>
-            )}
-          </div>
-          {a.status === 'COMPLETED' && (
-            <p className="mt-1 flex items-center gap-1 text-xs font-medium text-emerald-700">
-              <Check className="size-3.5" aria-hidden />
-              Concluído
+          {tag && (
+            <p className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${tag.className}`}>
+              {tag.label}
             </p>
           )}
+          {/* Flows like text: a long list of services wraps and the professional follows it */}
+          <div className="text-sm text-zinc-600">
+            {namesOf(a.services)}
+            {showProfessional && (
+              <span className="ml-1.5 inline-flex items-center gap-1.5 align-middle whitespace-nowrap">
+                <span aria-hidden>·</span>
+                <Avatar name={a.professional.name} url={a.professional.avatarUrl} size="size-5" textSize="text-[0.625rem]" />
+                {a.professional.name}
+              </span>
+            )}
+          </div>
           {a.bookedByOwner && <p className="mt-0.5 text-xs text-zinc-500">Agendado pelo estabelecimento</p>}
           {/* Plan tag and phone each on their own line, so they don't wrap badly on small screens */}
           {plan && (
@@ -404,62 +429,30 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
               </span>
             </div>
           )}
-          {a.client.phone && !cancelled && (
-            <div className="mt-1">
-              <a
-                href={`https://wa.me/55${a.client.phone}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-emerald-700 hover:underline"
-              >
-                <MessageCircle className="size-4" aria-hidden />
-                {formatPhone(a.client.phone)}
-              </a>
-            </div>
-          )}
+          {a.client.phone && <p className="mt-1 text-sm text-zinc-500">{formatPhone(a.client.phone)}</p>}
         </div>
 
-        {/* Value of the booking: what is paid at the place (R$ 0,00 when the plan covers it all) */}
-        <p
-          className={`max-w-28 shrink-0 text-right text-sm font-semibold ${cancelled ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}
-        >
-          {formatPrice(a.payAtPlaceCents)}
-          {plan && <span className="block text-xs font-medium text-violet-700">{plan}</span>}
-        </p>
+        <div className="flex max-w-36 shrink-0 flex-col items-end">
+          <div className="-mt-1.5 -mr-1.5 flex items-center">
+            {/* Value of the booking: what is paid at the place (R$ 0,00 when the plan covers it all) */}
+            <p className={`text-sm font-semibold ${cancelled ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}>
+              {formatPrice(a.payAtPlaceCents)}
+            </p>
+            <CardMenu
+              appointment={a}
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              disabled={setStatus.isPending}
+              onChoose={(action) => {
+                if (action === 'complete') change('COMPLETED')
+                else if (action === 'no-show') change('NO_SHOW')
+                else if (action === 'cancel') change('CANCELLED')
+              }}
+            />
+          </div>
+          {plan && <p className="pr-7 text-right text-xs font-medium text-violet-700">{plan}</p>}
+        </div>
       </div>
-
-      {/* Actions: each one only when it makes sense (the API checks the same rules) */}
-      {isActive && (started || !ended) && (
-        <div className="mt-3 flex gap-2 border-t border-zinc-100 pt-3">
-          {started && (
-            <>
-              <button type="button" disabled={setStatus.isPending} onClick={() => change('COMPLETED')} className={`${button} text-emerald-700`}>
-                Concluído
-              </button>
-              <button type="button" disabled={setStatus.isPending} onClick={() => change('NO_SHOW')} className={`${button} text-amber-800`}>
-                Não compareceu
-              </button>
-            </>
-          )}
-          {!ended && (
-            <button type="button" disabled={setStatus.isPending} onClick={() => change('CANCELLED')} className={`${button} text-red-600`}>
-              Cancelar
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Marked by mistake: switch between completed and no-show */}
-      {a.status === 'COMPLETED' && (
-        <button type="button" disabled={setStatus.isPending} onClick={() => change('NO_SHOW')} className={`mt-2 ${smallLink}`}>
-          Marcar como não compareceu
-        </button>
-      )}
-      {a.status === 'NO_SHOW' && (
-        <button type="button" disabled={setStatus.isPending} onClick={() => change('COMPLETED')} className={`mt-2 ${smallLink}`}>
-          Marcar como concluído
-        </button>
-      )}
 
       {error && (
         <div className="mt-3">
@@ -467,6 +460,103 @@ function AppointmentItem({ appointment: a, timezone, showProfessional, highlight
         </div>
       )}
     </article>
+  )
+}
+
+const ACTION_LABEL: Record<CardAction, string> = {
+  complete: 'Marcar como concluído',
+  'no-show': 'Marcar como não compareceu',
+  cancel: 'Cancelar agendamento',
+  whatsapp: 'Chamar no WhatsApp',
+}
+
+type CardMenuProps = {
+  appointment: OwnerAppointment
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  disabled: boolean
+  onChoose: (action: Exclude<CardAction, 'whatsapp'>) => void
+}
+
+/** The arrow at the top right of a card: the actions that apply to that booking. */
+function CardMenu({ appointment: a, open, onOpenChange, disabled, onChoose }: CardMenuProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const actions = cardActions(a, new Date())
+
+  // Closes when tapping outside or pressing Esc
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onOpenChange(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onOpenChange(false)
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, onOpenChange])
+
+  if (actions.length === 0) return null
+
+  const itemClass = 'block w-full px-4 py-3 text-left text-sm font-medium hover:bg-zinc-50 disabled:opacity-60'
+  const tone: Record<CardAction, string> = {
+    complete: 'text-emerald-700',
+    'no-show': 'text-amber-800',
+    cancel: 'text-red-600',
+    whatsapp: 'text-zinc-900',
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => onOpenChange(!open)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Ações do agendamento de ${a.client.name}`}
+        className="flex size-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+      >
+        <ChevronDown className={`size-5 transition ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-20 mt-1 w-60 overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-zinc-200"
+        >
+          {actions.map((action) =>
+            action === 'whatsapp' ? (
+              <a
+                key={action}
+                role="menuitem"
+                href={`https://wa.me/55${a.client.phone}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onOpenChange(false)}
+                className={`${itemClass} ${tone[action]}`}
+              >
+                {ACTION_LABEL[action]}
+              </a>
+            ) : (
+              <button
+                key={action}
+                type="button"
+                role="menuitem"
+                disabled={disabled}
+                onClick={() => {
+                  onOpenChange(false)
+                  onChoose(action)
+                }}
+                className={`${itemClass} ${tone[action]}`}
+              >
+                {ACTION_LABEL[action]}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 

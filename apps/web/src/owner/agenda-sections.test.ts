@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { planLabel } from '../lib/services'
-import { dayKind, splitAgenda, summaryBoxes, totalOf } from './agenda-sections'
+import { cardActions, dayKind, splitAgenda, summaryBoxes, totalOf } from './agenda-sections'
 import type { OwnerAppointment } from './queries'
 
 const NOW = new Date('2026-12-07T15:00:00Z') // 12:00 em São Paulo
@@ -64,5 +64,34 @@ describe('nome do plano', () => {
     expect(planLabel('Plano Prata')).toBe('Plano Prata')
     expect(planLabel('plano corte e barba')).toBe('plano corte e barba')
     expect(planLabel('Planos e Cia')).toBe('Plano Planos e Cia') // "Planos" não é "Plano"
+  })
+})
+
+describe('menu do card', () => {
+  const at = (status: OwnerAppointment['status'], startsAt: string, endsAt: string, phone: string | null = '41999990000') => ({
+    status,
+    startsAt,
+    endsAt,
+    client: { name: 'Cliente', phone },
+  })
+  const past = ['2026-12-07T12:00:00Z', '2026-12-07T12:30:00Z'] as const
+  const future = ['2026-12-07T18:00:00Z', '2026-12-07T18:30:00Z'] as const
+  const nowOn = ['2026-12-07T14:45:00Z', '2026-12-07T15:15:00Z'] as const
+
+  it('já passou: concluído ou não compareceu (só o que não é o status atual)', () => {
+    expect(cardActions(at('CONFIRMED', ...past), NOW)).toEqual(['complete', 'no-show', 'whatsapp'])
+    expect(cardActions(at('COMPLETED', ...past), NOW)).toEqual(['no-show', 'whatsapp'])
+    expect(cardActions(at('NO_SHOW', ...past), NOW)).toEqual(['complete', 'whatsapp'])
+  })
+
+  it('ainda não aconteceu: cancelar; acontecendo agora: as duas coisas', () => {
+    expect(cardActions(at('CONFIRMED', ...future), NOW)).toEqual(['cancel', 'whatsapp'])
+    expect(cardActions(at('PENDING', ...nowOn), NOW)).toEqual(['complete', 'no-show', 'cancel', 'whatsapp'])
+  })
+
+  it('cancelado só tem WhatsApp; sem celular, nada de WhatsApp', () => {
+    expect(cardActions(at('CANCELLED', ...future), NOW)).toEqual(['whatsapp'])
+    expect(cardActions(at('CANCELLED', ...past, null), NOW)).toEqual([])
+    expect(cardActions(at('CONFIRMED', ...future, null), NOW)).toEqual(['cancel'])
   })
 })

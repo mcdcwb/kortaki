@@ -51,3 +51,24 @@ export function summaryBoxes(kind: DayKind): ('attended' | 'upcoming' | 'missed'
   if (kind === 'future') return ['upcoming', 'missed']
   return ['attended', 'upcoming', 'missed']
 }
+
+export type CardAction = 'complete' | 'no-show' | 'cancel' | 'whatsapp'
+
+/**
+ * What the menu of a booking offers (the API checks the same rules):
+ * - already started: mark as completed / no-show (only the one that isn't the current status)
+ * - not over yet: cancel
+ * - always (with a mobile): WhatsApp
+ */
+export function cardActions(a: Pick<OwnerAppointment, 'status' | 'startsAt' | 'endsAt' | 'client'>, now: Date): CardAction[] {
+  const actions: CardAction[] = []
+  const started = new Date(a.startsAt) <= now
+  const ended = new Date(a.endsAt) <= now
+  if (a.status !== 'CANCELLED' && started) {
+    if (a.status !== 'COMPLETED') actions.push('complete')
+    if (a.status !== 'NO_SHOW') actions.push('no-show')
+  }
+  if ((a.status === 'PENDING' || a.status === 'CONFIRMED') && !ended) actions.push('cancel')
+  if (a.client.phone) actions.push('whatsapp')
+  return actions
+}
