@@ -98,14 +98,45 @@ export function useCancelAppointment() {
   })
 }
 
+/** Only the phone: name and CPF are changed by the support. */
 export function useUpdateProfile() {
   const request = useAuthedRequest()
   const { updateUser } = useAuth()
 
   return useMutation({
-    mutationFn: (data: { name: string; phone: string }) =>
-      request<{ user: User }>('/auth/me', { method: 'PATCH', body: data }),
+    mutationFn: (data: { phone: string }) => request<{ user: User }>('/auth/me', { method: 'PATCH', body: data }),
     onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+/** Accounts from before the CPF existed: informed once, then locked. */
+export function useAddCpf() {
+  const request = useAuthedRequest()
+  const { updateUser } = useAuth()
+
+  return useMutation({
+    mutationFn: (cpf: string) => request<{ user: User }>('/auth/me/cpf', { method: 'POST', body: { cpf } }),
+    onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+export function useChangeEmail() {
+  const request = useAuthedRequest()
+  const { updateUser } = useAuth()
+
+  return useMutation({
+    mutationFn: (data: { email: string; currentPassword: string }) =>
+      request<{ user: User }>('/auth/me/email', { method: 'PATCH', body: data }),
+    onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+export function useChangePassword() {
+  const request = useAuthedRequest()
+
+  return useMutation({
+    mutationFn: (data: { currentPassword: string; newPassword: string; newPasswordConfirmation: string }) =>
+      request<void>('/auth/me/password', { method: 'PATCH', body: data }),
   })
 }
 

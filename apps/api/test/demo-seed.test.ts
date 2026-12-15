@@ -1,9 +1,10 @@
+import { cpf } from 'cpf-cnpj-validator'
 import { describe, expect, it } from 'vitest'
 import { DEMO_CLIENT_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from '../src/demo/demo-accounts.js'
 import { seedDemo } from '../src/demo/seed-demo.js'
 import { prisma } from '../src/lib/prisma.js'
 import { addDays, nowInZone, weekdayOf } from '../src/lib/timezone.js'
-import { api, bearer, book, createBusinessWithTeam, createClient } from './helpers.js'
+import { api, bearer, book, createBusinessWithTeam, createClient, newCpf } from './helpers.js'
 
 const login = async (email: string) =>
   (await api().post('/auth/login').send({ email, password: DEMO_PASSWORD }).expect(200)).body.token as string
@@ -33,6 +34,9 @@ describe('dados de demonstração', () => {
     expect(today.body.date).toBe(nowInZone(new Date(), 'America/Sao_Paulo').date)
 
     const clientToken = await login(DEMO_CLIENT_EMAIL)
+    // CPF válido (gerado pelo pacote): o cliente demo não cai no bloqueio de agendamento
+    const demoClient = await prisma.user.findUniqueOrThrow({ where: { email: DEMO_CLIENT_EMAIL } })
+    expect(demoClient.cpf && cpf.isValid(demoClient.cpf)).toBe(true)
     const mine = await api().get('/appointments').set(bearer(clientToken)).expect(200)
     expect(mine.body.upcoming).toHaveLength(2)
     expect(mine.body.past).toHaveLength(3)
@@ -150,7 +154,7 @@ describe('dados de demonstração', () => {
   it('ninguém consegue criar conta com email @kortaki.demo', async () => {
     const res = await api()
       .post('/auth/register/client')
-      .send({ name: 'Fulano', email: 'fulano@kortaki.demo', phone: '41999990000', password: 'senha12345' })
+      .send({ name: 'Fulano', email: 'fulano@kortaki.demo', phone: '41999990000', cpf: newCpf(), password: 'senha12345' })
       .expect(400)
     expect(res.body.fieldErrors.email).toMatch(/reservado/)
   })

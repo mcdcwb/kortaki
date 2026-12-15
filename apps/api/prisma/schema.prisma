@@ -41,6 +41,8 @@ model User {
   name             String
   email            String   @unique
   phone            String?
+  // Só números. Obrigatório no cadastro de cliente; nulo nas contas antigas (informado depois, uma vez)
+  cpf              String?  @unique
   avatarUrl        String?  @map("avatar_url") // foto de perfil
   stripeCustomerId String?  @unique @map("stripe_customer_id") // cliente no Stripe (planos)
   passwordHash     String   @map("password_hash")
@@ -77,6 +79,8 @@ model Establishment {
   facebook    String? // ex.: "barbeariadoze" ou "profile.php?id=123"
   tiktok      String? // ex.: "barbeariadoze"
   website     String? // endereço completo, ex.: "https://barbeariadoze.com.br"
+  // CPF (11) ou CNPJ (14, pode ter letras no formato novo), sem máscara. Opcional
+  taxId       String?  @map("tax_id")
   timezone    String   @default("America/Sao_Paulo")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

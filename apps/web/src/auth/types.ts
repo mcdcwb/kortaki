@@ -5,6 +5,8 @@ export type User = {
   name: string
   email: string
   phone: string | null
+  /** CPF partly hidden ("***.456.789-**"); the API never sends it whole. null = not informed yet (old accounts) */
+  cpfMasked: string | null
   /** Profile photo */
   avatarUrl: string | null
   role: UserRole
@@ -15,13 +17,19 @@ export type AuthResponse = {
   user: User
 }
 
-export type RegisterClientInput = {
+type AccountInput = {
   name: string
   email: string
   phone: string
   password: string
 }
 
-export type RegisterBusinessInput = RegisterClientInput & {
+export type RegisterClientInput = AccountInput & {
+  cpf: string
+}
+
+export type RegisterBusinessInput = AccountInput & {
   businessName: string
+  /** The business's CPF or CNPJ (optional) */
+  taxId: string
 }

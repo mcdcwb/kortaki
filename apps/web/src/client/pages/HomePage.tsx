@@ -1,4 +1,4 @@
-import { ChevronRight, Heart, RotateCcw, Star, Store } from 'lucide-react'
+import { ChevronRight, Heart, IdCard, RotateCcw, Star, Store } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
@@ -6,6 +6,7 @@ import { Avatar } from '../../components/Avatar'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { AppointmentCard } from '../AppointmentCard'
 import { ClientHeader } from '../ClientHeader'
+import { CpfSheet } from '../CpfForm'
 import { EstablishmentLogo } from '../EstablishmentLogo'
 import { ReviewSheet } from '../ReviewSheet'
 import { dayInZone, formatDayLong } from '../../lib/format'
@@ -36,11 +37,32 @@ export function HomePage() {
         }
       />
 
+      {user && !user.cpfMasked && <CompleteSignUp />}
       <ReviewPrompt />
       <NextAppointment />
       <Favorites />
       <BookAgain />
     </>
+  )
+}
+
+/** Accounts from before the CPF existed: asks for it (needed to book). Disappears once informed. */
+function CompleteSignUp() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <section className="mb-8 flex items-center gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+      <IdCard className="size-6 shrink-0 text-amber-800" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-medium text-amber-900">Complete seu cadastro: adicione seu CPF</p>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
+      >
+        Adicionar
+      </button>
+      <CpfSheet open={open} onClose={() => setOpen(false)} />
+    </section>
   )
 }
 

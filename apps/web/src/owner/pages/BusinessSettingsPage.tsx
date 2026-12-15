@@ -13,6 +13,7 @@ import { PHONE_TYPE_LABEL, type PhoneType } from '../../lib/contacts'
 import { BRAZILIAN_STATES, formatSlug, formatZipCode } from '../../lib/format'
 import { resizeImage } from '../../lib/image'
 import { formatPhone } from '../../lib/phone'
+import { checkFields, formatTaxId, isValidTaxId, TAX_ID_INVALID } from '../../lib/documents'
 import { useFormSubmit } from '../../lib/use-form-submit'
 import {
   useEstablishment,
@@ -208,6 +209,7 @@ function toFormValues(e: Establishment) {
     facebook: e.facebook ?? '',
     tiktok: e.tiktok ? `@${e.tiktok}` : '',
     website: e.website ?? '',
+    taxId: e.taxId ? formatTaxId(e.taxId) : '',
   }
 }
 
@@ -229,6 +231,7 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
   const [savedAt, setSavedAt] = useState<number | null>(null)
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
+    checkFields({ taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID })
     const { establishment: saved } = await update.mutateAsync({
       ...values,
       // Numbers left blank are simply not saved
@@ -285,6 +288,19 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         error={fieldErrors.description}
         hint={`${values.description.length}/500`}
       />
+
+      <div>
+        <TextField
+          label="CPF ou CNPJ (opcional)"
+          inputMode="text"
+          autoCapitalize="characters"
+          placeholder="000.000.000-00 ou 00.000.000/0000-00"
+          value={values.taxId}
+          onChange={(e) => set('taxId', formatTaxId(e.target.value))}
+          error={fieldErrors.taxId}
+        />
+        <p className="mt-1.5 text-sm text-zinc-500">Não aparece na sua página.</p>
+      </div>
 
       <h2 className="pt-4 text-lg font-semibold text-zinc-900">Contatos</h2>
       <p className="-mt-2 text-sm text-zinc-500">Até {MAX_CONTACTS} números. Eles aparecem na sua página.</p>

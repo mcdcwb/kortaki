@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { appointmentServicesSelect, chosenServices, serviceChoiceFields, withServiceLines } from '../lib/appointment-services.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { calendarPath } from '../lib/calendar.js'
+import { CPF_REQUIRED_TO_BOOK } from '../lib/documents.js'
 import { HttpError } from '../lib/http-error.js'
 import { isOverlapViolation, prisma } from '../lib/prisma.js'
 import { findCoverages } from '../lib/plans.js'
@@ -232,6 +233,13 @@ const TIME_TAKEN = new HttpError(409, 'Esse horário acabou de ser ocupado. Esco
 appointmentsRouter.post('/', async (req, res) => {
   const client = getAuthUser(req)
   const data = createSchema.parse(req.body)
+
+  // Accounts created before the CPF existed have to inform it first ("fieldErrors.cpf" tells the screen)
+  const me = await prisma.user.findUnique({ where: { id: client.id }, select: { cpf: true } })
+  if (!me) throw new HttpError(401, 'Faça login para continuar')
+  if (!me.cpf) {
+    throw new HttpError(403, CPF_REQUIRED_TO_BOOK, { cpf: CPF_REQUIRED_TO_BOOK })
+  }
 
   // The establishment comes from the services
   const establishment = await establishmentOf(data.serviceIds)

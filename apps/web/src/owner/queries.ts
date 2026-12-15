@@ -18,6 +18,8 @@ export type Establishment = SocialLinks & {
   city: string | null
   state: string | null
   zipCode: string | null
+  /** CPF or CNPJ without the mask (optional). Only the owner sees it, never the public page */
+  taxId: string | null
 }
 
 /** How much the owner has already set up (for the "first steps" list). */

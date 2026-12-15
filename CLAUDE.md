@@ -112,6 +112,18 @@ kortaki/
   - Portfólio: todos os pagamentos caem numa conta Stripe só. Em produção seria Stripe
     Connect, cada estabelecimento recebendo na própria conta (detalhes no README).
 
+- CPF e CNPJ (validação e máscara com o pacote cpf-cnpj-validator; Zod na API):
+  - Cadastro de cliente: CPF obrigatório e único, guardado só com números. No banco a coluna
+    é opcional porque as contas antigas não têm CPF.
+  - Conta antiga sem CPF: banner no Início e formulário no Perfil; informa uma vez só. Sem CPF
+    a API recusa o agendamento, e a confirmação pede o CPF ali mesmo.
+  - Perfil: nome e CPF bloqueados (também na API), CPF escondido (***.456.789-**). Email e senha
+    trocam pedindo a senha atual; contas @kortaki.demo não trocam.
+  - Estabelecimento: "CPF ou CNPJ" opcional no cadastro e nos dados do negócio (CNPJ pode ter
+    letras, formato novo da Receita).
+  - Privacidade: a API nunca envia o CPF inteiro (nem para o próprio cliente), o CPF/CNPJ não
+    aparece em rotas públicas nem para outros usuários, e o log de erros esconde esses números.
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

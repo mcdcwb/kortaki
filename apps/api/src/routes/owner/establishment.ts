@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { optionalTaxIdField } from '../../lib/documents.js'
 import { HttpError } from '../../lib/http-error.js'
 import { isUniqueViolation, prisma } from '../../lib/prisma.js'
 import {
@@ -31,6 +32,7 @@ const establishmentSelect = {
   facebook: true,
   tiktok: true,
   website: true,
+  taxId: true, // only here, for the owner: never on the public page
   contacts: { select: { phone: true, type: true, whatsapp: true }, orderBy: { position: 'asc' } },
 } as const
 
@@ -56,6 +58,8 @@ const updateSchema = z.object({
   facebook: optionalSocial(normalizeFacebook, 'Facebook inválido. Informe o usuário ou o link da página'),
   tiktok: optionalSocial(normalizeTiktok, 'TikTok inválido. Informe o usuário, ex.: @barbeariadoze'),
   website: optionalSocial(normalizeWebsite, 'Site inválido, ex.: barbeariadoze.com.br'),
+  /** CPF or CNPJ (optional) */
+  taxId: optionalTaxIdField,
   address: optionalText(200),
   city: optionalText(100),
   state: z

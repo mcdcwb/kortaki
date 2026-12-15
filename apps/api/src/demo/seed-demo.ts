@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { cpf } from 'cpf-cnpj-validator'
 import type { AppointmentStatus, PrismaClient, SubscriptionStatus } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password.js'
 import { totalDuration } from '../lib/appointment-services.js'
@@ -131,6 +132,15 @@ export async function deleteDemoData(prisma: PrismaClient) {
   return { users: userIds.length }
 }
 
+/** A valid CPF (made by the package) that no real account uses. */
+async function freeCpf(prisma: PrismaClient): Promise<string> {
+  for (;;) {
+    const candidate = cpf.generate()
+    const taken = await prisma.user.findUnique({ where: { cpf: candidate }, select: { id: true } })
+    if (!taken) return candidate
+  }
+}
+
 /** Creates the demo barbershop from scratch. `now` decides what is past and what is future. */
 export async function seedDemo(prisma: PrismaClient, now = new Date()) {
   // The demo link must not take the place of a real business
@@ -148,6 +158,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
   const passwordHash = await hashPassword(DEMO_PASSWORD)
 
   // ─── Accounts ───
+  const demoCpf = await freeCpf(prisma)
   const owner = await prisma.user.create({
     data: { name: 'Rafael Pinheiro', email: DEMO_OWNER_EMAIL, phone: '41991110001', passwordHash, role: 'OWNER' },
   })
@@ -158,6 +169,8 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       name,
       email: clientEmails[i],
       phone: `4199222${String(i).padStart(4, '0')}`,
+      // The demo client can book (accounts without CPF can't); the others only appear in the schedule
+      cpf: i === 0 ? demoCpf : null,
       passwordHash,
       role: 'CLIENT' as const,
     })),

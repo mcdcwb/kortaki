@@ -5,18 +5,23 @@ import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
 import { PasswordField, TextField } from '../components/TextField'
+import { checkFields, CPF_INVALID, formatCpf, formatTaxId, isValidCpf, isValidTaxId, TAX_ID_INVALID } from '../lib/documents'
 import { formatPhone } from '../lib/phone'
 import { useFormSubmit } from '../lib/use-form-submit'
 
 type FormValues = {
   businessName: string
+  /** Business's CPF or CNPJ (optional) */
+  taxId: string
   name: string
   email: string
   phone: string
+  /** Client's CPF (required) */
+  cpf: string
   password: string
 }
 
-const emptyForm: FormValues = { businessName: '', name: '', email: '', phone: '', password: '' }
+const emptyForm: FormValues = { businessName: '', taxId: '', name: '', email: '', phone: '', cpf: '', password: '' }
 
 /** Sign-up form shared by clients and business owners. */
 function RegisterForm({ business }: { business: boolean }) {
@@ -24,7 +29,13 @@ function RegisterForm({ business }: { business: boolean }) {
   const [values, setValues] = useState(emptyForm)
 
   // After sign-up, <GuestOnly> sends the user to the right page.
-  const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(() => {
+  const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
+    // Same check as the API, before sending
+    checkFields(
+      business
+        ? { taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID }
+        : { cpf: values.cpf ? !isValidCpf(values.cpf) && CPF_INVALID : 'Informe seu CPF' },
+    )
     const data = {
       name: values.name,
       email: values.email,
@@ -32,8 +43,8 @@ function RegisterForm({ business }: { business: boolean }) {
       password: values.password,
     }
     return business
-      ? registerBusiness({ ...data, businessName: values.businessName })
-      : registerClient(data)
+      ? registerBusiness({ ...data, businessName: values.businessName, taxId: values.taxId })
+      : registerClient({ ...data, cpf: values.cpf })
   })
 
   function update(field: keyof FormValues, value: string) {
@@ -56,6 +67,18 @@ function RegisterForm({ business }: { business: boolean }) {
         />
       )}
 
+      {business && (
+        <TextField
+          label="CPF ou CNPJ (opcional)"
+          inputMode="text"
+          autoCapitalize="characters"
+          placeholder="000.000.000-00 ou 00.000.000/0000-00"
+          value={values.taxId}
+          onChange={(e) => update('taxId', formatTaxId(e.target.value))}
+          error={fieldErrors.taxId}
+        />
+      )}
+
       <TextField
         label={business ? 'Seu nome' : 'Nome'}
         autoComplete="name"
@@ -64,6 +87,17 @@ function RegisterForm({ business }: { business: boolean }) {
         onChange={(e) => update('name', e.target.value)}
         error={fieldErrors.name}
       />
+
+      {!business && (
+        <TextField
+          label="CPF"
+          inputMode="numeric"
+          placeholder="000.000.000-00"
+          value={values.cpf}
+          onChange={(e) => update('cpf', formatCpf(e.target.value))}
+          error={fieldErrors.cpf}
+        />
+      )}
 
       <TextField
         label="Celular"

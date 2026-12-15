@@ -169,24 +169,22 @@ describe('agendar novamente (Início)', () => {
 })
 
 describe('perfil', () => {
-  it('edita nome e celular; o email não muda', async () => {
+  it('edita o celular; nome e CPF só com o suporte; email e senha têm rota própria', async () => {
     const client = await createClient()
 
-    const res = await api()
-      .patch('/auth/me')
-      .set(bearer(client.token))
-      .send({ name: '  Maria Souza ', phone: '(41) 98888-1111', email: 'outro@teste.com' })
-      .expect(200)
+    const res = await api().patch('/auth/me').set(bearer(client.token)).send({ phone: '(41) 98888-1111' }).expect(200)
+    expect(res.body.user).toMatchObject({ name: 'Cliente Teste', phone: '41988881111', email: client.user.email })
 
-    expect(res.body.user).toMatchObject({ name: 'Maria Souza', phone: '41988881111', email: client.user.email })
+    await api().patch('/auth/me').set(bearer(client.token)).send({ name: 'Maria Souza' }).expect(403)
+    await api().patch('/auth/me').set(bearer(client.token)).send({ email: 'outro@teste.com' }).expect(400)
 
     const me = await api().get('/auth/me').set(bearer(client.token)).expect(200)
-    expect(me.body.user.name).toBe('Maria Souza')
+    expect(me.body.user).toMatchObject({ name: 'Cliente Teste', email: client.user.email })
   })
 
-  it('valida nome e celular', async () => {
+  it('valida o celular', async () => {
     const client = await createClient()
-    const res = await api().patch('/auth/me').set(bearer(client.token)).send({ name: 'A', phone: '123' }).expect(400)
-    expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['name', 'phone'])
+    const res = await api().patch('/auth/me').set(bearer(client.token)).send({ phone: '123' }).expect(400)
+    expect(Object.keys(res.body.fieldErrors)).toEqual(['phone'])
   })
 })

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { api, bearer, createClient, createOwner } from './helpers.js'
+import { api, bearer, createClient, createOwner, newCpf } from './helpers.js'
 
 const client = {
   name: 'Ana Teste',
   email: 'ana@teste.com',
   phone: '(41) 98888-7777',
+  cpf: newCpf(),
   password: 'senha12345',
 }
 
@@ -21,7 +22,7 @@ describe('cadastro de cliente', () => {
     await api().post('/auth/register/client').send(client).expect(201)
     const res = await api()
       .post('/auth/register/client')
-      .send({ ...client, email: 'ANA@Teste.com' })
+      .send({ ...client, email: 'ANA@Teste.com', cpf: newCpf() })
       .expect(409)
 
     expect(res.body.message).toBe('Este email já está cadastrado')
@@ -33,7 +34,7 @@ describe('cadastro de cliente', () => {
       .send({ name: '', email: 'nao-e-email', phone: '123', password: '123' })
       .expect(400)
 
-    expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['email', 'name', 'password', 'phone'])
+    expect(Object.keys(res.body.fieldErrors).sort()).toEqual(['cpf', 'email', 'name', 'password', 'phone'])
   })
 })
 

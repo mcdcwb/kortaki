@@ -63,6 +63,8 @@ As assinaturas da demo não existem no Stripe: cancelar uma delas só muda o ban
 | Cliente | `cliente@kortaki.demo` | `demo1234` |
 
 Na tela de login também há os botões **Entrar como dono (demo)** e **Entrar como cliente (demo)**.
+O cliente demo ganha um CPF válido gerado pelo pacote `cpf-cnpj-validator` (sem CPF não dá para agendar).
+As contas demo não trocam email nem senha, para a demonstração não quebrar.
 
 ## Planos e pagamento (Stripe em modo teste)
 

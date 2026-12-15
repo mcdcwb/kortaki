@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { AddToCalendarButton } from '../client/AddToCalendarButton'
+import { CpfForm } from '../client/CpfForm'
 import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
@@ -719,6 +720,10 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
   const coverageOf = (id: string) => coverageData?.services.find((c) => c.serviceId === id)
   const planOf = (id: string) => coverageOf(id)?.planName ?? null
   const [error, setError] = useState<{ message: string; timeTaken: boolean } | null>(null)
+  // Account from before the CPF existed: asked here before "Confirmar agendamento"
+  // (also when the API says so, e.g. data on the phone was old)
+  const [apiAskedCpf, setApiAskedCpf] = useState(false)
+  const needsCpf = user?.role === 'CLIENT' && (!user.cpfMasked || apiAskedCpf)
 
   const covered = choice.services.filter((s) => planOf(s.id))
   const payAtPlace = choice.priceCents - covered.reduce((sum, s) => sum + s.priceCents, 0)
@@ -734,6 +739,10 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
       onBooked(appointment)
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return // logged out: shows "Entrar para confirmar"
+      if (err instanceof ApiError && err.fieldErrors.cpf) {
+        setApiAskedCpf(true)
+        return
+      }
       setError({
         message: err instanceof ApiError ? err.message : 'Não foi possível agendar. Tente novamente.',
         timeTaken: err instanceof ApiError && err.status === 409,
@@ -862,6 +871,12 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
               Sair desta conta
             </Button>
           </>
+        ) : needsCpf ? (
+          <section className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200">
+            <h2 className="font-semibold text-zinc-900">Informe seu CPF para agendar</h2>
+            <p className="mt-1 mb-4 text-sm text-zinc-600">Falta só isso para completar seu cadastro.</p>
+            <CpfForm submitLabel="Salvar CPF" onSaved={() => setApiAskedCpf(false)} />
+          </section>
         ) : (
           !error?.timeTaken && (
             <Button onClick={confirm} loading={book.isPending}>

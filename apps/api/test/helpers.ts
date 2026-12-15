@@ -1,5 +1,7 @@
+import { cpf } from 'cpf-cnpj-validator'
 import request from 'supertest'
 import { app } from '../src/app.js'
+import { prisma } from '../src/lib/prisma.js'
 
 export const api = () => request(app)
 
@@ -21,7 +23,10 @@ export async function createOwner(businessName = 'Barbearia Teste') {
   return { token: res.body.token as string, user: res.body.user }
 }
 
-/** Creates a client and returns their token. */
+/** A valid CPF (made by the package) for a new account. */
+export const newCpf = () => cpf.generate()
+
+/** Creates a client (with a valid CPF) and returns their token. */
 export async function createClient() {
   const res = await api()
     .post('/auth/register/client')
@@ -29,10 +34,18 @@ export async function createClient() {
       name: 'Cliente Teste',
       email: uniqueEmail('cliente'),
       phone: '41988887777',
+      cpf: newCpf(),
       password: 'senha12345',
     })
     .expect(201)
   return { token: res.body.token as string, user: res.body.user }
+}
+
+/** A client created before the CPF existed (no CPF in the database). */
+export async function createLegacyClient() {
+  const client = await createClient()
+  await prisma.user.update({ where: { id: client.user.id }, data: { cpf: null } })
+  return client
 }
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` })

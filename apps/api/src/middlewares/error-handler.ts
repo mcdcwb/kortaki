@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
+import { redactDocuments } from '../lib/documents.js'
 import { HttpError } from '../lib/http-error.js'
 import { MAX_IMAGE_SIZE_MB } from '../lib/storage.js'
 
@@ -36,6 +37,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return
   }
 
-  console.error(error)
+  // Without CPF/CNPJ: some database errors repeat the data that was being saved
+  console.error(redactDocuments(error instanceof Error ? (error.stack ?? error.message) : String(error)))
   res.status(500).json({ message: 'Erro inesperado. Tente novamente.' })
 }
