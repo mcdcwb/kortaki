@@ -26,6 +26,14 @@ export function bookingWindow(timezone: string, now: Date) {
 }
 
 /**
+ * The "qualquer um" rule: whoever has the fewest bookings that day comes first,
+ * to share the work (a tie keeps the order given).
+ */
+export function leastBusyFirst(professionalIds: string[], bookingsOf: (professionalId: string) => number): string[] {
+  return [...professionalIds].sort((a, b) => bookingsOf(a) - bookingsOf(b))
+}
+
+/**
  * Loads from the database everything the calculation needs (services, business
  * hours, professionals and their bookings that day) and returns the free times.
  * Several services: only professionals who do ALL of them, for the total time.

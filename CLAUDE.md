@@ -179,6 +179,10 @@ kortaki/
     nunca ligado a uma conta de verdade.
   - Sem exigência de CPF. "Outro horário" = encaixe a qualquer hora (até fora do expediente, e hoje mesmo
     se já começou), desde que não fique por cima de outro agendamento do profissional.
+  - Profissional: "Qualquer um" primeiro (vem marcado sem o filtro de profissional da agenda). Junta os horários
+    de quem faz todos os serviços; ao tocar no horário mostra "Livres: ..." com um já escolhido (mesma regra do
+    cliente: menos agendamentos no dia) e o dono pode trocar. No encaixe, o app escolhe quem não tem nada no
+    horário. Ao salvar, se o escolhido foi ocupado no meio tempo, a API fica com outro livre ou recusa.
   - Etiqueta "Agendado pelo estabelecimento" (booked_by_owner); entra no Resumo. Depois: "Enviar
     confirmação no WhatsApp" com a mensagem pronta.
 

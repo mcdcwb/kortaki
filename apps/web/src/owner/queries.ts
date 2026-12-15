@@ -540,10 +540,45 @@ export function useOwnerCoverage(params: { clientId: string | null; serviceIds: 
   })
 }
 
+export type OwnerFreeTime = {
+  time: string
+  /** Who is free at this time, the suggested one first (fewest bookings that day) */
+  professionalIds: string[]
+}
+
+/** Free times of a day. professionalId null = "Qualquer um" (everyone who does all the services, together). */
+export function useOwnerFreeTimes(params: { serviceIds: string[]; professionalId: string | null; date: string; enabled: boolean }) {
+  const request = useOwnerRequest()
+  const { serviceIds, professionalId, date, enabled } = params
+  const query = new URLSearchParams({ serviceIds: serviceIds.join(','), date })
+  if (professionalId) query.set('professionalId', professionalId)
+  return useQuery({
+    queryKey: ['owner', 'availability', query.toString()],
+    queryFn: () => request<{ date: string; times: OwnerFreeTime[] }>(`/owner/availability?${query}`),
+    enabled: enabled && serviceIds.length > 0,
+    staleTime: 0,
+  })
+}
+
+/** "Outro horário" with "Qualquer um": who has nothing at that time (the suggested one first). */
+export function useOwnerFitIn(params: { serviceIds: string[]; date: string; time: string | null; enabled: boolean }) {
+  const request = useOwnerRequest()
+  const { serviceIds, date, time, enabled } = params
+  const query = new URLSearchParams({ serviceIds: serviceIds.join(','), date, time: time ?? '' })
+  return useQuery({
+    queryKey: ['owner', 'availability', 'fit-in', query.toString()],
+    queryFn: () => request<{ professionalIds: string[] }>(`/owner/availability/fit-in?${query}`),
+    enabled: enabled && Boolean(time) && serviceIds.length > 0,
+    staleTime: 0,
+  })
+}
+
 export type OwnerBookingInput = {
   client: { type: 'account'; id: string } | { type: 'no-login'; name: string; phone: string }
   serviceIds: string[]
+  /** With anyProfessional: the one picked on the screen (another free one is taken if it's no longer free) */
   professionalId: string
+  anyProfessional: boolean
   date: string
   time: string
   /** "Outro horário": a fit-in, even outside business hours */
@@ -561,6 +596,8 @@ export type OwnerBookingResult = {
     priceCents: number
     payAtPlaceCents: number
   }
+  /** "Qualquer um": the professional picked was taken a moment ago, so another free one got it */
+  professionalChanged: boolean
   establishment: {
     name: string
     timezone: string
@@ -585,6 +622,7 @@ export function useCreateOwnerBooking() {
       queryClient.invalidateQueries({ queryKey: ['owner', 'report'] })
       queryClient.invalidateQueries({ queryKey: ['owner', 'clients'] })
       queryClient.invalidateQueries({ queryKey: ['public', 'availability'] })
+      queryClient.invalidateQueries({ queryKey: ['owner', 'availability'] })
     },
   })
 }

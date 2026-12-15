@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { CalendarCheck, UserCheck } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -13,13 +12,14 @@ import { ApiError } from '../../lib/api'
 import { dayInZone, formatDayLong, formatDuration, formatPrice, shiftDay, timeInZone } from '../../lib/format'
 import { formatPhone } from '../../lib/phone'
 import { MAX_SERVICES_PER_BOOKING, totalDuration } from '../../lib/services'
-import { freeTimesQuery } from '../../public/api'
 import { confirmationMessage, whatsappConfirmationLink } from '../booking-confirmation'
 import {
   useClientSuggestions,
   useCreateOwnerBooking,
   useEstablishment,
   useOwnerCoverage,
+  useOwnerFitIn,
+  useOwnerFreeTimes,
   useProfessionals,
   useServices,
   type ClientSuggestion,
@@ -29,11 +29,14 @@ import {
 
 // The owner books a time for a client (who called, sent a WhatsApp or walked
 // in): client -> services -> professional -> day and time -> confirm.
-// Opened from the schedule with its day and professional filter (?dia=&profissional=).
+// Opened from the schedule with its day and professional filter (?dia=&profissional=);
+// without the filter the professional starts as "Qualquer um".
 
 const TIMEZONE = 'America/Sao_Paulo'
 const BOOKING_WINDOW_DAYS = 30
 const isMobile = (digits: string) => /^[1-9]{2}9\d{8}$/.test(digits)
+/** "Qualquer um" in the professional step */
+const ANY = 'any'
 const todayHere = () => dayInZone(new Date().toISOString(), TIMEZONE)
 
 export function NewBookingPage() {
@@ -57,7 +60,6 @@ export function NewBookingPage() {
 
   return (
     <BookingForm
-      slug={establishment.data.establishment.slug}
       services={services.data.services.filter((s) => s.active)}
       professionals={professionals.data.professionals.filter((p) => p.active)}
       startDay={startDay}
@@ -70,7 +72,6 @@ export function NewBookingPage() {
 }
 
 type FormProps = {
-  slug: string
   services: Service[]
   professionals: { id: string; name: string; services: { id: string }[] }[]
   startDay: string
@@ -80,7 +81,7 @@ type FormProps = {
   onCreated: (result: OwnerBookingResult) => void
 }
 
-function BookingForm({ slug, services, professionals, startDay, startProfessional, today, lastDay, onCreated }: FormProps) {
+function BookingForm({ services, professionals, startDay, startProfessional, today, lastDay, onCreated }: FormProps) {
   // ─── 1. Client ───
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -110,25 +111,44 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
   const duration = totalDuration(chosen)
   function toggleService(id: string) {
     setServiceIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-    setTime(null)
+    pickTime(null)
   }
 
-  // ─── 3. Professional: only who does all the chosen services ───
+  // ─── 3. Professional: only who does all the chosen services, or "Qualquer um" of them ───
   const able = professionals.filter((p) => chosen.every((s) => p.services.some((ps) => ps.id === s.id)))
-  const [professionalId, setProfessionalId] = useState<string | null>(startProfessional)
-  const professional = able.find((p) => p.id === professionalId) ?? null
+  const nameOf = (id: string) => professionals.find((p) => p.id === id)?.name ?? ''
+  const [choice, setChoice] = useState<string>(startProfessional ?? ANY)
+  const anyone = choice === ANY
+  const professional = anyone ? null : (able.find((p) => p.id === choice) ?? null)
+  const professionalReady = anyone ? able.length > 0 : Boolean(professional)
 
   // ─── 4. Day and time ───
   const [day, setDay] = useState(startDay)
   const [time, setTime] = useState<string | null>(null)
   const [custom, setCustom] = useState(false)
   const [customTime, setCustomTime] = useState('')
-  const freeTimes = useQuery({
-    ...freeTimesQuery({ slug, serviceIds: chosen.map((s) => s.id), professionalId, date: day }),
-    enabled: Boolean(professional && chosen.length),
-    staleTime: 0,
+  // "Qualquer um": who will do it, picked by the owner among the free ones (null = the suggested one)
+  const [assigned, setAssigned] = useState<string | null>(null)
+  function pickTime(value: string | null) {
+    setTime(value)
+    setAssigned(null)
+  }
+  const serviceIdList = chosen.map((s) => s.id)
+  const freeTimes = useOwnerFreeTimes({
+    serviceIds: serviceIdList,
+    professionalId: professional?.id ?? null,
+    date: day,
+    enabled: professionalReady && !custom,
   })
   const finalTime = custom ? (/^\d{2}:\d{2}$/.test(customTime) ? customTime : null) : time
+  // Fit-in with "Qualquer um": who has nothing at that time
+  const fitIn = useOwnerFitIn({ serviceIds: serviceIdList, date: day, time: finalTime, enabled: anyone && custom })
+  const freeHere = custom
+    ? (fitIn.data?.professionalIds ?? [])
+    : (freeTimes.data?.times.find((t) => t.time === time)?.professionalIds ?? [])
+  // The suggested one comes first (the client's "qualquer um" rule: fewest bookings that day)
+  const assignedId = assigned && freeHere.includes(assigned) ? assigned : (freeHere[0] ?? null)
+  const finalProfessionalId = anyone ? assignedId : (professional?.id ?? null)
 
   // ─── 5. Confirm ───
   const coverage = useOwnerCoverage({ clientId: account?.id ?? null, serviceIds: chosen.map((s) => s.id), date: day, time: finalTime })
@@ -137,16 +157,17 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
 
   const create = useCreateOwnerBooking()
   const [error, setError] = useState<string | null>(null)
-  const ready = clientReady && chosen.length > 0 && professional && finalTime
+  const ready = clientReady && chosen.length > 0 && finalProfessionalId && finalTime
 
   async function submit() {
-    if (!ready || !professional || !finalTime) return
+    if (!ready || !finalProfessionalId || !finalTime) return
     setError(null)
     try {
       const result = await create.mutateAsync({
         client: account ? { type: 'account', id: account.id } : { type: 'no-login', name: name.trim(), phone: phoneDigits },
         serviceIds: chosen.map((s) => s.id),
-        professionalId: professional.id,
+        professionalId: finalProfessionalId,
+        anyProfessional: anyone,
         date: day,
         time: finalTime,
         custom,
@@ -154,7 +175,11 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
       onCreated(result)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível agendar. Tente novamente.')
-      if (err instanceof ApiError && err.status === 409 && !custom) setTime(null)
+      if (err instanceof ApiError && err.status === 409) {
+        if (!custom) pickTime(null)
+        if (anyone && custom) fitIn.refetch()
+        else freeTimes.refetch()
+      }
     }
   }
 
@@ -232,13 +257,22 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
               <p className="text-sm text-zinc-600">Nenhum profissional faz todos os serviços escolhidos.</p>
             ) : (
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Profissional">
+                <Chip
+                  selected={anyone}
+                  onClick={() => {
+                    setChoice(ANY)
+                    pickTime(null)
+                  }}
+                >
+                  Qualquer um
+                </Chip>
                 {able.map((p) => (
                   <Chip
                     key={p.id}
                     selected={professional?.id === p.id}
                     onClick={() => {
-                      setProfessionalId(p.id)
-                      setTime(null)
+                      setChoice(p.id)
+                      pickTime(null)
                     }}
                   >
                     {p.name}
@@ -249,7 +283,7 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
           </Step>
         )}
 
-        {professional && chosen.length > 0 && (
+        {professionalReady && chosen.length > 0 && (
           <Step number={4} title="Dia e horário">
             <label className="block text-sm font-medium text-zinc-700">
               Dia
@@ -260,7 +294,7 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
                 value={day}
                 onChange={(e) => {
                   if (e.target.value) setDay(e.target.value)
-                  setTime(null)
+                  pickTime(null)
                 }}
                 className="mt-1 block h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base text-zinc-900"
               />
@@ -274,8 +308,8 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
                 ) : freeTimes.data && freeTimes.data.times.length > 0 ? (
                   <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Horários livres">
                     {freeTimes.data.times.map((t) => (
-                      <Chip key={t} selected={time === t} onClick={() => setTime(t)} block>
-                        {t}
+                      <Chip key={t.time} selected={time === t.time} onClick={() => pickTime(t.time)} block>
+                        {t.time}
                       </Chip>
                     ))}
                   </div>
@@ -289,7 +323,7 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
                   checked={custom}
                   onChange={(e) => {
                     setCustom(e.target.checked)
-                    setTime(null)
+                    pickTime(null)
                   }}
                   className="size-5 accent-zinc-900"
                 />
@@ -301,18 +335,33 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
                     label="Horário"
                     type="time"
                     value={customTime}
-                    onChange={(e) => setCustomTime(e.target.value)}
+                    onChange={(e) => {
+                      setCustomTime(e.target.value)
+                      setAssigned(null)
+                    }}
                   />
                   <p className="mt-1 text-xs text-zinc-500">
-                    Pode ser fora do expediente, desde que não fique por cima de outro agendamento de {professional.name}.
+                    {professional
+                      ? `Pode ser fora do expediente, desde que não fique por cima de outro agendamento de ${professional.name}.`
+                      : 'Pode ser fora do expediente. O app escolhe um profissional que não tenha nada nesse horário.'}
                   </p>
                 </div>
+              )}
+
+              {anyone && finalTime && (
+                <FreeProfessionals
+                  loading={custom && fitIn.isPending}
+                  free={freeHere}
+                  selected={assignedId}
+                  nameOf={nameOf}
+                  onSelect={setAssigned}
+                />
               )}
             </div>
           </Step>
         )}
 
-        {ready && professional && finalTime && (
+        {ready && finalProfessionalId && finalTime && (
           <Step number={5} title="Confirmação">
             <dl className="space-y-2 text-sm">
               <Row label="Cliente">
@@ -336,7 +385,7 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
                   ))}
                 </ul>
               </Row>
-              <Row label="Profissional">{professional.name}</Row>
+              <Row label="Profissional">{nameOf(finalProfessionalId)}</Row>
               <Row label="Horário">
                 <span className="first-letter:uppercase">{formatDayLong(day)}</span>, às {finalTime}
                 {custom && <span className="block text-xs text-zinc-500">Encaixe · {formatDuration(duration)}</span>}
@@ -358,6 +407,46 @@ function BookingForm({ slug, services, professionals, startDay, startProfessiona
         )}
       </div>
     </>
+  )
+}
+
+/** "Qualquer um": who is free at the chosen time, one already picked; the owner can switch. */
+function FreeProfessionals({
+  loading,
+  free,
+  selected,
+  nameOf,
+  onSelect,
+}: {
+  loading: boolean
+  free: string[]
+  selected: string | null
+  nameOf: (id: string) => string
+  onSelect: (id: string) => void
+}) {
+  if (loading) return <p className="mt-4 text-sm text-zinc-500">Procurando profissional livre...</p>
+  if (free.length === 0) {
+    return (
+      <p className="mt-4 text-sm font-medium text-red-700" role="alert">
+        Nenhum profissional livre nesse horário
+      </p>
+    )
+  }
+  return (
+    <div className="mt-4">
+      <p className="text-sm text-zinc-600">
+        {free.length > 1 ? 'Livres' : 'Livre'}: {free.map(nameOf).join(', ')}
+      </p>
+      {free.length > 1 && (
+        <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Quem vai atender">
+          {free.map((id) => (
+            <Chip key={id} selected={selected === id} onClick={() => onSelect(id)}>
+              {nameOf(id)}
+            </Chip>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -425,6 +514,11 @@ function Created({ result }: { result: OwnerBookingResult }) {
         {timeInZone(a.startsAt, e.timezone)} com {a.professional.name}
       </p>
       <p className="mt-1 text-sm text-zinc-500">A pagar no local: {formatPrice(a.payAtPlaceCents)}</p>
+      {result.professionalChanged && (
+        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          O profissional escolhido foi ocupado nesse meio tempo. Quem vai atender é {a.professional.name}.
+        </p>
+      )}
 
       <div className="mt-8 w-full space-y-3">
         {a.client.phone && (

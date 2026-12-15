@@ -302,7 +302,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
               </span>
             )}
           </div>
-          <p className="flex items-center gap-1.5 text-sm text-zinc-600">
+          <div className="flex items-center gap-1.5 text-sm text-zinc-600">
             <span className={a.services.length > 1 ? 'min-w-0' : 'min-w-0 truncate'}>{namesOf(a.services)}</span>
             {showProfessional && (
               <>
@@ -311,7 +311,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
                 <span className="shrink-0">{a.professional.name}</span>
               </>
             )}
-          </p>
+          </div>
           {a.bookedByOwner && <p className="mt-0.5 text-xs text-zinc-500">Agendado pelo estabelecimento</p>}
           {covered.length > 0 && (
             <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">

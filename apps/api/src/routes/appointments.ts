@@ -2,7 +2,7 @@ import { Router } from 'express'
 import type { Prisma } from '../generated/prisma/client.js'
 import { z } from 'zod'
 import { appointmentServicesSelect, chosenServices, serviceChoiceFields, withServiceLines } from '../lib/appointment-services.js'
-import { bookingWindow, getAvailability } from '../lib/booking.js'
+import { bookingWindow, getAvailability, leastBusyFirst } from '../lib/booking.js'
 import { establishmentAddressSelect, withStreetLine } from '../lib/address.js'
 import { calendarPath } from '../lib/calendar.js'
 import { CPF_REQUIRED_TO_BOOK } from '../lib/documents.js'
@@ -269,9 +269,7 @@ appointmentsRouter.post('/', async (req, res) => {
   if (!slot) throw TIME_TAKEN
 
   // "Qualquer um": whoever has the fewest bookings that day, to share the work
-  const professionalId = [...slot.professionalIds].sort(
-    (a, b) => busyByProfessional.get(a)!.length - busyByProfessional.get(b)!.length,
-  )[0]
+  const professionalId = leastBusyFirst(slot.professionalIds, (id) => busyByProfessional.get(id)!.length)[0]
 
   const startsAt = zonedToUtc(data.date, data.time, establishment.timezone)
   const endsAt = new Date(startsAt.getTime() + durationMinutes * 60_000)

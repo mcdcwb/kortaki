@@ -196,6 +196,141 @@ describe('horário', () => {
   })
 })
 
+describe('"Qualquer um"', () => {
+  const freeTimes = async (biz: Business, query: Record<string, string> = {}) =>
+    (
+      await api()
+        .get('/owner/availability')
+        .query({ serviceIds: biz.corte, date: '2026-12-08', ...query })
+        .set(biz.auth)
+        .expect(200)
+    ).body.times as { time: string; professionalIds: string[] }[]
+  const at = (times: { time: string; professionalIds: string[] }[], time: string) =>
+    times.find((t) => t.time === time)?.professionalIds
+  const fitIn = async (biz: Business, time: string) =>
+    (
+      await api()
+        .get('/owner/availability/fit-in')
+        .query({ serviceIds: biz.corte, date: '2026-12-08', time })
+        .set(biz.auth)
+        .expect(200)
+    ).body.professionalIds as string[]
+  const anyone = { professionalId: undefined, anyProfessional: true }
+
+  it('junta os horários de todos os profissionais que fazem os serviços', async () => {
+    const biz = await createBusinessWithTeam()
+    // Bia não faz corte: nunca entra no "Qualquer um"
+    const bia = (await api().post('/owner/professionals').set(biz.auth).send({ name: 'Bia', serviceIds: [] }).expect(201))
+      .body.professional.id as string
+    const client = await createClient()
+    await book(client.token, { serviceId: biz.corte, professionalId: biz.ze, date: '2026-12-08', time: '10:00' }).expect(201)
+    await book(client.token, { serviceId: biz.corte, professionalId: biz.ana, date: '2026-12-08', time: '11:00' }).expect(201)
+
+    const times = await freeTimes(biz)
+    expect(at(times, '10:00')).toEqual([biz.ana]) // Zé ocupado, Ana livre
+    expect(at(times, '11:00')).toEqual([biz.ze]) // Ana ocupada, Zé livre
+    expect(at(times, '09:00')).toHaveLength(2)
+    expect(times.some((t) => t.professionalIds.includes(bia))).toBe(false)
+
+    // Com o filtro de profissional: só os horários dele
+    const onlyZe = await freeTimes(biz, { professionalId: biz.ze })
+    expect(at(onlyZe, '10:00')).toBeUndefined()
+    expect(at(onlyZe, '11:00')).toEqual([biz.ze])
+  })
+
+  it('escolhe sozinho quem tem menos agendamentos no dia (a regra do cliente)', async () => {
+    const biz = await createBusinessWithTeam()
+    const client = await createClient()
+    await book(client.token, { serviceId: biz.corte, professionalId: biz.ana, date: '2026-12-08', time: '14:00' }).expect(201)
+    await book(client.token, { serviceId: biz.corte, professionalId: biz.ana, date: '2026-12-08', time: '15:00' }).expect(201)
+
+    // A sugestão vem primeiro: Zé (0 no dia) antes de Ana (2)
+    expect(at(await freeTimes(biz), '09:00')).toEqual([biz.ze, biz.ana])
+
+    // Sem profissional escolhido, a API usa a mesma regra
+    const res = await newBooking(biz, { client: walkIn(), time: '09:00', ...anyone }).expect(201)
+    expect(res.body.appointment.professional).toMatchObject({ id: biz.ze, name: 'Zé' })
+    expect(res.body.professionalChanged).toBe(false)
+  })
+
+  it('o dono pode trocar por outro profissional livre no mesmo horário', async () => {
+    const biz = await createBusinessWithTeam()
+    const times = await freeTimes(biz)
+    const [suggested, other] = at(times, '09:00')!
+    const res = await newBooking(biz, { client: walkIn(), time: '09:00', anyProfessional: true, professionalId: other }).expect(201)
+    expect(res.body.appointment.professional.id).toBe(other)
+    expect(res.body.appointment.professional.id).not.toBe(suggested)
+    expect(res.body.professionalChanged).toBe(false)
+  })
+
+  it('encaixe: escolhe quem não tem nada no horário, ou avisa que ninguém está livre', async () => {
+    const biz = await createBusinessWithTeam()
+    // 20:00 (fora do expediente): Zé já tem um encaixe
+    await newBooking(biz, { client: walkIn('Primeiro', '41990000001'), time: '20:00', custom: true }).expect(201)
+
+    expect(await fitIn(biz, '20:00')).toEqual([biz.ana])
+    expect(await fitIn(biz, '20:30')).toHaveLength(2) // Zé termina às 20:30
+    const res = await newBooking(biz, { client: walkIn(), time: '20:00', custom: true, ...anyone }).expect(201)
+    expect(res.body.appointment.professional.id).toBe(biz.ana)
+
+    // Agora os dois estão ocupados às 20:15
+    expect(await fitIn(biz, '20:15')).toEqual([])
+    const none = await newBooking(biz, { client: walkIn(), time: '20:15', custom: true, ...anyone }).expect(409)
+    expect(none.body.message).toBe('Nenhum profissional livre nesse horário. Escolha outro horário.')
+  })
+
+  it('profissional ocupado no meio tempo: a API fica com outro livre, ou recusa se ninguém sobrar', async () => {
+    const biz = await createBusinessWithTeam()
+    const client = await createClient()
+    // A tela mostrou 10:00 com Zé escolhido...
+    expect(at(await freeTimes(biz), '10:00')).toContain(biz.ze)
+    // ...mas um cliente marcou Zé às 10:00 antes de o dono confirmar
+    await book(client.token, { serviceId: biz.corte, professionalId: biz.ze, date: '2026-12-08', time: '10:00' }).expect(201)
+
+    const res = await newBooking(biz, { client: walkIn(), time: '10:00', anyProfessional: true, professionalId: biz.ze })
+      .expect(201)
+    expect(res.body.appointment.professional).toMatchObject({ id: biz.ana, name: 'Ana' })
+    expect(res.body.professionalChanged).toBe(true)
+
+    // Ninguém mais livre às 10:00
+    const none = await newBooking(biz, {
+      client: walkIn('Outro', '41990000002'),
+      time: '10:00',
+      anyProfessional: true,
+      professionalId: biz.ze,
+    }).expect(409)
+    expect(none.body.message).toBe('Nenhum profissional livre nesse horário. Escolha outro horário.')
+
+    // Profissional escolhido pelo filtro (sem "Qualquer um"): não troca sozinho
+    await book(client.token, { serviceId: biz.corte, professionalId: biz.ze, date: '2026-12-08', time: '11:00' }).expect(201)
+    const taken = await newBooking(biz, { client: walkIn('Mais Um', '41990000003'), time: '11:00' }).expect(409)
+    expect(taken.body.message).toMatch(/não está mais disponível/)
+  })
+
+  it('sem "Qualquer um", o profissional continua obrigatório', async () => {
+    const biz = await createBusinessWithTeam()
+    const res = await newBooking(biz, { client: walkIn(), professionalId: undefined }).expect(400)
+    expect(res.body.fieldErrors).toMatchObject({ professionalId: 'Escolha o profissional' })
+  })
+
+  it('as rotas de horários são só do dono e só do próprio estabelecimento', async () => {
+    const biz = await createBusinessWithTeam()
+    const other = await createBusinessWithTeam('Salão da Ana')
+    const client = await createClient()
+    await api().get('/owner/availability').query({ serviceIds: biz.corte, date: '2026-12-08' }).expect(401)
+    await api()
+      .get('/owner/availability')
+      .query({ serviceIds: biz.corte, date: '2026-12-08' })
+      .set(bearer(client.token))
+      .expect(403)
+    await api()
+      .get('/owner/availability/fit-in')
+      .query({ serviceIds: other.corte, date: '2026-12-08', time: '10:00' })
+      .set(biz.auth)
+      .expect(404)
+  })
+})
+
 describe('segurança e privacidade', () => {
   it('dono não usa serviços, profissionais nem clientes de outro estabelecimento', async () => {
     const biz = await createBusinessWithTeam()
