@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Always keep room for the scrollbar: long pages (Resumo, Início) don't shift
+   sideways compared with short ones when switching tabs on a computer */
+html {
+  scrollbar-gutter: stable;
+}
+
 /* Height of the fixed menu at the bottom, so floating bars sit above it */
 :root {
   --bottom-nav-height: 0px;
