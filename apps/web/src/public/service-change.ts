@@ -13,6 +13,8 @@ export function professionalsForAll(services: Pick<PublicService, 'professionalI
 
 export const NOBODY_DOES_ALL = 'Nenhum profissional faz todos esses serviços juntos. Tire algum serviço.'
 export const TIME_NO_LONGER_FITS = 'Esse horário não comporta mais o tempo total. Escolha outro horário.'
+/** The chosen time was booked by someone else or has passed (e.g. while the client was logging in). */
+export const TIME_TAKEN = 'Esse horário não está mais disponível. Escolha outro horário.'
 
 export type ServiceChange =
   /** Same services as before: back to the confirmation, nothing to do */

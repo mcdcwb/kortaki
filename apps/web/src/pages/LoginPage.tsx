@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { switchAuthScreen } from '../auth/redirect'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
@@ -21,7 +22,7 @@ export function LoginPage() {
   )
 
   // Keep "?voltar=" when going to the sign-up screen
-  const signUpLink = `/cadastro${searchParams.size ? `?${searchParams}` : ''}`
+  const signUpLink = switchAuthScreen('/cadastro', searchParams)
 
   return (
     <AuthLayout

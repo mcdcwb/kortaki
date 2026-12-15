@@ -1,6 +1,7 @@
 import { Heart } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { authLink } from '../auth/redirect'
 import { useFavorites, useToggleFavorite, type FavoriteEstablishment } from './queries'
 
 /** Added to the address after login, so the page favorites on its own. */
@@ -30,7 +31,7 @@ export function FavoriteButton({ establishment, variant = 'plain', className = '
   function handleClick() {
     if (!user) {
       const back = `/${establishment.slug}?${FAVORITE_AFTER_LOGIN}=1`
-      navigate(`/entrar?voltar=${encodeURIComponent(back)}`)
+      navigate(authLink('/entrar', back))
       return
     }
     toggle.mutate({ establishment, favorite: !favorite })

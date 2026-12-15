@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { FullScreenLoader } from '../components/FullScreenLoader'
 import { useAuth } from './auth-context'
-import { destinationFor, homePathFor } from './redirect'
+import { authLink, destinationFor, homePathFor } from './redirect'
 import type { UserRole } from './types'
 
 /** Only lets in logged-in users of the given type. */
@@ -17,8 +17,7 @@ export function RequireRole({ role, children }: { role: UserRole; children: Reac
     if (loggedOutByUser) return <Navigate to="/entrar" replace />
 
     // Not logged in (or session expired): come back here after logging in
-    const voltar = encodeURIComponent(location.pathname + location.search)
-    return <Navigate to={`/entrar?voltar=${voltar}`} replace />
+    return <Navigate to={authLink('/entrar', location.pathname + location.search)} replace />
   }
 
   if (user.role !== role) return <Navigate to={homePathFor(user.role)} replace />

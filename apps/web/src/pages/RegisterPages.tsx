@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { switchAuthScreen } from '../auth/redirect'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
 import { FormAlert } from '../components/FormAlert'
@@ -139,7 +140,7 @@ function RegisterForm({ business }: { business: boolean }) {
 export function RegisterClientPage() {
   const [searchParams] = useSearchParams()
   // Keep "?voltar=" when going back to the login screen
-  const loginLink = `/entrar${searchParams.size ? `?${searchParams}` : ''}`
+  const loginLink = switchAuthScreen('/entrar', searchParams)
 
   return (
     <AuthLayout
@@ -160,6 +161,8 @@ export function RegisterClientPage() {
 }
 
 export function RegisterBusinessPage() {
+  const [searchParams] = useSearchParams()
+
   return (
     <AuthLayout
       title="Cadastre seu negócio"
@@ -167,7 +170,7 @@ export function RegisterBusinessPage() {
       footer={
         <p>
           Já tem conta?{' '}
-          <Link to="/entrar" className="font-semibold text-zinc-900 underline">
+          <Link to={switchAuthScreen('/entrar', searchParams)} className="font-semibold text-zinc-900 underline">
             Entrar
           </Link>
         </p>

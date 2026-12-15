@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, BadgeCheck, CalendarCheck, Check, ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { authLink } from '../auth/redirect'
 import { AddToCalendarButton } from '../client/AddToCalendarButton'
 import { fullAddress } from '../lib/address'
 import { CpfForm } from '../client/CpfForm'
@@ -26,7 +27,7 @@ import {
   type PublicService,
 } from './api'
 import { NotFoundPage } from './EstablishmentPage'
-import { NOBODY_DOES_ALL, planServiceChange, professionalsForAll, TIME_NO_LONGER_FITS } from './service-change'
+import { NOBODY_DOES_ALL, planServiceChange, professionalsForAll, TIME_NO_LONGER_FITS, TIME_TAKEN } from './service-change'
 
 // Booking flow: serviços (up to 4) -> profissional -> dia e horário -> confirmar.
 // Each choice is saved in the address (?servicos=&profissional=&dia=&hora=),
@@ -237,7 +238,8 @@ function BookingFlow({ data }: { data: PublicPage }) {
           // Clean address: reloading the page doesn't try to book the same time again
           setParams({}, { replace: true })
         }}
-        onPickAnotherTime={() => update({ hora: null })}
+        // Taken in the meantime (e.g. while the client was logging in): pick another time, same day and professional
+        onTimeTaken={() => update({ hora: null }, true, TIME_TAKEN)}
         onAddService={() => update({ editar: 'servicos' })}
       />
     </Step>
@@ -707,11 +709,12 @@ type ConfirmStepProps = {
   day: string
   time: string
   onBooked: (appointment: BookedAppointment) => void
-  onPickAnotherTime: () => void
+  /** The chosen time isn't free anymore */
+  onTimeTaken: () => void
   onAddService: () => void
 }
 
-function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPickAnotherTime, onAddService }: ConfirmStepProps) {
+function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onTimeTaken, onAddService }: ConfirmStepProps) {
   const { user, logout } = useAuth()
   const book = useBookAppointment()
   const location = useLocation()
@@ -720,7 +723,7 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
   const { data: coverageData } = useCoverage({ serviceIds, date: day, time }, user?.role === 'CLIENT')
   const coverageOf = (id: string) => coverageData?.services.find((c) => c.serviceId === id)
   const planOf = (id: string) => coverageOf(id)?.planName ?? null
-  const [error, setError] = useState<{ message: string; timeTaken: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
   // Account from before the CPF existed: asked here before "Confirmar agendamento"
   // (also when the API says so, e.g. data on the phone was old)
   const [apiAskedCpf, setApiAskedCpf] = useState(false)
@@ -731,7 +734,20 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
   const planNames = [...new Set(covered.map((s) => planOf(s.id)!))]
 
   // After logging in (or signing up), come back to this exact screen
-  const voltar = encodeURIComponent(location.pathname + location.search)
+  const back = location.pathname + location.search
+
+  // Is the time still free? Checked when the screen opens (e.g. back from logging in,
+  // someone else may have booked it meanwhile). Not after booking: then it's ours.
+  const booking = book.isPending || book.isSuccess
+  const { data: freeNow } = useQuery({
+    ...freeTimesQuery({ slug: data.establishment.slug, serviceIds, professionalId, date: day }),
+    staleTime: 0,
+    enabled: !booking,
+  })
+  const timeTaken = Boolean(freeNow && !freeNow.times.includes(time))
+  useEffect(() => {
+    if (timeTaken && !booking) onTimeTaken()
+  }, [timeTaken, booking, onTimeTaken])
 
   async function confirm() {
     setError(null)
@@ -744,10 +760,11 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
         setApiAskedCpf(true)
         return
       }
-      setError({
-        message: err instanceof ApiError ? err.message : 'Não foi possível agendar. Tente novamente.',
-        timeTaken: err instanceof ApiError && err.status === 409,
-      })
+      if (err instanceof ApiError && err.status === 409) {
+        onTimeTaken() // taken at the last moment
+        return
+      }
+      setError(err instanceof ApiError ? err.message : 'Não foi possível agendar. Tente novamente.')
     }
   }
 
@@ -838,28 +855,19 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
       )}
 
       <div className="mt-6 space-y-3">
-        {error && (
-          <>
-            <FormAlert message={error.message} />
-            {error.timeTaken && (
-              <Button variant="secondary" onClick={onPickAnotherTime}>
-                Escolher outro horário
-              </Button>
-            )}
-          </>
-        )}
+        <FormAlert message={error} />
 
         {!user ? (
           <>
             <Link
-              to={`/entrar?voltar=${voltar}`}
+              to={authLink('/entrar', back)}
               className="flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-base font-semibold text-white hover:bg-zinc-800"
             >
               Entrar para confirmar
             </Link>
             <p className="text-center text-sm text-zinc-600">
               Ainda não tem conta?{' '}
-              <Link to={`/cadastro?voltar=${voltar}`} className="font-semibold text-zinc-900 underline">
+              <Link to={authLink('/cadastro', back)} className="font-semibold text-zinc-900 underline">
                 Criar conta
               </Link>
             </p>
@@ -880,11 +888,9 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
             <CpfForm submitLabel="Salvar CPF" onSaved={() => setApiAskedCpf(false)} />
           </section>
         ) : (
-          !error?.timeTaken && (
-            <Button onClick={confirm} loading={book.isPending}>
-              Confirmar agendamento
-            </Button>
-          )
+          <Button onClick={confirm} loading={book.isPending}>
+            Confirmar agendamento
+          </Button>
         )}
       </div>
     </>

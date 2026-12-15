@@ -142,6 +142,11 @@ kortaki/
     ("Rua X, 123 - Sala 2, Bairro, Cidade - UF"). A API ainda manda "address" (a linha da rua)
     para apps instalados antes da mudança.
 
+- Entrar/criar conta vindo de um estabelecimento: "?voltar=" leva de volta para a página (ou
+  para a confirmação do agendamento, com tudo escolhido). Dono vai sempre para o painel; sem
+  "voltar", o cliente vai para o Início. Só aceita páginas do próprio app (auth/redirect.ts).
+  Na confirmação, se o horário não estiver mais livre, avisa e leva para escolher outro.
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

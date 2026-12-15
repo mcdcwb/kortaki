@@ -2,6 +2,7 @@ import { BadgeCheck, ChevronDown, ChevronRight, Clock, Repeat, Star, Store } fro
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
+import { authLink } from '../auth/redirect'
 import { FAVORITE_AFTER_LOGIN, FavoriteButton } from '../client/FavoriteButton'
 import { usePlanPrices } from '../client/plan-prices'
 import { useMySubscriptions, useSubscribe, useToggleFavorite } from '../client/queries'
@@ -222,7 +223,7 @@ function PlansSection({ data }: { data: PublicPage }) {
                   <p className="text-center text-sm text-zinc-500">Assinatura online indisponível no momento.</p>
                 ) : !user ? (
                   <Link
-                    to={`/entrar?voltar=${encodeURIComponent(`/${establishment.slug}#planos`)}`}
+                    to={authLink('/entrar', `/${establishment.slug}#planos`)}
                     className="flex h-11 items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
                   >
                     Entrar para assinar
@@ -382,7 +383,7 @@ function WeekHours({ days, today }: { days: BusinessDay[]; today: number }) {
   )
 }
 
-/** Logged-in client: link to their bookings. Otherwise: "Entrar". */
+/** Logged-in client: link to their bookings. Otherwise: "Entrar ou criar conta". */
 function ClientFooter({ slug }: { slug: string }) {
   const { user } = useAuth()
 
@@ -393,10 +394,14 @@ function ClientFooter({ slug }: { slug: string }) {
           Ver meus agendamentos
         </Link>
       ) : !user ? (
+        // Both come back to this page, logged in
         <>
-          Já tem conta?{' '}
-          <Link to={`/entrar?voltar=${encodeURIComponent(`/${slug}`)}`} className="font-semibold text-zinc-900 underline">
+          <Link to={authLink('/entrar', `/${slug}`)} className="font-semibold text-zinc-900 underline">
             Entrar
+          </Link>
+          {' ou '}
+          <Link to={authLink('/cadastro', `/${slug}`)} className="font-semibold text-zinc-900 underline">
+            criar conta
           </Link>
         </>
       ) : null}
