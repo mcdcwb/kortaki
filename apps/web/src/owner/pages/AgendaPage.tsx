@@ -106,6 +106,7 @@ export function AgendaPage() {
             timezone={data.timezone}
             kind={dayKind(data.date, data.today)}
             showProfessional={!professionalFilter}
+            newBookingHref={`/painel/agenda/novo${newBookingQuery(dayParam, professionalFilter)}`}
           />
         </>
       )}
@@ -210,19 +211,16 @@ function ProfessionalFilter({ professionals, selected, onChange }: ProfessionalF
 
 // ─── List of the day ─────────────────────────────────────
 
-type DayListProps = { appointments: OwnerAppointment[]; timezone: string; kind: DayKind; showProfessional: boolean }
+type DayListProps = {
+  appointments: OwnerAppointment[]
+  timezone: string
+  kind: DayKind
+  showProfessional: boolean
+  /** Same screen as the "+ Novo" at the top (day and professional on screen) */
+  newBookingHref: string
+}
 
-function DayList({ appointments, timezone, kind, showProfessional }: DayListProps) {
-  if (appointments.length === 0) {
-    return (
-      <section className="flex flex-col items-center rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-zinc-200">
-        <CalendarDays className="size-10 text-zinc-300" aria-hidden />
-        <p className="mt-3 font-medium text-zinc-900">Nenhum agendamento neste dia</p>
-        <p className="mt-1 text-sm text-zinc-500">Quando seus clientes agendarem, os horários aparecem aqui.</p>
-      </section>
-    )
-  }
-
+function DayList({ appointments, timezone, kind, showProfessional, newBookingHref }: DayListProps) {
   const { upcoming, attended, noShows, cancelled } = splitAgenda(appointments, new Date())
   const item = (a: OwnerAppointment, highlight?: 'next' | 'now') => (
     <AppointmentItem
@@ -248,11 +246,27 @@ function DayList({ appointments, timezone, kind, showProfessional }: DayListProp
       />
 
       <div className="space-y-6">
-        {upcoming.length > 0 && (
-          <ListSection title="Agendados" count={upcoming.length}>
-            {upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))}
-          </ListSection>
-        )}
+        {/* Always shown, even empty: it's where the owner looks first */}
+        <ListSection title="Agendados" count={upcoming.length}>
+          {upcoming.length > 0 ? (
+            upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))
+          ) : (
+            <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-6 text-center ring-1 ring-zinc-200">
+              <CalendarDays className="size-8 text-zinc-300" aria-hidden />
+              <p className="mt-2 text-sm text-zinc-600">Nenhum agendamento a seguir neste dia.</p>
+              {/* A past day can't get new bookings (the new booking screen starts today) */}
+              {kind !== 'past' && (
+                <Link
+                  to={newBookingHref}
+                  className="mt-3 flex h-10 items-center gap-1 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-zinc-800"
+                >
+                  <Plus className="size-4" aria-hidden />
+                  Novo agendamento
+                </Link>
+              )}
+            </div>
+          )}
+        </ListSection>
         {/* Always starts closed: what matters on the schedule is what's still coming */}
         {attended.length > 0 && (
           <Collapsible title={`Atendidos (${attended.length}) · ${formatPrice(totalOf(attended).cents)}`}>
