@@ -161,7 +161,7 @@ kortaki/
   - Contas demo só agendam, favoritam, avaliam e assinam na demo; em outro estabelecimento:
     "Conta de demonstração: agende na Barbearia Demonstrativa".
 
-- Resumo do dono (/painel/resumo, primeira aba do painel; GET /owner/reports, cálculo em api/src/lib/reports.ts):
+- Resumo do dono (/painel/resumo, aba depois de Equipe; o painel abre na Agenda; GET /owner/reports, cálculo em api/src/lib/reports.ts):
   - Períodos: Hoje, Esta semana (seg a dom), Este mês, Mês passado e Personalizado (até 366 dias), no fuso
     do estabelecimento. Comparação com o período anterior até o mesmo ponto ("semana passada até agora").
   - Atendido = já terminou e não foi cancelado nem "Não compareceu". Preço = o guardado no agendamento.

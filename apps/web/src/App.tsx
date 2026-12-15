@@ -74,7 +74,7 @@ export default function App() {
               element={<RequireRole role="OWNER"><OwnerLayout /></RequireRole>}
             >
               {/* The owner lands on the "Resumo" */}
-              <Route index element={<Navigate to="resumo" replace />} />
+              <Route index element={<Navigate to="agenda" replace />} />
               <Route path="resumo" element={<SummaryPage />} />
               <Route path="agenda" element={<AgendaPage />} />
               <Route path="agenda/novo" element={<NewBookingPage />} />
