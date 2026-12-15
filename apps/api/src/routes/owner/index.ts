@@ -4,6 +4,7 @@ import { loadOwnerEstablishment } from '../../middlewares/owner.js'
 import { ownerAppointmentsRouter } from './appointments.js'
 import { businessHoursRouter } from './business-hours.js'
 import { establishmentRouter } from './establishment.js'
+import { plansRouter } from './plans.js'
 import { professionalsRouter } from './professionals.js'
 import { ownerReviewsRouter } from './reviews.js'
 import { servicesRouter } from './services.js'
@@ -22,3 +23,4 @@ ownerRouter.use('/professionals', professionalsRouter)
 ownerRouter.use('/business-hours', businessHoursRouter)
 ownerRouter.use('/appointments', ownerAppointmentsRouter)
 ownerRouter.use('/reviews', ownerReviewsRouter)
+ownerRouter.use('/plans', plansRouter)

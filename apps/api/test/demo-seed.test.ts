@@ -51,6 +51,19 @@ describe('dados de demonstração', () => {
     const pending = await api().get('/reviews/pending').set(bearer(clientToken)).expect(200)
     expect(pending.body.appointment).not.toBeNull()
 
+    // Planos: 3 na página; o cliente demo assina um, com agendamentos cobertos
+    expect(page.body.plans).toHaveLength(3)
+    const plans = await api().get('/subscriptions').set(bearer(clientToken)).expect(200)
+    expect(plans.body.subscriptions).toHaveLength(1)
+    expect(plans.body.subscriptions[0]).toMatchObject({ status: 'ACTIVE', plan: { name: 'Completo' } })
+    const covered = [...mine.body.upcoming, ...mine.body.past].filter((a: { subscription: unknown }) => a.subscription)
+    expect(covered.length).toBeGreaterThan(0)
+    expect(result.covered).toBeGreaterThan(5)
+    const owner = await api().get('/owner/plans').set(bearer(ownerToken)).expect(200)
+    const statuses = await prisma.subscription.findMany({ select: { status: true } })
+    expect(new Set(statuses.map((s) => s.status))).toEqual(new Set(['ACTIVE', 'PAST_DUE', 'CANCELED']))
+    expect(owner.body.plans.every((p: { locked: boolean }) => p.locked)).toBe(true)
+
     expect(result.appointments).toBeGreaterThan(200)
     expect(result.upcoming).toBeGreaterThan(30)
   })

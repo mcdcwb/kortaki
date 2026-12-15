@@ -51,8 +51,9 @@ npm run dev:web
 
 ## Demonstração
 
-`npm run db:seed` cria a **Barbearia Pinheiro** (`/barbearia-demo`) com serviços, equipe e
-agendamentos em volta de hoje. Rodar de novo apaga e recria só as contas demo.
+`npm run db:seed` cria a **Barbearia Pinheiro** (`/barbearia-demo`) com serviços, equipe,
+agendamentos em volta de hoje, avaliações e 3 planos (o cliente demo assina o "Completo").
+As assinaturas da demo não existem no Stripe: cancelar uma delas só muda o banco. Rodar de novo apaga e recria só as contas demo.
 
 | Conta   | Email                  | Senha      |
 | ------- | ---------------------- | ---------- |
@@ -60,6 +61,59 @@ agendamentos em volta de hoje. Rodar de novo apaga e recria só as contas demo.
 | Cliente | `cliente@kortaki.demo` | `demo1234` |
 
 Na tela de login também há os botões **Entrar como dono (demo)** e **Entrar como cliente (demo)**.
+
+## Planos e pagamento (Stripe em modo teste)
+
+Cada estabelecimento monta seus planos de assinatura (ex.: 4 cortes por mês por R$ 159,90)
+em **Ajustes → Planos**. O cliente assina pela página do estabelecimento, pagando com cartão
+na página do próprio **Stripe** (Checkout), e a cobrança se repete todo mês. Ao agendar um
+serviço incluído, o plano é usado sozinho ("Coberto pelo seu plano").
+
+- **Modo teste:** nenhum dinheiro de verdade. A API recusa chaves de produção (`sk_live_`).
+- **Quem decide se está pago é o Stripe**, pelo aviso que ele manda para a API
+  (webhook em `/stripe/webhook`, com assinatura conferida), e não a tela de volta do pagamento.
+- **Uma conta Stripe só:** por ser portfólio, todos os pagamentos caem na conta do Kortakí.
+
+### Como seria em produção
+
+Cada estabelecimento receberia na **própria conta**, com o
+[Stripe Connect](https://docs.stripe.com/connect):
+
+1. No painel, o dono tocaria em "Receber pagamentos" e criaria (ou ligaria) a conta dele no
+   Stripe por um cadastro do próprio Stripe (contas *Express*). O Kortakí guardaria o id da
+   conta (`acct_...`) no estabelecimento.
+2. Cada assinatura seria criada em nome dessa conta (`transfer_data.destination` /
+   `on_behalf_of`), então o dinheiro iria direto para o estabelecimento, e o nome dele
+   apareceria na fatura do cartão.
+3. O Kortakí poderia ficar com uma comissão em cada cobrança (`application_fee_percent`).
+4. Os avisos do Stripe viriam de cada conta conectada (webhook "Connect"), e o resto do
+   app (planos, usos, agenda) continuaria igual.
+
+### Testar no computador
+
+1. Crie uma conta em [dashboard.stripe.com/register](https://dashboard.stripe.com/register)
+   (para o modo teste não precisa ativar a conta nem informar banco).
+2. Em **Developers → API keys**, copie a **Secret key** (`sk_test_...`) para
+   `STRIPE_SECRET_KEY` no `apps/api/.env`.
+3. Instale o [Stripe CLI](https://docs.stripe.com/stripe-cli), rode `stripe login` e depois
+   `stripe listen --forward-to localhost:3333/stripe/webhook`. Copie o `whsec_...` que
+   aparece para `STRIPE_WEBHOOK_SECRET` e reinicie a API. Deixe o `stripe listen` aberto.
+4. Assine um plano em `/barbearia-demo` com um cartão de teste:
+
+| Cartão                | O que acontece                                  |
+| --------------------- | ----------------------------------------------- |
+| `4242 4242 4242 4242` | Pagamento aprovado                              |
+| `4000 0000 0000 9995` | Recusado na hora (saldo insuficiente)           |
+| `4000 0000 0000 0341` | Aceito como cartão, mas toda cobrança nele falha |
+
+Use qualquer data futura, qualquer CVC e qualquer CEP.
+
+**Simular a cobrança do mês falhando:** assine com o `4242`. No painel do Stripe, abra a
+assinatura (Billing → Subscriptions), troque o cartão dela pelo `0341` e cobre de novo na hora
+(por exemplo, atualizando a assinatura para reiniciar o ciclo de cobrança agora). A cobrança
+falha, o Stripe avisa a API e o plano fica "Pagamento pendente" (não cobre novos agendamentos).
+Em **Meus planos**, o botão **Pagar agora** abre a fatura do Stripe: pague com o `4242` e o
+plano volta a valer.
 
 ## Colocar no ar
 

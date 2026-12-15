@@ -157,6 +157,13 @@ servicesRouter.delete('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
   await ensureOwnedService(req.params.id, establishmentId)
 
+  if (await prisma.planItem.count({ where: { serviceId: req.params.id } })) {
+    throw new HttpError(
+      409,
+      'Este serviço faz parte de um plano e não pode ser excluído. Tire-o dos planos ou desative-o.',
+    )
+  }
+
   try {
     await prisma.service.delete({ where: { id: req.params.id } })
   } catch (error) {

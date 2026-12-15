@@ -1,0 +1,171 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { env } from '../env.js'
+import { HttpError } from '../lib/http-error.js'
+import { usageOf } from '../lib/plans.js'
+import { prisma } from '../lib/prisma.js'
+import { paymentsEnabled, stripeApi } from '../lib/stripe.js'
+import { saveSubscription } from '../lib/subscription-sync.js'
+import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
+
+/** The client's plans: subscribe (Stripe Checkout), see usage and cancel. */
+export const subscriptionsRouter = Router()
+
+subscriptionsRouter.use(requireAuth, requireRole('CLIENT'))
+
+/** Subscriptions that still matter: paid, or with a charge to pay. */
+const CURRENT_STATUSES = ['ACTIVE', 'PAST_DUE'] as const
+
+/** "Meus planos": current plan, usage this month and next charge. */
+subscriptionsRouter.get('/', async (req, res) => {
+  const clientId = getAuthUser(req).id
+  const now = new Date()
+
+  const subscriptions = await prisma.subscription.findMany({
+    where: { clientId, status: { in: [...CURRENT_STATUSES] } },
+    select: {
+      id: true,
+      status: true,
+      currentPeriodStart: true,
+      currentPeriodEnd: true,
+      cancelAtPeriodEnd: true,
+      pendingInvoiceUrl: true,
+      createdAt: true,
+      plan: {
+        select: {
+          id: true,
+          name: true,
+          priceCents: true,
+          items: {
+            select: { serviceId: true, quantityPerMonth: true, maxPerWeek: true, service: { select: { name: true } } },
+            orderBy: { service: { name: 'asc' } },
+          },
+        },
+      },
+      establishment: { select: { name: true, slug: true, logoUrl: true, timezone: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  const result = await Promise.all(
+    subscriptions.map(async ({ plan, establishment, ...sub }) => {
+      const usage = await usageOf(prisma, { ...sub, plan }, establishment.timezone, now)
+      const { timezone: _timezone, ...place } = establishment
+      return {
+        ...sub,
+        plan: { id: plan.id, name: plan.name, priceCents: plan.priceCents },
+        establishment: place,
+        items: usage.map((u, i) => ({ ...u, serviceName: plan.items[i].service.name })),
+      }
+    }),
+  )
+
+  res.json({ subscriptions: result })
+})
+
+const checkoutSchema = z.object({
+  planId: z.string({ error: 'Plano não encontrado' }).min(1, 'Plano não encontrado'),
+})
+
+/** The site address the client is on (one of WEB_URL), to come back to after paying. */
+function siteAddress(origin: string | undefined): string {
+  return origin && env.WEB_URL.includes(origin) ? origin : env.WEB_URL[0]
+}
+
+/**
+ * Starts subscribing: creates the payment page on Stripe and returns its
+ * address. The plan only becomes active when Stripe confirms the payment (webhook).
+ */
+subscriptionsRouter.post('/checkout', async (req, res) => {
+  if (!paymentsEnabled) throw new HttpError(503, 'O pagamento online não está disponível no momento.')
+  const clientId = getAuthUser(req).id
+  const { planId } = checkoutSchema.parse(req.body)
+
+  const plan = await prisma.plan.findFirst({
+    where: { id: planId, active: true },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      priceCents: true,
+      establishmentId: true,
+      establishment: { select: { name: true, slug: true } },
+    },
+  })
+  if (!plan) throw new HttpError(404, 'Plano não encontrado')
+
+  // One plan per business per client
+  const current = await prisma.subscription.findFirst({
+    where: { clientId, establishmentId: plan.establishmentId, status: { in: [...CURRENT_STATUSES] } },
+    select: { id: true },
+  })
+  if (current) throw new HttpError(409, 'Você já assina um plano deste estabelecimento. Veja em Perfil > Meus planos.')
+
+  // The client's record on Stripe (created once, reused for every plan)
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: clientId },
+    select: { name: true, email: true, stripeCustomerId: true },
+  })
+  let customerId = user.stripeCustomerId
+  if (!customerId) {
+    customerId = (await stripeApi().createCustomer({ email: user.email, name: user.name, userId: clientId })).id
+    await prisma.user.update({ where: { id: clientId }, data: { stripeCustomerId: customerId } })
+  }
+
+  const site = siteAddress(req.header('origin'))
+  // Who and which plan: read back when Stripe's notices arrive
+  const metadata = { planId: plan.id, clientId }
+  const session = await stripeApi().createCheckout({
+    mode: 'subscription',
+    customer: customerId,
+    client_reference_id: clientId,
+    locale: 'pt-BR',
+    line_items: [
+      {
+        quantity: 1,
+        // Price made here: the plan's current price (editing it later only affects new subscribers)
+        price_data: {
+          currency: 'brl',
+          unit_amount: plan.priceCents,
+          recurring: { interval: 'month' },
+          product_data: {
+            name: `${plan.name} · ${plan.establishment.name}`,
+            ...(plan.description && { description: plan.description }),
+          },
+        },
+      },
+    ],
+    subscription_data: { metadata },
+    metadata,
+    success_url: `${site}/perfil/planos?assinatura=ok`,
+    cancel_url: `${site}/${plan.establishment.slug}#planos`,
+  })
+  if (!session.url) throw new HttpError(502, 'Não foi possível abrir o pagamento agora. Tente novamente.')
+
+  res.json({ url: session.url })
+})
+
+/**
+ * Cancels at the end of the month already paid: until then the plan keeps
+ * covering bookings, and nothing else is charged.
+ */
+subscriptionsRouter.post('/:id/cancel', async (req, res) => {
+  const clientId = getAuthUser(req).id
+  const sub = await prisma.subscription.findFirst({
+    where: { id: req.params.id, clientId, status: { in: [...CURRENT_STATUSES] } },
+    select: { id: true, stripeSubscriptionId: true, cancelAtPeriodEnd: true },
+  })
+  if (!sub) throw new HttpError(404, 'Assinatura não encontrada')
+
+  if (!sub.cancelAtPeriodEnd) {
+    if (sub.stripeSubscriptionId.startsWith('demo_')) {
+      // Demo data: this subscription doesn't exist on Stripe
+      await prisma.subscription.update({ where: { id: sub.id }, data: { cancelAtPeriodEnd: true } })
+    } else {
+      if (!paymentsEnabled) throw new HttpError(503, 'O pagamento online não está disponível no momento.')
+      await saveSubscription(await stripeApi().setCancelAtPeriodEnd(sub.stripeSubscriptionId, true))
+    }
+  }
+
+  res.status(204).end()
+})

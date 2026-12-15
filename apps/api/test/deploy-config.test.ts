@@ -44,6 +44,15 @@ describe('variáveis de ambiente', () => {
     expect(envSchema.safeParse({ ...base, CRON_SECRET: 'curto' }).success).toBe(false)
   })
 
+  it('Stripe: só chave de teste; uma chave sozinha não impede a API de ligar', () => {
+    const ok = { STRIPE_SECRET_KEY: 'sk_test_abc', STRIPE_WEBHOOK_SECRET: 'whsec_abc' }
+    expect(envSchema.safeParse({ ...base, ...ok }).success).toBe(true)
+    expect(envSchema.safeParse({ ...base, ...ok, STRIPE_SECRET_KEY: 'sk_live_abc' }).success).toBe(false)
+    expect(envSchema.safeParse({ ...base, STRIPE_SECRET_KEY: 'sk_test_abc' }).success).toBe(true)
+    expect(envSchema.safeParse({ ...base, ...ok, STRIPE_WEBHOOK_SECRET: 'abc' }).success).toBe(false)
+    expect(envSchema.parse({ ...base, STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '' }).STRIPE_SECRET_KEY).toBeUndefined()
+  })
+
   it('CLOUDINARY_URL vazio = pasta local; formato errado = erro', () => {
     expect(envSchema.parse({ ...base, CLOUDINARY_URL: '' }).CLOUDINARY_URL).toBeUndefined()
     expect(envSchema.safeParse({ ...base, CLOUDINARY_URL: 'https://cloudinary.com' }).success).toBe(false)

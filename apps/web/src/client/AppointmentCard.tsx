@@ -53,7 +53,11 @@ export function AppointmentCard({ appointment: a, past, actions }: Props) {
           <p className={a.status === 'CANCELLED' ? 'text-zinc-500 line-through' : 'text-zinc-900'}>
             {a.service.name} <span className="text-zinc-500">com {a.professional.name}</span>
           </p>
-          <p className="text-sm text-zinc-500">{formatPrice(a.priceCents)}</p>
+          {a.subscription ? (
+            <p className="text-sm font-medium text-emerald-700">Coberto pelo plano {a.subscription.plan.name}</p>
+          ) : (
+            <p className="text-sm text-zinc-500">{formatPrice(a.priceCents)}</p>
+          )}
         </div>
       </div>
 

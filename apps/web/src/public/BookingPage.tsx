@@ -1,4 +1,4 @@
-import { CalendarCheck, ChevronLeft, ChevronRight, Users } from 'lucide-react'
+import { BadgeCheck, CalendarCheck, ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
@@ -11,6 +11,7 @@ import { ApiError } from '../lib/api'
 import { dayParts, daysBetween, formatDayLong, formatDuration, formatPrice, weekdayOfDay } from '../lib/format'
 import {
   useBookAppointment,
+  useCoverage,
   useFreeTimes,
   usePublicPage,
   type BookedAppointment,
@@ -421,6 +422,9 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
   const { user, logout } = useAuth()
   const book = useBookAppointment()
   const location = useLocation()
+  // The client's plan covers it? Then the plan is used automatically
+  const { data: coverageData } = useCoverage({ serviceId: service.id, date: day, time }, user?.role === 'CLIENT')
+  const plan = coverageData?.coverage?.planName ?? null
   const [error, setError] = useState<{ message: string; timeTaken: boolean } | null>(null)
 
   // After logging in (or signing up), come back to this exact screen
@@ -446,7 +450,7 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
     ['Profissional', proName(data, professionalId)],
     ['Dia', formatDayLong(day)],
     ['Horário', `${time} (${formatDuration(service.durationMinutes)})`],
-    ['Valor', formatPrice(service.priceCents)],
+    ['Valor', plan ? 'Coberto pelo seu plano' : formatPrice(service.priceCents)],
   ]
   if (e.address) rows.push(['Local', [e.address, e.city].filter(Boolean).join(', ')])
 
@@ -460,7 +464,17 @@ function ConfirmStep({ data, service, professionalId, day, time, onBooked, onPic
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-sm text-zinc-500">O pagamento é feito no local.</p>
+      {plan ? (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <BadgeCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Coberto pelo seu plano <span className="font-semibold">{plan}</span>: conta um uso do mês e você não paga
+            nada no local.
+          </span>
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-zinc-500">O pagamento é feito no local.</p>
+      )}
 
       <div className="mt-6 space-y-3">
         {error && (
@@ -528,6 +542,12 @@ function Success({ data, appointment, day, time }: SuccessProps) {
         {formatDayLong(day)}, às {time}
       </p>
       <p className="mt-1 text-sm text-zinc-500">{data.establishment.name}</p>
+      {appointment.subscription && (
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-800">
+          <BadgeCheck className="size-4" aria-hidden />
+          Coberto pelo plano {appointment.subscription.plan.name}
+        </p>
+      )}
 
       <div className="mt-8 w-full space-y-3">
         <AddToCalendarButton

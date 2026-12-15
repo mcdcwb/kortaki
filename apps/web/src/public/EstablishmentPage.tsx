@@ -1,9 +1,11 @@
-import { ChevronDown, ChevronRight, Clock, Star, Store } from 'lucide-react'
+import { BadgeCheck, ChevronDown, ChevronRight, Clock, Repeat, Star, Store } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { FAVORITE_AFTER_LOGIN, FavoriteButton } from '../client/FavoriteButton'
-import { useToggleFavorite } from '../client/queries'
+import { useMySubscriptions, useSubscribe, useToggleFavorite } from '../client/queries'
+import { FormAlert } from '../components/FormAlert'
+import { PlanItems } from '../components/PlanItems'
 import { ErrorBlock, LoadingBlock } from '../components/QueryState'
 import { ReviewItem } from '../components/ReviewItem'
 import { formatRating, reviewCountLabel } from '../components/Stars'
@@ -93,6 +95,8 @@ function Page({ data }: { data: PublicPage }) {
 
         <ServicesSection services={services} bookingPath={bookingPath} />
 
+        <PlansSection data={data} />
+
         <WeekHours days={data.businessHours} today={weekdayOfDay(data.bookingWindow.firstDay)} />
 
         <ReviewsSection data={data} />
@@ -144,6 +148,98 @@ function ReviewsSection({ data }: { data: PublicPage }) {
           Ver todas as {reviewCountLabel(rating.count)}
         </Link>
       )}
+    </section>
+  )
+}
+
+/** Subscription plans: what each one includes, the price and "Assinar". */
+function PlansSection({ data }: { data: PublicPage }) {
+  const { plans, establishment } = data
+  const { user } = useAuth()
+  const { data: mine } = useMySubscriptions()
+  const subscribe = useSubscribe()
+  const [error, setError] = useState<string | null>(null)
+  if (plans.length === 0) return null
+
+  // One plan per business: the client's current one here, if any
+  const current = mine?.subscriptions.find((s) => s.establishment.slug === establishment.slug)
+
+  async function handleSubscribe(planId: string) {
+    setError(null)
+    try {
+      await subscribe.mutateAsync(planId)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível abrir o pagamento. Tente novamente.')
+    }
+  }
+
+  return (
+    <section id="planos" className="mt-8 scroll-mt-6">
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold text-zinc-900">
+        <Repeat className="size-5 text-zinc-400" aria-hidden />
+        Planos
+      </h2>
+      <p className="mb-3 text-sm text-zinc-500">Pague por mês e agende sem pagar no local. Cancele quando quiser.</p>
+      {error && (
+        <div className="mb-3">
+          <FormAlert message={error} />
+        </div>
+      )}
+      <div className="space-y-3">
+        {plans.map((plan) => {
+          const isMine = current?.plan.id === plan.id
+          return (
+            <article
+              key={plan.id}
+              className={`rounded-2xl bg-white p-5 ring-1 ${isMine ? 'ring-2 ring-emerald-600' : 'ring-zinc-200'}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-semibold text-zinc-900">{plan.name}</h3>
+                <p className="shrink-0 text-right">
+                  <span className="font-semibold text-zinc-900">{formatPrice(plan.priceCents)}</span>
+                  <span className="text-sm text-zinc-500">/mês</span>
+                </p>
+              </div>
+              {plan.description && <p className="mt-1 text-sm text-zinc-600">{plan.description}</p>}
+              <div className="mt-3">
+                <PlanItems items={plan.items} />
+              </div>
+
+              <div className="mt-4">
+                {isMine ? (
+                  <Link
+                    to="/perfil/planos"
+                    className="flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-50 text-sm font-semibold text-emerald-800"
+                  >
+                    <BadgeCheck className="size-4" aria-hidden />
+                    Seu plano · ver uso do mês
+                  </Link>
+                ) : user?.role === 'OWNER' ? null : current ? (
+                  <p className="text-center text-sm text-zinc-500">Você já assina outro plano aqui.</p>
+                ) : !data.paymentsEnabled ? (
+                  <p className="text-center text-sm text-zinc-500">Assinatura online indisponível no momento.</p>
+                ) : !user ? (
+                  <Link
+                    to={`/entrar?voltar=${encodeURIComponent(`/${establishment.slug}#planos`)}`}
+                    className="flex h-11 items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800"
+                  >
+                    Entrar para assinar
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSubscribe(plan.id)}
+                    disabled={subscribe.isPending}
+                    className="flex h-11 w-full items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+                  >
+                    {subscribe.isPending && subscribe.variables === plan.id ? 'Abrindo pagamento...' : 'Assinar'}
+                  </button>
+                )}
+              </div>
+            </article>
+          )
+        })}
+      </div>
     </section>
   )
 }

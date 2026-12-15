@@ -57,8 +57,24 @@ export const envSchema = z
       (value) => value === undefined || value.length >= 20,
       'CRON_SECRET precisa ter pelo menos 20 caracteres',
     ),
+    /**
+     * Stripe, TEST mode only (portfolio): subscription plans paid by card.
+     * Secret key: Stripe dashboard > Developers > API keys ("sk_test_...").
+     * Webhook secret: "whsec_..." from "stripe listen" (computer) or from the
+     * webhook endpoint created in the dashboard (production).
+     * Without both: plans show up, but "Assinar" is turned off (a warning is shown on start).
+     */
+    STRIPE_SECRET_KEY: optionalSecret.refine(
+      (value) => value === undefined || /^(sk|rk)_test_/.test(value),
+      'Use a chave de TESTE do Stripe (começa com sk_test_). Chaves de produção não são aceitas.',
+    ),
+    STRIPE_WEBHOOK_SECRET: optionalSecret.refine(
+      (value) => value === undefined || value.startsWith('whsec_'),
+      'STRIPE_WEBHOOK_SECRET começa com whsec_',
+    ),
   })
   .superRefine((env, ctx) => {
+
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
       ctx.addIssue({
         code: 'custom',

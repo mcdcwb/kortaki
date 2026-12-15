@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { AppointmentStatus, PrismaClient } from '../generated/prisma/client.js'
+import type { AppointmentStatus, PrismaClient, SubscriptionStatus } from '../generated/prisma/client.js'
 import { hashPassword } from '../lib/password.js'
+import { addMonths, weekOf } from '../lib/plans.js'
 import { addDays, minutesToTime, nowInZone, timeToMinutes, weekdayOf, zonedToUtc } from '../lib/timezone.js'
 import { DEMO_CLIENT_EMAIL, DEMO_DOMAIN, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from './demo-accounts.js'
 
@@ -283,6 +284,48 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
 
   giveSomeToMainClient(planned, now)
 
+  // ─── Subscription plans and who subscribes ───
+  const planIds = {} as Record<PlanKey, string>
+  for (const plan of PLANS) {
+    const created = await prisma.plan.create({
+      data: {
+        establishmentId: establishment.id,
+        name: plan.name,
+        description: plan.description,
+        priceCents: plan.priceCents,
+        items: {
+          create: plan.items.map((item) => ({
+            serviceId: serviceIds[item.service],
+            quantityPerMonth: item.quantityPerMonth,
+            maxPerWeek: item.maxPerWeek ?? null,
+          })),
+        },
+      },
+    })
+    planIds[plan.key] = created.id
+  }
+
+  const subscriptions = SUBSCRIBERS.map((s, i) => {
+    const start = zonedToUtc(addDays(today, -s.daysAgo), '09:00', TIMEZONE)
+    return { ...s, id: randomUUID(), index: i, start, end: addMonths(start, 1) }
+  })
+  await prisma.subscription.createMany({
+    data: subscriptions.map((s) => ({
+      id: s.id,
+      planId: planIds[s.plan],
+      clientId: clients[s.client].id,
+      establishmentId: establishment.id,
+      status: s.status,
+      cancelAtPeriodEnd: s.cancelAtPeriodEnd ?? false,
+      // Demo only: these subscriptions don't exist on Stripe (cancelling only changes the database)
+      stripeSubscriptionId: `demo_sub_${s.index + 1}`,
+      currentPeriodStart: s.start,
+      currentPeriodEnd: s.end,
+      createdAt: s.start,
+    })),
+  })
+  const coveredBy = coverPlannedBookings(planned, subscriptions)
+
   // Ids made here, so the reviews below can point to the bookings
   const appointmentIds = planned.map(() => randomUUID())
   await prisma.appointment.createMany({
@@ -296,6 +339,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       endsAt: p.endsAt,
       status: p.status,
       priceCents: p.service.priceCents,
+      subscriptionId: coveredBy.get(i) ?? null,
       // Booked some days before (never in the future)
       createdAt: new Date(Math.min(now.getTime(), p.startsAt.getTime() - (1 + p.start % 4) * 86_400_000)),
     })),
@@ -321,6 +365,8 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
     clients: clients.length,
     appointments: planned.length,
     reviews: reviews.length,
+    plans: PLANS.length,
+    covered: coveredBy.size,
     upcoming: planned.filter((p) => p.endsAt > now && p.status === 'CONFIRMED').length,
   }
 }
@@ -471,4 +517,100 @@ function planReviews(planned: Planned[], now: Date): PlannedReview[] {
   }
 
   return reviews
+}
+
+// ─── Subscription plans ──────────────────────────────────
+
+type PlanItemSeed = { service: ServiceKey; quantityPerMonth: number | null; maxPerWeek?: number }
+
+const PLANS = [
+  {
+    key: 'corte',
+    name: 'Corte mensal',
+    description: 'Um corte por semana, todo mês.',
+    priceCents: 15990,
+    items: [{ service: 'corte', quantityPerMonth: 4 }] as PlanItemSeed[],
+  },
+  {
+    key: 'barba',
+    name: 'Barba ilimitada',
+    description: 'Barba feita sempre que quiser (uma por semana).',
+    priceCents: 9990,
+    items: [{ service: 'barba', quantityPerMonth: null, maxPerWeek: 1 }] as PlanItemSeed[],
+  },
+  {
+    key: 'completo',
+    name: 'Completo',
+    description: 'Cabelo, barba e sobrancelha sempre em dia.',
+    priceCents: 24990,
+    items: [
+      { service: 'corte', quantityPerMonth: 4 },
+      { service: 'combo', quantityPerMonth: 2 },
+      { service: 'barba', quantityPerMonth: null, maxPerWeek: 1 },
+      { service: 'sobrancelha', quantityPerMonth: 2 },
+    ] as PlanItemSeed[],
+  },
+] as const
+
+type PlanKey = (typeof PLANS)[number]['key']
+
+type SubscriberSeed = {
+  client: number // index in the clients list; 0 = main demo client
+  plan: PlanKey
+  status: SubscriptionStatus
+  daysAgo: number // when the current paid period started
+  cancelAtPeriodEnd?: boolean
+}
+
+/** The demo client has "Completo"; the others show every situation on the owner's list. */
+const SUBSCRIBERS: SubscriberSeed[] = [
+  { client: 0, plan: 'completo', status: 'ACTIVE', daysAgo: 10 },
+  { client: 1, plan: 'corte', status: 'ACTIVE', daysAgo: 3 },
+  { client: 2, plan: 'corte', status: 'ACTIVE', daysAgo: 17 },
+  { client: 3, plan: 'corte', status: 'ACTIVE', daysAgo: 25, cancelAtPeriodEnd: true },
+  { client: 4, plan: 'corte', status: 'PAST_DUE', daysAgo: 31 },
+  { client: 5, plan: 'barba', status: 'ACTIVE', daysAgo: 8 },
+  { client: 6, plan: 'barba', status: 'CANCELED', daysAgo: 40 },
+  { client: 7, plan: 'completo', status: 'ACTIVE', daysAgo: 12 },
+  { client: 8, plan: 'completo', status: 'ACTIVE', daysAgo: 20 },
+]
+
+/**
+ * Marks the subscribers' bookings in the current paid period as covered by
+ * the plan, following its limits (per month and per week). Returns
+ * booking index -> subscription id.
+ */
+function coverPlannedBookings(
+  planned: Planned[],
+  subscriptions: (SubscriberSeed & { id: string; start: Date; end: Date })[],
+): Map<number, string> {
+  const covered = new Map<number, string>()
+
+  for (const sub of subscriptions) {
+    if (sub.status === 'CANCELED') continue
+    const plan = PLANS.find((p) => p.key === sub.plan)!
+    const usedInMonth = new Map<ServiceKey, number>()
+    const usedInWeek = new Map<string, number>()
+
+    planned
+      .map((p, index) => ({ p, index }))
+      .filter(({ p }) => p.client === sub.client && p.status !== 'CANCELLED' && p.startsAt >= sub.start && p.startsAt < sub.end)
+      .sort((a, b) => a.p.startsAt.getTime() - b.p.startsAt.getTime())
+      .forEach(({ p, index }) => {
+        const item = plan.items.find((i) => i.service === p.service.key)
+        if (!item) return
+        if (item.quantityPerMonth !== null) {
+          const used = usedInMonth.get(item.service) ?? 0
+          if (used >= item.quantityPerMonth) return
+          usedInMonth.set(item.service, used + 1)
+        } else if (item.maxPerWeek) {
+          const key = `${item.service}:${weekOf(p.startsAt, TIMEZONE).start.toISOString()}`
+          const used = usedInWeek.get(key) ?? 0
+          if (used >= item.maxPerWeek) return
+          usedInWeek.set(key, used + 1)
+        }
+        covered.set(index, sub.id)
+      })
+  }
+  return covered
 }

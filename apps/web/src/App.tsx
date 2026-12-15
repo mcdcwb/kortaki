@@ -6,6 +6,7 @@ import { ClientLayout, ClientMenuIfLoggedIn } from './client/ClientLayout'
 import { AppointmentsPage } from './client/pages/AppointmentsPage'
 import { FavoritesPage } from './client/pages/FavoritesPage'
 import { HomePage } from './client/pages/HomePage'
+import { MyPlansPage } from './client/pages/MyPlansPage'
 import { ProfilePage } from './client/pages/ProfilePage'
 import { NotificationNavigation } from './components/NotificationNavigation'
 import { OfflineBanner } from './components/OfflineBanner'
@@ -17,6 +18,8 @@ import { AgendaPage } from './owner/pages/AgendaPage'
 import { BusinessHoursPage } from './owner/pages/BusinessHoursPage'
 import { BusinessSettingsPage } from './owner/pages/BusinessSettingsPage'
 import { OwnerReviewsPage } from './owner/pages/ReviewsPage'
+import { PlanFormPage } from './owner/pages/PlanFormPage'
+import { PlansPage } from './owner/pages/PlansPage'
 import { ProfessionalFormPage } from './owner/pages/ProfessionalFormPage'
 import { ProfessionalsPage } from './owner/pages/ProfessionalsPage'
 import { ServiceFormPage } from './owner/pages/ServiceFormPage'
@@ -54,6 +57,7 @@ export default function App() {
               <Route path="/agendamentos" element={<AppointmentsPage />} />
               <Route path="/perfil" element={<ProfilePage />} />
               <Route path="/perfil/favoritos" element={<FavoritesPage />} />
+              <Route path="/perfil/planos" element={<MyPlansPage />} />
             </Route>
 
             {/* Owner dashboard, with the bottom menu */}
@@ -73,6 +77,9 @@ export default function App() {
               <Route path="ajustes/negocio" element={<BusinessSettingsPage />} />
               <Route path="ajustes/horarios" element={<BusinessHoursPage />} />
               <Route path="ajustes/avaliacoes" element={<OwnerReviewsPage />} />
+              <Route path="ajustes/planos" element={<PlansPage />} />
+              <Route path="ajustes/planos/novo" element={<PlanFormPage />} />
+              <Route path="ajustes/planos/:id" element={<PlanFormPage />} />
             </Route>
 
             {/* Establishment's public page and booking (the app's own pages above win over a slug) */}

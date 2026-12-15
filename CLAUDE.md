@@ -76,9 +76,22 @@ kortaki/
   editar (dentro dos 30 dias) ou apagar. O dono responde (e edita a resposta), mas não
   apaga avaliações nem tira o "Concluído" de um atendimento já avaliado.
 
+- Planos de assinatura com pagamento online (Stripe em MODO TESTE, Checkout + webhook):
+  - Cada estabelecimento cria planos (nome, descrição, preço mensal, serviços incluídos).
+    Cada serviço: N por mês, ou ilimitado com limite opcional por semana (segunda a domingo).
+  - "Mês" = período pago no Stripe. Não acumula. Uso = agendamentos cobertos não cancelados
+    (cancelou, o uso volta; "não compareceu" conta).
+  - Só assinatura em dia (ACTIVE) cobre. Agendamento depois da próxima cobrança é coberto
+    (conta no período seguinte) só se a assinatura vai renovar. Pagamento pendente ou
+    marcada para cancelar: preço normal. O que já estava marcado continua coberto.
+  - Um plano por estabelecimento por cliente. Plano com assinantes: só nome, descrição e
+    ativo mudam.
+  - Quem confirma pagamento é o webhook do Stripe (/stripe/webhook), nunca a tela de volta.
+  - Portfólio: todos os pagamentos caem numa conta Stripe só. Em produção seria Stripe
+    Connect, cada estabelecimento recebendo na própria conta (detalhes no README).
+
 ## Depois (NÃO fazer agora)
 
-- Pagamento online com cartão
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)
 - Login por código no celular
 - Assistente com IA (conversa por áudio)

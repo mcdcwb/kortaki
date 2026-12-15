@@ -17,6 +17,8 @@ const ownerAppointmentSelect = {
   client: { select: { name: true, phone: true } },
   service: { select: { id: true, name: true } },
   professional: { select: { id: true, name: true, avatarUrl: true } },
+  // Covered by a plan: the client doesn't pay at the place
+  subscription: { select: { plan: { select: { name: true } } } },
 } as const
 
 const dayQuery = z.object({

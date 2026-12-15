@@ -12,6 +12,7 @@ Dados de demonstração criados!
   Página:        /${result.slug}
   Agendamentos:  ${result.appointments} (${result.upcoming} próximos)
   Avaliações:    ${result.reviews}
+  Planos:        ${result.plans} (${result.covered} agendamentos cobertos por plano)
 
   Dono:          ${DEMO_OWNER_EMAIL} / ${DEMO_PASSWORD}
   Cliente:       ${DEMO_CLIENT_EMAIL} / ${DEMO_PASSWORD}

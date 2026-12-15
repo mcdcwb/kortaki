@@ -166,7 +166,30 @@ Quem manda é a Action [`reminders.yml`](../.github/workflows/reminders.yml): a 
 
 ---
 
-## 8. Conferir se está tudo certo
+## 8. Planos com pagamento (Stripe, modo teste)
+
+Opcional: sem isso os planos aparecem, mas o botão "Assinar" fica desligado.
+
+1. Crie a conta em [dashboard.stripe.com/register](https://dashboard.stripe.com/register) e
+   deixe ligado o **modo de teste** (botão "Test mode" no topo).
+2. **Developers → API keys**: copie a **Secret key** (`sk_test_...`).
+3. **Developers → Webhooks → Add endpoint** (ou "Add destination"):
+   - Endereço: `https://kortaki-api.onrender.com/stripe/webhook`
+   - Eventos: `checkout.session.completed`, `customer.subscription.created`,
+     `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
+     `invoice.payment_failed`
+   - Depois de criar, copie o **Signing secret** (`whsec_...`).
+4. **No Render**, em **Environment**, adicione `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
+5. Teste em `/barbearia-demo` → **Planos** → **Assinar** com o cartão `4242 4242 4242 4242`
+   (qualquer data futura e CVC). Depois de pagar, **Perfil → Meus planos** mostra o plano.
+   Em **Developers → Webhooks** dá para ver cada aviso que o Stripe mandou e a resposta da API.
+
+> Se a API estiver dormindo quando o aviso chegar, o Stripe tenta de novo sozinho
+> (por até 3 dias). A tela "Confirmando seu pagamento..." espera até 90 segundos.
+
+---
+
+## 9. Conferir se está tudo certo
 
 Abra o endereço da Vercel e teste:
 
@@ -207,6 +230,8 @@ Abra o endereço da Vercel e teste:
 | Render | `WEB_URL` | endereço da Vercel (mais de um: separe com vírgula) |
 | Render | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | chaves das notificações (passo 7) |
 | Render | `CRON_SECRET` | senha da Action dos lembretes |
+| Render | `STRIPE_SECRET_KEY` | `sk_test_...` do Stripe (passo 8) |
+| Render | `STRIPE_WEBHOOK_SECRET` | `whsec_...` do webhook criado no Stripe (passo 8) |
 | Vercel | `VITE_API_URL` | endereço do Render |
 | GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |
 | GitHub (secret) | `API_URL` | endereço do Render |

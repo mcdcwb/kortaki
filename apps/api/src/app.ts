@@ -11,10 +11,14 @@ import { publicRouter } from './routes/public.js'
 import { pushRouter } from './routes/push.js'
 import { remindersRouter } from './routes/reminders.js'
 import { reviewsRouter } from './routes/reviews.js'
+import { stripeWebhookRouter } from './routes/stripe-webhook.js'
+import { subscriptionsRouter } from './routes/subscriptions.js'
 
 export const app = express()
 
 app.use(cors({ origin: env.WEB_URL }))
+// Before express.json(): Stripe's signature is checked over the raw body
+app.use('/stripe/webhook', stripeWebhookRouter)
 app.use(express.json())
 
 // Uploaded images (logo, cover). "nosniff" stops the browser from treating
@@ -40,6 +44,7 @@ app.use('/push', pushRouter)
 app.use('/reminders', remindersRouter)
 app.use('/calendar', calendarRouter)
 app.use('/reviews', reviewsRouter)
+app.use('/subscriptions', subscriptionsRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Rota não encontrada' })

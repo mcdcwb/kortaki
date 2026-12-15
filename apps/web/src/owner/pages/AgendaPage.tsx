@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle } from 'lucide-react'
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
@@ -188,7 +188,10 @@ function DayList({ appointments, timezone, showProfessional }: DayListProps) {
   const active = appointments.filter((a) => a.status !== 'CANCELLED')
   const cancelled = appointments.filter((a) => a.status === 'CANCELLED')
   // Expected revenue: what is still going to happen or already happened
-  const expected = active.filter((a) => a.status !== 'NO_SHOW').reduce((sum, a) => sum + a.priceCents, 0)
+  // Covered by a plan: already paid in the monthly plan, not at the place
+  const expected = active
+    .filter((a) => a.status !== 'NO_SHOW' && !a.subscription)
+    .reduce((sum, a) => sum + a.priceCents, 0)
 
   if (appointments.length === 0) {
     return (
@@ -290,6 +293,12 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
               </>
             )}
           </p>
+          {a.subscription && (
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
+              <Repeat className="size-3" aria-hidden />
+              Plano {a.subscription.plan.name} · não paga no local
+            </p>
+          )}
           {a.client.phone && !cancelled && (
             <a
               href={`https://wa.me/55${a.client.phone}`}

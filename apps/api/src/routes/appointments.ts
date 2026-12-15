@@ -4,6 +4,7 @@ import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { calendarPath } from '../lib/calendar.js'
 import { HttpError } from '../lib/http-error.js'
 import { isOverlapViolation, prisma } from '../lib/prisma.js'
+import { findCoverage } from '../lib/plans.js'
 import { canStillReview } from '../lib/reviews.js'
 import { isValidDate, timeToMinutes, zonedToUtc } from '../lib/timezone.js'
 import { timeField } from '../lib/validation.js'
@@ -35,6 +36,8 @@ const clientAppointmentSelect = {
     select: { name: true, slug: true, logoUrl: true, address: true, city: true, state: true, timezone: true },
   },
   review: { select: { id: true, rating: true, comment: true, reply: true, repliedAt: true } },
+  // Covered by a plan: the client doesn't pay at the place
+  subscription: { select: { plan: { select: { name: true } } } },
 } as const
 
 /** Adds the link of the .ics file ("Adicionar à agenda"). */
@@ -108,6 +111,36 @@ appointmentsRouter.get('/recent-establishments', async (req, res) => {
   res.json({ establishments: ordered })
 })
 
+const coverageQuery = z.object({
+  serviceId: z.string({ error: 'Escolha o serviço' }).min(1, 'Escolha o serviço'),
+  date: z.string({ error: 'Escolha o dia' }).refine(isValidDate, 'Dia inválido'),
+  time: timeField,
+})
+
+/**
+ * Before confirming: would the client's plan cover this service at this time?
+ * (The booking checks again when it's saved.)
+ */
+appointmentsRouter.get('/coverage', async (req, res) => {
+  const clientId = getAuthUser(req).id
+  const query = coverageQuery.parse(req.query)
+
+  const service = await prisma.service.findUnique({
+    where: { id: query.serviceId },
+    select: { id: true, establishment: { select: { id: true, timezone: true } } },
+  })
+  if (!service) throw new HttpError(404, 'Serviço não encontrado')
+
+  const coverage = await findCoverage(prisma, {
+    clientId,
+    establishmentId: service.establishment.id,
+    serviceId: service.id,
+    startsAt: zonedToUtc(query.date, query.time, service.establishment.timezone),
+    timeZone: service.establishment.timezone,
+  })
+  res.json({ coverage: coverage && { planName: coverage.planName } })
+})
+
 /** The client cancels their own booking, before it starts. The time becomes free again. */
 appointmentsRouter.post('/:id/cancel', async (req, res) => {
   const clientId = getAuthUser(req).id
@@ -177,19 +210,29 @@ appointmentsRouter.post('/', async (req, res) => {
   const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000)
 
   try {
-    const appointment = await prisma.appointment.create({
-      data: {
-        establishmentId: establishment.id,
-        clientId: client.id,
-        serviceId: service.id,
-        professionalId,
-        startsAt,
-        endsAt,
-        // No approval screen for the owner yet, so it is confirmed right away
-        status: 'CONFIRMED',
-        priceCents: service.priceCents, // price frozen at booking time
-      },
-      select: clientAppointmentSelect,
+    const appointment = await prisma.$transaction(async (tx) => {
+      // The client's plan covers it? Then it's used automatically (counts one use).
+      // "lock": two bookings at the same moment can't both take the last use.
+      const coverage = await findCoverage(
+        tx,
+        { clientId: client.id, establishmentId: establishment.id, serviceId: service.id, startsAt, timeZone: establishment.timezone },
+        { lock: true },
+      )
+      return tx.appointment.create({
+        data: {
+          establishmentId: establishment.id,
+          clientId: client.id,
+          serviceId: service.id,
+          professionalId,
+          startsAt,
+          endsAt,
+          // No approval screen for the owner yet, so it is confirmed right away
+          status: 'CONFIRMED',
+          priceCents: service.priceCents, // price frozen at booking time
+          subscriptionId: coverage?.subscriptionId ?? null,
+        },
+        select: clientAppointmentSelect,
+      })
     })
 
     res.status(201).json({ appointment: withCalendar(appointment) })

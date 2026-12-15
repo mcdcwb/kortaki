@@ -277,6 +277,8 @@ export type OwnerAppointment = {
   client: { name: string; phone: string | null }
   service: { id: string; name: string }
   professional: { id: string; name: string; avatarUrl: string | null }
+  /** Covered by the client's plan (nothing to pay at the place) */
+  subscription: { plan: { name: string } } | null
 }
 
 type DayResponse = {
@@ -356,6 +358,81 @@ export function useReplyReview() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: reviewsKey })
       queryClient.invalidateQueries({ queryKey: ['public'] })
+    },
+  })
+}
+
+// ─── Subscription plans ──────────────────────────────────
+
+export type OwnerPlanItem = {
+  serviceId: string
+  serviceName: string
+  /** null = unlimited */
+  quantityPerMonth: number | null
+  /** Only for unlimited; null = no weekly limit */
+  maxPerWeek: number | null
+}
+
+export type OwnerPlan = {
+  id: string
+  name: string
+  description: string | null
+  priceCents: number
+  active: boolean
+  items: OwnerPlanItem[]
+  /** Subscriptions in good standing or with a pending payment */
+  subscriberCount: number
+  /** Has subscribers: price and services can't change */
+  locked: boolean
+}
+
+export type PlanInput = {
+  name?: string
+  description?: string
+  priceCents?: number
+  active?: boolean
+  items?: { serviceId: string; quantityPerMonth: number | null; maxPerWeek: number | null }[]
+}
+
+export type Subscriber = {
+  id: string
+  status: 'ACTIVE' | 'PAST_DUE' | 'CANCELED'
+  cancelAtPeriodEnd: boolean
+  currentPeriodEnd: string
+  createdAt: string
+  client: { name: string; phone: string | null; avatarUrl: string | null }
+}
+
+const plansKey = ['owner', 'plans']
+
+export function usePlans() {
+  const request = useOwnerRequest()
+  return useQuery({
+    queryKey: plansKey,
+    queryFn: () => request<{ plans: OwnerPlan[] }>('/owner/plans'),
+  })
+}
+
+export function usePlanSubscribers(planId: string) {
+  const request = useOwnerRequest()
+  return useQuery({
+    queryKey: [...plansKey, planId, 'subscribers'],
+    queryFn: () => request<{ subscribers: Subscriber[] }>(`/owner/plans/${planId}/subscribers`),
+  })
+}
+
+export function useSavePlan() {
+  const request = useOwnerRequest()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id?: string; data: PlanInput }) =>
+      request<{ plan: OwnerPlan }>(id ? `/owner/plans/${id}` : '/owner/plans', {
+        method: id ? 'PATCH' : 'POST',
+        body: data,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: plansKey })
+      queryClient.invalidateQueries({ queryKey: ['public'] }) // the business's page
     },
   })
 }

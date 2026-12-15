@@ -1,0 +1,340 @@
+import { Lock } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Avatar } from '../../components/Avatar'
+import { Button } from '../../components/Button'
+import { CheckRow } from '../../components/CheckRow'
+import { SelectField, TextAreaField } from '../../components/fields'
+import { FormAlert } from '../../components/FormAlert'
+import { PageHeader } from '../../components/PageHeader'
+import { PlanItems } from '../../components/PlanItems'
+import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
+import { TextField } from '../../components/TextField'
+import { formatPrice, parsePriceInput } from '../../lib/format'
+import { formatPhone } from '../../lib/phone'
+import { useFormSubmit } from '../../lib/use-form-submit'
+import { ActiveField, NotFound } from '../ItemParts'
+import {
+  usePlans,
+  usePlanSubscribers,
+  useSavePlan,
+  useServices,
+  type OwnerPlan,
+  type PlanInput,
+  type Service,
+  type Subscriber,
+} from '../queries'
+
+const LIST = '/painel/ajustes/planos'
+
+/** New plan (/painel/ajustes/planos/novo) or editing one (/painel/ajustes/planos/:id). */
+export function PlanFormPage() {
+  const { id } = useParams()
+  const isNew = !id
+  const plans = usePlans()
+  const services = useServices()
+  const plan = plans.data?.plans.find((p) => p.id === id)
+
+  const failed = services.error ?? (isNew ? null : plans.error)
+  const loading = services.isPending || (!isNew && plans.isPending)
+
+  return (
+    <>
+      <PageHeader title={isNew ? 'Novo plano' : 'Editar plano'} backTo={LIST} />
+      {failed ? (
+        <ErrorBlock
+          error={failed}
+          onRetry={() => {
+            plans.refetch()
+            services.refetch()
+          }}
+        />
+      ) : loading ? (
+        <LoadingBlock />
+      ) : !isNew && !plan ? (
+        <NotFound text="Plano não encontrado." backTo={LIST} />
+      ) : (
+        <>
+          <PlanForm plan={plan} services={services.data!.services} />
+          {plan && <Subscribers planId={plan.id} />}
+        </>
+      )}
+    </>
+  )
+}
+
+/** One included service while editing: "N por mês" or unlimited (optional weekly limit). */
+type ItemDraft = { serviceId: string; mode: 'quantity' | 'unlimited'; quantityPerMonth: number; maxPerWeek: number | null }
+
+const QUANTITIES = Array.from({ length: 30 }, (_, i) => i + 1)
+const WEEK_LIMITS = [1, 2, 3, 4, 5, 6, 7]
+
+function toDraft(item: OwnerPlan['items'][number]): ItemDraft {
+  return {
+    serviceId: item.serviceId,
+    mode: item.quantityPerMonth === null ? 'unlimited' : 'quantity',
+    quantityPerMonth: item.quantityPerMonth ?? 4,
+    maxPerWeek: item.maxPerWeek,
+  }
+}
+
+function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] }) {
+  const save = useSavePlan()
+  const navigate = useNavigate()
+  const locked = plan?.locked ?? false
+
+  const [name, setName] = useState(plan?.name ?? '')
+  const [description, setDescription] = useState(plan?.description ?? '')
+  const [priceCents, setPriceCents] = useState<number | null>(plan?.priceCents ?? null)
+  const [items, setItems] = useState<ItemDraft[]>(plan?.items.map(toDraft) ?? [])
+  const [active, setActive] = useState(plan?.active ?? true)
+
+  // Active services, plus any already in the plan (even if deactivated since)
+  const listed = services.filter((s) => s.active || items.some((i) => i.serviceId === s.id))
+
+  const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
+    const data: PlanInput = { name, description, ...(plan && { active }) }
+    // With subscribers, price and services stay as they are
+    if (!locked) {
+      data.priceCents = priceCents as number // null makes the API answer "Informe o preço"
+      data.items = items.map((i) => ({
+        serviceId: i.serviceId,
+        quantityPerMonth: i.mode === 'quantity' ? i.quantityPerMonth : null,
+        maxPerWeek: i.mode === 'unlimited' ? i.maxPerWeek : null,
+      }))
+    }
+    await save.mutateAsync({ id: plan?.id, data })
+    navigate(LIST)
+  })
+
+  function toggleService(serviceId: string) {
+    clearFieldError('items')
+    setItems((current) =>
+      current.some((i) => i.serviceId === serviceId)
+        ? current.filter((i) => i.serviceId !== serviceId)
+        : [...current, { serviceId, mode: 'quantity', quantityPerMonth: 4, maxPerWeek: null }],
+    )
+  }
+
+  function updateItem(serviceId: string, changes: Partial<ItemDraft>) {
+    setItems((current) => current.map((i) => (i.serviceId === serviceId ? { ...i, ...changes } : i)))
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <FormAlert message={formError} />
+
+      <TextField
+        label="Nome do plano"
+        placeholder="Ex.: Corte mensal"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value)
+          clearFieldError('name')
+        }}
+        error={fieldErrors.name}
+      />
+
+      <TextAreaField
+        label="Descrição (opcional)"
+        placeholder="Ex.: Um corte por semana, todo mês"
+        maxLength={300}
+        value={description}
+        onChange={(e) => {
+          setDescription(e.target.value)
+          clearFieldError('description')
+        }}
+        error={fieldErrors.description}
+        hint={`${description.length}/300`}
+      />
+
+      {locked && plan ? (
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+          <p className="font-semibold text-zinc-900">{formatPrice(plan.priceCents)}/mês</p>
+          <div className="mt-2">
+            <PlanItems items={plan.items} />
+          </div>
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
+            <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+            Este plano já tem assinantes, então o preço e os serviços não mudam. Para mudar, crie um plano novo e
+            desative este (quem já assina continua com ele).
+          </p>
+        </div>
+      ) : (
+        <>
+          <TextField
+            label="Preço mensal"
+            inputMode="numeric"
+            placeholder="R$ 0,00"
+            value={priceCents === null ? '' : formatPrice(priceCents)}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '')
+              setPriceCents(digits ? parsePriceInput(digits) : null)
+              clearFieldError('priceCents')
+            }}
+            error={fieldErrors.priceCents}
+          />
+
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium text-zinc-800">Serviços incluídos</legend>
+            {listed.length === 0 ? (
+              <p className="rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
+                Você ainda não cadastrou serviços.{' '}
+                <Link to="/painel/servicos" className="font-semibold underline">
+                  Ir para Serviços
+                </Link>
+              </p>
+            ) : (
+              <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
+                {listed.map((service) => {
+                  const item = items.find((i) => i.serviceId === service.id)
+                  return (
+                    <li key={service.id}>
+                      <CheckRow
+                        checked={Boolean(item)}
+                        onChange={() => toggleService(service.id)}
+                        label={
+                          <span>
+                            {service.name} <span className="text-zinc-500">· {formatPrice(service.priceCents)}</span>
+                          </span>
+                        }
+                      />
+                      {item && <ItemOptions item={item} onChange={(changes) => updateItem(service.id, changes)} />}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {fieldErrors.items && <p className="mt-1.5 text-sm text-red-600">{fieldErrors.items}</p>}
+            <p className="mt-1.5 text-sm text-zinc-500">O que o cliente não usar no mês não passa para o mês seguinte.</p>
+          </fieldset>
+        </>
+      )}
+
+      {plan && (
+        <ActiveField
+          checked={active}
+          onChange={setActive}
+          help="Desativado, o plano some da sua página. Quem já assina continua com ele."
+        />
+      )}
+
+      <div className="pt-2">
+        <Button type="submit" loading={submitting}>
+          {plan ? 'Salvar alterações' : 'Criar plano'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function ItemOptions({ item, onChange }: { item: ItemDraft; onChange: (changes: Partial<ItemDraft>) => void }) {
+  return (
+    <div className="space-y-3 bg-zinc-50 px-5 pt-1 pb-4">
+      <div className="flex gap-2" role="radiogroup" aria-label="Quanto o plano inclui">
+        {(
+          [
+            ['quantity', 'Quantidade por mês'],
+            ['unlimited', 'Ilimitado'],
+          ] as const
+        ).map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={item.mode === mode}
+            onClick={() => onChange({ mode })}
+            className={`h-10 flex-1 rounded-xl text-sm font-semibold ${
+              item.mode === mode ? 'bg-zinc-900 text-white' : 'border border-zinc-300 bg-white text-zinc-900'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {item.mode === 'quantity' ? (
+        <SelectField
+          label="Quantas vezes por mês"
+          value={item.quantityPerMonth}
+          onChange={(e) => onChange({ quantityPerMonth: Number(e.target.value) })}
+        >
+          {QUANTITIES.map((n) => (
+            <option key={n} value={n}>
+              {n} por mês
+            </option>
+          ))}
+        </SelectField>
+      ) : (
+        <SelectField
+          label="Limite por semana (opcional)"
+          value={item.maxPerWeek ?? ''}
+          onChange={(e) => onChange({ maxPerWeek: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">Sem limite</option>
+          {WEEK_LIMITS.map((n) => (
+            <option key={n} value={n}>
+              Até {n} por semana
+            </option>
+          ))}
+        </SelectField>
+      )}
+    </div>
+  )
+}
+
+const SITUATION: Record<string, { label: string; className: string }> = {
+  ACTIVE: { label: 'Em dia', className: 'bg-emerald-50 text-emerald-700' },
+  CANCELING: { label: 'Cancelado', className: 'bg-amber-50 text-amber-800' },
+  PAST_DUE: { label: 'Pagamento pendente', className: 'bg-red-50 text-red-700' },
+  CANCELED: { label: 'Cancelado', className: 'bg-zinc-100 text-zinc-600' },
+}
+
+/** "04/01" */
+function formatShortDay(iso: string): string {
+  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(new Date(iso))
+}
+
+function situationOf(s: Subscriber) {
+  return SITUATION[s.status === 'ACTIVE' && s.cancelAtPeriodEnd ? 'CANCELING' : s.status]
+}
+
+/** Who subscribes this plan, with their situation. */
+function Subscribers({ planId }: { planId: string }) {
+  const { data, isPending, error, refetch } = usePlanSubscribers(planId)
+
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 text-lg font-semibold text-zinc-900">Assinantes</h2>
+      {isPending ? (
+        <LoadingBlock />
+      ) : error ? (
+        <ErrorBlock error={error} onRetry={refetch} />
+      ) : data.subscribers.length === 0 ? (
+        <p className="rounded-2xl bg-white px-5 py-4 text-sm text-zinc-500 ring-1 ring-zinc-200">
+          Ninguém assina este plano ainda.
+        </p>
+      ) : (
+        <ul className="divide-y divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-200">
+          {data.subscribers.map((s) => {
+            const situation = situationOf(s)
+            return (
+              <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+                <Avatar name={s.client.name} url={s.client.avatarUrl} size="size-10" textSize="text-base" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-zinc-900">{s.client.name}</p>
+                  {s.client.phone && <p className="truncate text-sm text-zinc-500">{formatPhone(s.client.phone)}</p>}
+                  {s.status === 'ACTIVE' && s.cancelAtPeriodEnd && (
+                    <p className="text-xs text-amber-800">Vale até {formatShortDay(s.currentPeriodEnd)}</p>
+                  )}
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${situation.className}`}>
+                  {situation.label}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

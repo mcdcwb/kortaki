@@ -22,4 +22,7 @@ export const testEnv = {
   VAPID_PUBLIC_KEY: 'BMyiw-VXshbxiE2H--qrqcNYbQhobK_TdAwDmNrmqAJ2ugEfOOzc78x8X2bBDMlB-zEhotkobNSI1BJxslS1h2k',
   VAPID_PRIVATE_KEY: 'PC1Lg2_MgO8cHeuPkMxv3nuv8pBXGuQGfZDAXyCs1jg',
   CRON_SECRET: 'segredo-dos-testes-com-mais-de-20-letras',
+  // Fake Stripe keys: the tests replace the calls to Stripe (test/stripe-fake.ts)
+  STRIPE_SECRET_KEY: 'sk_test_chave_falsa_dos_testes',
+  STRIPE_WEBHOOK_SECRET: 'whsec_segredo_falso_dos_testes',
 }

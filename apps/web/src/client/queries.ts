@@ -28,6 +28,8 @@ export type ClientAppointment = {
   review: OwnReview | null
   /** History: can still review (or edit the review) — completed, up to 30 days after */
   canReview?: boolean
+  /** Covered by a plan (nothing to pay at the place) */
+  subscription: { plan: { name: string } } | null
 }
 
 export type OwnReview = {
@@ -76,6 +78,7 @@ export function useCancelAppointment() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: appointmentsKey })
       queryClient.invalidateQueries({ queryKey: ['public', 'availability'] }) // the time is free again
+      queryClient.invalidateQueries({ queryKey: ['client', 'subscriptions'] }) // a plan use comes back
     },
   })
 }
@@ -220,5 +223,69 @@ export function useSaveReview() {
       queryClient.invalidateQueries({ queryKey: ['public', 'page'] })
       queryClient.invalidateQueries({ queryKey: ['public', 'reviews'] })
     },
+  })
+}
+
+// ─── Subscription plans ──────────────────────────────────
+
+export type SubscriptionItemUsage = {
+  serviceId: string
+  serviceName: string
+  quantityPerMonth: number | null
+  maxPerWeek: number | null
+  /** Covered bookings this month (cancelled ones don't count) */
+  used: number
+  /** null = unlimited */
+  remaining: number | null
+  /** Only with a weekly limit */
+  usedThisWeek: number | null
+}
+
+export type MySubscription = {
+  id: string
+  status: 'ACTIVE' | 'PAST_DUE'
+  currentPeriodStart: string
+  currentPeriodEnd: string
+  cancelAtPeriodEnd: boolean
+  /** Charge that failed: Stripe's page to pay it */
+  pendingInvoiceUrl: string | null
+  createdAt: string
+  plan: { id: string; name: string; priceCents: number }
+  establishment: { name: string; slug: string; logoUrl: string | null }
+  items: SubscriptionItemUsage[]
+}
+
+export const subscriptionsKey = ['client', 'subscriptions']
+
+export function useMySubscriptions(options: { enabled?: boolean; refetchInterval?: number | false } = {}) {
+  const request = useAuthedRequest()
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: subscriptionsKey,
+    queryFn: () => request<{ subscriptions: MySubscription[] }>('/subscriptions'),
+    enabled: user?.role === 'CLIENT' && options.enabled !== false,
+    refetchInterval: options.refetchInterval,
+  })
+}
+
+/** Opens Stripe's payment page for the plan. */
+export function useSubscribe() {
+  const request = useAuthedRequest()
+  return useMutation({
+    mutationFn: async (planId: string) => {
+      const { url } = await request<{ url: string }>('/subscriptions/checkout', { method: 'POST', body: { planId } })
+      window.location.assign(url)
+      // Keeps "Aguarde..." on the button while the browser leaves for Stripe
+      await new Promise(() => {})
+    },
+  })
+}
+
+export function useCancelSubscription() {
+  const request = useAuthedRequest()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request(`/subscriptions/${id}/cancel`, { method: 'POST' }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: subscriptionsKey }),
   })
 }

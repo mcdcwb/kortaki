@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { establishmentManifest } from '../lib/app-manifest.js'
+import { paymentsEnabled } from '../lib/stripe.js'
 import { PAGE_SIZE, pageQuery, publicReviewSelect, ratingSummary, toPublicReview } from '../lib/reviews.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
 import { readWeek } from '../lib/business-hours.js'
@@ -43,7 +44,7 @@ const LATEST_REVIEWS = 3
 publicRouter.get('/establishments/:slug', async (req, res) => {
   const { id, timezone, ...establishment } = await findBySlug(req.params.slug)
 
-  const [businessHours, services, professionals, rating, latestReviews] = await Promise.all([
+  const [businessHours, services, professionals, rating, latestReviews, plans] = await Promise.all([
     readWeek(id),
     // Only services that someone active can do (the others can't be booked)
     prisma.service.findMany({
@@ -70,6 +71,20 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: LATEST_REVIEWS,
     }),
+    prisma.plan.findMany({
+      where: { establishmentId: id, active: true },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        priceCents: true,
+        items: {
+          select: { serviceId: true, quantityPerMonth: true, maxPerWeek: true, service: { select: { name: true } } },
+          orderBy: { service: { name: 'asc' } },
+        },
+      },
+      orderBy: { priceCents: 'asc' },
+    }),
   ])
 
   const { today, lastDay } = bookingWindow(timezone, new Date())
@@ -84,6 +99,12 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
     professionals,
     rating,
     latestReviews: latestReviews.map(toPublicReview),
+    plans: plans.map(({ items, ...plan }) => ({
+      ...plan,
+      items: items.map(({ service, ...item }) => ({ ...item, serviceName: service.name })),
+    })),
+    /** false: Stripe isn't set up, "Assinar" is turned off */
+    paymentsEnabled,
     // The days the client can choose, in the establishment's time zone
     bookingWindow: { firstDay: today.date, lastDay },
   })

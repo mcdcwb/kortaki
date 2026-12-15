@@ -14,6 +14,13 @@ enum UserRole {
   OWNER // dono de estabelecimento
 }
 
+enum SubscriptionStatus {
+  INCOMPLETE // pagamento ainda não confirmado pelo Stripe
+  ACTIVE // em dia (pode estar marcada para cancelar no fim do período)
+  PAST_DUE // cobrança falhou: não cobre novos agendamentos
+  CANCELED // encerrada
+}
+
 enum PhoneType {
   LANDLINE // fixo
   MOBILE // celular
@@ -35,6 +42,7 @@ model User {
   email        String   @unique
   phone        String?
   avatarUrl    String?  @map("avatar_url") // foto de perfil
+  stripeCustomerId String? @unique @map("stripe_customer_id") // cliente no Stripe (planos)
   passwordHash String   @map("password_hash")
   role         UserRole @default(CLIENT)
   createdAt    DateTime @default(now()) @map("created_at")
@@ -44,6 +52,7 @@ model User {
   appointments      Appointment[] // quando role = CLIENT
   favorites         Favorite[] // quando role = CLIENT
   reviews           Review[] // quando role = CLIENT
+  subscriptions     Subscription[] // quando role = CLIENT
   pushSubscriptions PushSubscription[] // aparelhos que recebem lembretes
 
   @@map("users")
@@ -80,6 +89,8 @@ model Establishment {
   favoritedBy   Favorite[]
   contacts      EstablishmentContact[]
   reviews       Review[]
+  plans         Plan[]
+  subscriptions Subscription[]
 
   @@map("establishments")
 }
@@ -117,6 +128,7 @@ model Service {
   establishment Establishment  @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   professionals Professional[] // quais profissionais executam este serviço
   appointments  Appointment[]
+  planItems     PlanItem[]
 
   @@index([establishmentId])
   @@map("services")
@@ -183,6 +195,8 @@ model Appointment {
   // para nunca mandar o mesmo duas vezes
   dayReminderSentAt  DateTime?         @map("day_reminder_sent_at") // 1 dia antes
   soonReminderSentAt DateTime?         @map("soon_reminder_sent_at") // 2 horas antes
+  // Coberto por um plano: o cliente não paga no local e conta um uso do plano
+  subscriptionId     String?           @map("subscription_id")
   createdAt          DateTime          @default(now()) @map("created_at")
   updatedAt          DateTime          @updatedAt @map("updated_at")
 
@@ -191,8 +205,10 @@ model Appointment {
   professional  Professional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
   service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   review        Review?
+  subscription  Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
   @@index([establishmentId, startsAt])
+  @@index([subscriptionId, startsAt])
   @@index([professionalId, startsAt])
   @@index([clientId])
   @@map("appointments")
@@ -212,6 +228,69 @@ model Favorite {
   @@id([userId, establishmentId]) // o mesmo estabelecimento só uma vez por cliente
   @@index([establishmentId])
   @@map("favorites")
+}
+
+// ─── Planos de assinatura ────────────────────────────────
+// Cada estabelecimento monta os seus. O uso do mês não é guardado: é contado
+// pelos agendamentos cobertos que não foram cancelados (cancelou, o uso volta).
+
+model Plan {
+  id              String   @id @default(uuid())
+  establishmentId String   @map("establishment_id")
+  name            String
+  description     String?
+  priceCents      Int      @map("price_cents") // preço mensal em centavos
+  active          Boolean  @default(true) // desativado: some da página, quem já assina continua
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  establishment Establishment  @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  items         PlanItem[]
+  subscriptions Subscription[]
+
+  @@index([establishmentId])
+  @@map("plans")
+}
+
+// Um serviço incluído no plano: N por mês, ou ilimitado (com limite opcional por semana)
+model PlanItem {
+  id               String @id @default(uuid())
+  planId           String @map("plan_id")
+  serviceId        String @map("service_id")
+  quantityPerMonth Int?   @map("quantity_per_month") // vazio = ilimitado
+  maxPerWeek       Int?   @map("max_per_week") // só no ilimitado; vazio = sem limite
+
+  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: NoAction) // serviço em plano não pode ser apagado (a API avisa)
+
+  @@unique([planId, serviceId])
+  @@map("plan_items")
+}
+
+model Subscription {
+  id                   String             @id @default(uuid())
+  planId               String             @map("plan_id")
+  clientId             String             @map("client_id")
+  establishmentId      String             @map("establishment_id")
+  status               SubscriptionStatus @default(INCOMPLETE)
+  stripeSubscriptionId String             @unique @map("stripe_subscription_id")
+  // Mês já pago: [início, fim). Atualizado pelos avisos do Stripe (webhook)
+  currentPeriodStart   DateTime           @map("current_period_start")
+  currentPeriodEnd     DateTime           @map("current_period_end")
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  // Cobrança que falhou: página do Stripe onde o cliente paga
+  pendingInvoiceUrl    String?            @map("pending_invoice_url")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  plan          Plan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  client        User          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  appointments  Appointment[]
+
+  @@index([clientId, establishmentId])
+  @@index([planId])
+  @@map("subscriptions")
 }
 
 // ─── Avaliações ──────────────────────────────────────────

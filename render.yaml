@@ -36,3 +36,8 @@ services:
         sync: false
       - key: CRON_SECRET # senha do GitHub Action dos lembretes (copie para o GitHub)
         generateValue: true
+      # Planos com pagamento online (Stripe em modo teste). Vazio = "Assinar" desligado.
+      - key: STRIPE_SECRET_KEY # sk_test_... (Stripe > Developers > API keys)
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET # whsec_... do webhook criado no Stripe (docs/DEPLOY.md, passo 8)
+        sync: false

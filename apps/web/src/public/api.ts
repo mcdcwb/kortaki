@@ -47,8 +47,29 @@ export type PublicPage = {
   rating: RatingSummary
   /** The 3 most recent reviews */
   latestReviews: PublicReview[]
+  /** Active subscription plans */
+  plans: PublicPlan[]
+  /** false: online payment isn't set up ("Assinar" off) */
+  paymentsEnabled: boolean
   /** Days open for booking, e.g. "2026-12-07" to "2027-01-05" */
   bookingWindow: { firstDay: string; lastDay: string }
+}
+
+export type PlanItem = {
+  serviceId: string
+  serviceName: string
+  /** null = unlimited */
+  quantityPerMonth: number | null
+  /** Only for unlimited; null = no weekly limit */
+  maxPerWeek: number | null
+}
+
+export type PublicPlan = {
+  id: string
+  name: string
+  description: string | null
+  priceCents: number
+  items: PlanItem[]
 }
 
 export type RatingSummary = { average: number | null; count: number }
@@ -109,6 +130,8 @@ export type BookedAppointment = {
   professional: { id: string; name: string }
   /** .ics file for "Adicionar à agenda" */
   calendarPath: string
+  /** Covered by the client's plan (nothing to pay at the place) */
+  subscription: { plan: { name: string } } | null
 }
 
 export type BookingInput = {
@@ -130,5 +153,17 @@ export function useBookAppointment() {
       queryClient.invalidateQueries({ queryKey: ['public', 'availability'] })
       queryClient.invalidateQueries({ queryKey: ['client'] }) // "my bookings" and "recent places"
     },
+  })
+}
+
+/** Would the client's plan cover this booking? (only asked for a logged-in client) */
+export function useCoverage(params: { serviceId: string; date: string; time: string }, enabled: boolean) {
+  const request = useAuthedRequest()
+  const query = new URLSearchParams(params)
+  return useQuery({
+    queryKey: ['client', 'coverage', params.serviceId, params.date, params.time],
+    queryFn: () => request<{ coverage: { planName: string } | null }>(`/appointments/coverage?${query}`),
+    enabled,
+    staleTime: 0,
   })
 }

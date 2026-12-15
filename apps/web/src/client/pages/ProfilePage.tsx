@@ -1,4 +1,4 @@
-import { ChevronRight, Heart, LogOut } from 'lucide-react'
+import { ChevronRight, Heart, LogOut, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
@@ -83,6 +83,15 @@ export function ProfilePage() {
       </form>
 
       <RemindersCard />
+
+      <Link
+        to="/perfil/planos"
+        className="mt-3 flex w-full items-center gap-4 rounded-2xl bg-white px-5 py-4 font-medium text-zinc-900 ring-1 ring-zinc-200 hover:bg-zinc-50"
+      >
+        <Repeat className="size-6 text-zinc-500" aria-hidden />
+        <span className="flex-1">Meus planos</span>
+        <ChevronRight className="size-5 text-zinc-400" aria-hidden />
+      </Link>
 
       <Link
         to="/perfil/favoritos"
