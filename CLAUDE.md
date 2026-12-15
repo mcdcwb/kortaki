@@ -86,6 +86,10 @@ kortaki/
     Cancelar, concluído/não compareceu, avaliação e "Adicionar à agenda" valem para o todo.
   - Plano: cada serviço gasta um uso do item dele; o que o plano não cobre é pago no local.
   - A API ainda aceita "serviceId" (um serviço só) para apps instalados antes da mudança.
+  - Na confirmação, "+ Adicionar outro serviço" (some com 4) abre a lista para marcar ou
+    desmarcar (fica pelo menos 1). Se o profissional não faz algum, vai para a escolha de
+    profissional; se o horário não cabe mais, para a escolha de horário (mesmo dia e
+    profissional); senão volta direto para a confirmação.
 - Preço do plano na tela: cliente logado com plano ativo no estabelecimento vê os serviços do
   plano a R$ 0,00 (preço original riscado + "No seu plano · X") na página, nos passos do
   agendamento e no total. Antes do dia é estimativa pelo período atual; limite usado mostra

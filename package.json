@@ -15,9 +15,10 @@
     "db:migrate": "npm run prisma:migrate -w apps/api",
     "db:studio": "npm run prisma:studio -w apps/api",
     "db:seed": "npm run seed -w apps/api",
-    "test": "npm run test -w apps/api",
+    "test": "npm run test -w apps/api && npm run test -w apps/web",
     "build:api": "npm run build -w apps/api",
-    "build:web": "npm run build -w apps/web"
+    "build:web": "npm run build -w apps/web",
+    "test:web": "npm run test -w apps/web"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

@@ -114,14 +114,21 @@ type AvailabilityParams = {
   date: string
 }
 
-export function useFreeTimes({ slug, serviceIds, professionalId, date }: AvailabilityParams) {
+/** Free times of a day (also fetched on the spot, e.g. after changing the services on the confirmation). */
+export function freeTimesQuery({ slug, serviceIds, professionalId, date }: AvailabilityParams) {
   const query = new URLSearchParams({ serviceIds: serviceIds.join(','), date })
   if (professionalId) query.set('professionalId', professionalId)
 
-  return useQuery({
+  return {
     queryKey: ['public', 'availability', slug, serviceIds.join(','), professionalId, date],
     queryFn: () =>
       apiRequest<{ times: string[] }>(`/public/establishments/${encodeURIComponent(slug)}/availability?${query}`),
+  }
+}
+
+export function useFreeTimes(params: AvailabilityParams) {
+  return useQuery({
+    ...freeTimesQuery(params),
     staleTime: 15_000, // times change as other clients book
   })
 }

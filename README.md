@@ -47,7 +47,8 @@ npm run dev:web
 | `npm run db:migrate` | Aplica/cria migrations do Prisma           |
 | `npm run db:studio`  | Abre o Prisma Studio para ver os dados     |
 | `npm run db:seed`    | Cria (ou recria) a barbearia de demonstração |
-| `npm test`           | Roda os testes da API (usa o banco `kortaki_test`, separado) |
+| `npm test`           | Roda os testes da API (usa o banco `kortaki_test`, separado) e do front |
+| `npm run test:web`   | Roda só os testes do front (não precisa do banco) |
 
 ## Demonstração
 

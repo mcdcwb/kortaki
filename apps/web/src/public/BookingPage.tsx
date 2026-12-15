@@ -1,4 +1,5 @@
-import { AlertCircle, BadgeCheck, CalendarCheck, Check, ChevronLeft, ChevronRight, Users } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, BadgeCheck, CalendarCheck, Check, ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/auth-context'
@@ -13,6 +14,7 @@ import { dayParts, daysBetween, formatDayLong, formatDuration, formatPrice, week
 import { joinServiceNames, MAX_SERVICES_PER_BOOKING, namesOf, totalDuration } from '../lib/services'
 import { estimatedCents, usePlanPrices, type PlanPrice as PlanPriceInfo } from '../client/plan-prices'
 import {
+  freeTimesQuery,
   useBookAppointment,
   useCoverage,
   useFreeTimes,
@@ -22,12 +24,15 @@ import {
   type PublicService,
 } from './api'
 import { NotFoundPage } from './EstablishmentPage'
+import { NOBODY_DOES_ALL, planServiceChange, professionalsForAll, TIME_NO_LONGER_FITS } from './service-change'
 
 // Booking flow: serviços (up to 4) -> profissional -> dia e horário -> confirmar.
 // Each choice is saved in the address (?servicos=&profissional=&dia=&hora=),
 // so after logging in the client comes back to the exact same step.
 // "?servico=" only pre-checks services on the first step (e.g. "Agendar" on the
 // business's page), without moving on.
+// "?editar=servicos" on the confirmation: "+ Adicionar outro serviço" (change
+// the services keeping professional, day and time when they still work).
 
 /** "profissional=qualquer" in the address = "qualquer um" */
 const ANY = 'qualquer'
@@ -57,7 +62,7 @@ export function BookingPage() {
   )
 }
 
-type Changes = Partial<Record<'servico' | 'servicos' | 'profissional' | 'dia' | 'hora', string | null>>
+type Changes = Partial<Record<'servico' | 'servicos' | 'profissional' | 'dia' | 'hora' | 'editar', string | null>>
 
 /**
  * The services in the address ("a,b"), in the business's list order. One that
@@ -101,27 +106,26 @@ function TotalPrice({ choice, className = '' }: { choice: Choice; className?: st
   )
 }
 
-/** Who does ALL the chosen services. */
-function professionalsForAll(services: PublicService[]): string[] {
-  if (services.length === 0) return []
-  return services.reduce((ids, s) => ids.filter((id) => s.professionalIds.includes(id)), services[0].professionalIds)
-}
-
 function BookingFlow({ data }: { data: PublicPage }) {
   const [params, setParams] = useSearchParams()
   const [booked, setBooked] = useState<{ appointment: BookedAppointment; day: string; time: string } | null>(null)
+  // Warning shown on the step the client was sent to (e.g. "Esse horário não comporta mais...").
+  // Tied to that address: going to another step (or back) hides it.
+  const [notice, setNotice] = useState<{ text: string; search: string } | null>(null)
   const { firstDay, lastDay } = data.bookingWindow
   const slug = data.establishment.slug
 
   /** Changes the choices in the address. "replace" doesn't create a new "back" step. */
-  function update(changes: Changes, replace = false) {
+  function update(changes: Changes, replace = false, noticeText?: string) {
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value)
       else next.delete(key)
     }
+    setNotice(noticeText ? { text: noticeText, search: next.toString() } : null)
     setParams(next, { replace })
   }
+  const shownNotice = notice?.search === params.toString() ? notice.text : null
 
   // Logged-in client with a plan here: its services at R$ 0,00 (estimate for the current period)
   const planPriceOf = usePlanPrices(slug)
@@ -171,12 +175,13 @@ function BookingFlow({ data }: { data: PublicPage }) {
 
   if (professionalId === undefined) {
     return (
-      <Step title="Com quem?" back={{ onClick: backToServices }} name={data.establishment.name}>
+      <Step title="Com quem?" back={{ onClick: backToServices }} name={data.establishment.name} notice={shownNotice}>
         <ProfessionalStep
           data={data}
           choice={choice}
           eligibleIds={eligible}
-          onPick={(id) => update({ profissional: id ?? ANY, dia: null, hora: null })}
+          // Keeps the day when there is one (came from changing the services on the confirmation)
+          onPick={(id) => update({ profissional: id ?? ANY, hora: null })}
           onChangeServices={backToServices}
         />
       </Step>
@@ -188,7 +193,7 @@ function BookingFlow({ data }: { data: PublicPage }) {
     const back = onlyOne ? backToServices : () => update({ profissional: null, dia: null, hora: null })
 
     return (
-      <Step title="Escolha o dia e o horário" back={{ onClick: back }} name={data.establishment.name}>
+      <Step title="Escolha o dia e o horário" back={{ onClick: back }} name={data.establishment.name} notice={shownNotice}>
         <DateTimeStep
           data={data}
           choice={choice}
@@ -196,6 +201,22 @@ function BookingFlow({ data }: { data: PublicPage }) {
           day={day ?? daysBetween(firstDay, lastDay).find(isOpen) ?? null}
           onPickDay={(d) => update({ dia: d, hora: null }, true)}
           onPickTime={(d, t) => update({ dia: d, hora: t })}
+        />
+      </Step>
+    )
+  }
+
+  if (params.get('editar') === 'servicos') {
+    return (
+      <Step title="Serviços do agendamento" back={{ onClick: () => update({ editar: null }, true) }} name={data.establishment.name}>
+        <EditServicesStep
+          data={data}
+          choice={choice}
+          planPriceOf={planPriceOf}
+          professionalId={professionalId}
+          day={day}
+          time={time}
+          onChange={update}
         />
       </Step>
     )
@@ -215,6 +236,7 @@ function BookingFlow({ data }: { data: PublicPage }) {
           setParams({}, { replace: true })
         }}
         onPickAnotherTime={() => update({ hora: null })}
+        onAddService={() => update({ editar: 'servicos' })}
       />
     </Step>
   )
@@ -226,10 +248,12 @@ type StepProps = {
   title: string
   name: string
   back: { to: string } | { onClick: () => void }
+  /** Warning at the top (why the client was sent to this step) */
+  notice?: string | null
   children: ReactNode
 }
 
-function Step({ title, name, back, children }: StepProps) {
+function Step({ title, name, back, notice, children }: StepProps) {
   const backClass =
     '-ml-2 mb-2 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-zinc-600 hover:text-zinc-900'
   const backContent = (
@@ -254,6 +278,12 @@ function Step({ title, name, back, children }: StepProps) {
         <p className="text-sm text-zinc-500">{name}</p>
         <h1 className="text-2xl font-semibold text-zinc-900">{title}</h1>
       </header>
+      {notice && (
+        <p role="alert" className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {notice}
+        </p>
+      )}
       {children}
     </>
   )
@@ -270,9 +300,24 @@ type ServiceStepProps = {
   /** Already checked (e.g. "Agendar" on a service of the business's page) */
   initial: string[]
   onContinue: (ids: string[]) => void
+  /** Changing the services of a booking: at least one stays checked */
+  keepOne?: boolean
+  continueLabel?: string
+  /** Checking something before moving on */
+  busy?: boolean
+  error?: string | null
 }
 
-function ServiceStep({ services, planPriceOf, initial, onContinue }: ServiceStepProps) {
+function ServiceStep({
+  services,
+  planPriceOf,
+  initial,
+  onContinue,
+  keepOne = false,
+  continueLabel = 'Continuar',
+  busy = false,
+  error = null,
+}: ServiceStepProps) {
   const { user } = useAuth()
   const [picked, setPicked] = useState<string[]>(initial)
   const choice = choiceOf(services.filter((s) => picked.includes(s.id)), planPriceOf)
@@ -298,7 +343,7 @@ function ServiceStep({ services, planPriceOf, initial, onContinue }: ServiceStep
       <ul className={listClass}>
         {services.map((service) => {
           const checked = picked.includes(service.id)
-          const disabled = full && !checked
+          const disabled = (full && !checked) || (keepOne && checked && picked.length === 1)
           const plan = planPriceOf(service.id)
           return (
             <li key={service.id}>
@@ -354,7 +399,14 @@ function ServiceStep({ services, planPriceOf, initial, onContinue }: ServiceStep
             </p>
             <TotalPrice choice={choice} className="text-lg font-semibold text-zinc-900" />
           </div>
-          <Button onClick={() => onContinue(choice.services.map((s) => s.id))}>Continuar</Button>
+          {error && (
+            <div className="mb-3">
+              <FormAlert message={error} />
+            </div>
+          )}
+          <Button onClick={() => onContinue(choice.services.map((s) => s.id))} loading={busy}>
+            {continueLabel}
+          </Button>
         </div>
       )}
     </>
@@ -561,6 +613,77 @@ function TimeGrid({ slug, serviceIds, professionalId, day, onPick }: TimeGridPro
 
 // ─── 4. Confirm ──────────────────────────────────────────
 
+type EditServicesStepProps = {
+  data: PublicPage
+  choice: Choice
+  planPriceOf: PlanPriceOf
+  professionalId: string | null
+  day: string
+  time: string
+  onChange: (changes: Changes, replace?: boolean, notice?: string) => void
+}
+
+/**
+ * "+ Adicionar outro serviço": the list with the chosen services checked.
+ * Then back to the confirmation if professional and time still work; if not,
+ * to the step that needs a new choice (keeping the rest).
+ */
+function EditServicesStep({ data, choice, planPriceOf, professionalId, day, time, onChange }: EditServicesStepProps) {
+  const queryClient = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function apply(pickedIds: string[]) {
+    setError(null)
+    const change = planServiceChange({
+      services: data.services,
+      professionals: data.professionals,
+      currentIds: choice.services.map((s) => s.id),
+      pickedIds,
+      professionalId,
+    })
+
+    // "replace": the list doesn't stay in the history ("back" goes to the confirmation before)
+    switch (change.kind) {
+      case 'same':
+        return onChange({ editar: null }, true)
+      case 'nobody':
+        return setError(NOBODY_DOES_ALL)
+      case 'professional-out':
+        return onChange({ servicos: change.serviceIds.join(','), profissional: null, hora: null, editar: null }, true, change.notice)
+    }
+
+    // Same professional: is the time still free with the new total duration?
+    setBusy(true)
+    try {
+      const { times } = await queryClient.fetchQuery({
+        ...freeTimesQuery({ slug: data.establishment.slug, serviceIds: change.serviceIds, professionalId, date: day }),
+        staleTime: 0,
+      })
+      // Explicit professional: if the flow had picked the only one who did it all, keep that person
+      const changes: Changes = { servicos: change.serviceIds.join(','), profissional: professionalId ?? ANY, editar: null }
+      if (times.includes(time)) onChange(changes, true)
+      else onChange({ ...changes, hora: null }, true, TIME_NO_LONGER_FITS)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível conferir o horário. Tente novamente.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <ServiceStep
+      services={data.services}
+      planPriceOf={planPriceOf}
+      initial={choice.services.map((s) => s.id)}
+      onContinue={apply}
+      keepOne
+      continueLabel="Confirmar serviços"
+      busy={busy}
+      error={error}
+    />
+  )
+}
+
 function proName(data: PublicPage, professionalId: string | null) {
   if (!professionalId) return 'Qualquer profissional disponível'
   return data.professionals.find((p) => p.id === professionalId)?.name ?? ''
@@ -583,9 +706,10 @@ type ConfirmStepProps = {
   time: string
   onBooked: (appointment: BookedAppointment) => void
   onPickAnotherTime: () => void
+  onAddService: () => void
 }
 
-function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPickAnotherTime }: ConfirmStepProps) {
+function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPickAnotherTime, onAddService }: ConfirmStepProps) {
   const { user, logout } = useAuth()
   const book = useBookAppointment()
   const location = useLocation()
@@ -654,6 +778,18 @@ function ConfirmStep({ data, choice, professionalId, day, time, onBooked, onPick
             </li>
           )
         })}
+        {choice.services.length < MAX_SERVICES_PER_BOOKING && (
+          <li className="py-1">
+            <button
+              type="button"
+              onClick={onAddService}
+              className="-mx-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-50"
+            >
+              <Plus className="size-4" aria-hidden />
+              Adicionar outro serviço
+            </button>
+          </li>
+        )}
         <li className="flex items-baseline justify-between gap-4 py-3">
           <span className="text-sm font-semibold text-zinc-900">
             {covered.length > 0 ? 'A pagar no local' : 'Total'}
