@@ -181,7 +181,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
   // Index 0 is the demo client from the README; the others only appear in the schedule
   const clientEmails = [DEMO_CLIENT_EMAIL, ...OTHER_CLIENTS.map((_, i) => `cliente${i + 2}${DEMO_DOMAIN}`)]
   await prisma.user.createMany({
-    data: ['Lucas Almeida', ...OTHER_CLIENTS].map((name, i) => ({
+    data: ['Cliente Demonstrativo', ...OTHER_CLIENTS].map((name, i) => ({
       name,
       email: clientEmails[i],
       phone: `4190002${String(i).padStart(4, '0')}`,
@@ -580,7 +580,7 @@ function planReviews(planned: Planned[], now: Date): PlannedReview[] {
       index,
       rating: 5,
       comment: 'O Rafael manda muito bem no degradê. Ambiente tranquilo e pontual.',
-      reply: 'Valeu, Lucas! Te esperamos na próxima.',
+      reply: 'Valeu pela visita! Te esperamos na próxima.',
       repliedAt: hours(createdAt, 5),
       createdAt,
     })

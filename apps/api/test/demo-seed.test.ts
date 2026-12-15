@@ -48,6 +48,7 @@ describe('dados de demonstração', () => {
     const clientToken = await login(DEMO_CLIENT_EMAIL)
     // CPF válido (gerado pelo pacote): o cliente demo não cai no bloqueio de agendamento
     const demoClient = await prisma.user.findUniqueOrThrow({ where: { email: DEMO_CLIENT_EMAIL } })
+    expect(demoClient.name).toBe('Cliente Demonstrativo')
     expect(demoClient.cpf && cpf.isValid(demoClient.cpf)).toBe(true)
     const mine = await api().get('/appointments').set(bearer(clientToken)).expect(200)
     expect(mine.body.upcoming).toHaveLength(2)
