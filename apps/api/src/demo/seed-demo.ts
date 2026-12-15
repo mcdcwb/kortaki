@@ -25,8 +25,8 @@ import {
 
 const TIMEZONE = 'America/Sao_Paulo'
 
-/** History from 3 weeks ago, bookings up to 2 weeks ahead. */
-const PAST_DAYS = 21
+/** History from about 3 months ago (the owner's "Resumo" has something to show), bookings up to 2 weeks ahead. */
+const PAST_DAYS = 91
 const FUTURE_DAYS = 13
 
 type Hours = { opensAt: string; closesAt: string; breakStartsAt: string | null; breakEndsAt: string | null }
@@ -100,10 +100,17 @@ function createRandom(seed: number) {
   }
 }
 
-/** How full the schedule is: busy in the past and the next days, emptier further ahead. */
-function occupancy(dayOffset: number) {
-  if (dayOffset <= 0) return 0.6
-  return Math.max(0.15, 0.6 - dayOffset * 0.035)
+/** Some weekdays are busier: Friday and Saturday the most, Monday the least. */
+const WEEKDAY_BUSY: Record<number, number> = { 1: 0.75, 2: 0.9, 3: 0.95, 4: 1, 5: 1.15, 6: 1.25 }
+
+/**
+ * How full the schedule is: busy in the past and the next days, emptier
+ * further ahead. The business grew a little over the last 3 months.
+ */
+function occupancy(dayOffset: number, weekday: number) {
+  const busy = WEEKDAY_BUSY[weekday] ?? 1
+  if (dayOffset <= 0) return Math.min(0.85, 0.6 * busy * (1 + dayOffset / (PAST_DAYS * 4)))
+  return Math.max(0.15, 0.6 * busy - dayOffset * 0.035)
 }
 
 type Planned = {
@@ -297,7 +304,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
           t = lunch.end
           continue
         }
-        if (random() >= occupancy(dayOffset)) {
+        if (random() >= occupancy(dayOffset, weekdayOf(day))) {
           t += 30 // free time
           continue
         }
@@ -362,7 +369,13 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
 
   const subscriptions = SUBSCRIBERS.map((s, i) => {
     const start = zonedToUtc(addDays(today, -s.daysAgo), '09:00', TIMEZONE)
-    return { ...s, id: randomUUID(), index: i, start, end: addMonths(start, 1) }
+    // Every month paid so far (the most recent first). "Pagamento pendente":
+    // the current month wasn't paid, only the ones before it.
+    const paid = Array.from({ length: s.months }, (_, k) => {
+      const periodStart = addMonths(start, -(k + (s.status === 'PAST_DUE' ? 1 : 0)))
+      return { start: periodStart, end: addMonths(periodStart, 1) }
+    }).filter((p) => p.start <= now)
+    return { ...s, id: randomUUID(), index: i, start, end: addMonths(start, 1), paid }
   })
   await prisma.subscription.createMany({
     data: subscriptions.map((s) => ({
@@ -376,8 +389,21 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       stripeSubscriptionId: `demo_sub_${s.index + 1}`,
       currentPeriodStart: s.start,
       currentPeriodEnd: s.end,
-      createdAt: s.start,
+      createdAt: s.paid.at(-1)?.start ?? s.start,
     })),
+  })
+  // The monthly payments (as if confirmed by Stripe), for "faturamento de planos"
+  const plansPrice = Object.fromEntries(PLANS.map((p) => [p.key, p.priceCents])) as Record<PlanKey, number>
+  await prisma.planPayment.createMany({
+    data: subscriptions.flatMap((s) =>
+      s.paid.map((period, k) => ({
+        establishmentId: establishment.id,
+        subscriptionId: s.id,
+        stripeInvoiceId: `demo_in_${s.index + 1}_${k + 1}`,
+        amountCents: plansPrice[s.plan],
+        paidAt: period.start,
+      })),
+    ),
   })
   const coveredBy = coverPlannedBookings(planned, subscriptions)
 
@@ -425,6 +451,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
 
   return {
     slug: DEMO_SLUG,
+    planPayments: subscriptions.reduce((sum, s) => sum + s.paid.length, 0),
     clients: clients.length,
     appointments: planned.length,
     reviews: reviews.length,
@@ -620,63 +647,71 @@ type SubscriberSeed = {
   plan: PlanKey
   status: SubscriptionStatus
   daysAgo: number // when the current paid period started
+  /** How many months were paid (the current one included, except when the payment is pending) */
+  months: number
   cancelAtPeriodEnd?: boolean
 }
 
 /** The demo client has "Plano Corte e Barba"; the others show every situation on the owner's list. */
 const SUBSCRIBERS: SubscriberSeed[] = [
-  { client: 0, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 10 },
-  { client: 1, plan: 'corte', status: 'ACTIVE', daysAgo: 3 },
-  { client: 2, plan: 'corte', status: 'ACTIVE', daysAgo: 17 },
-  { client: 3, plan: 'corte', status: 'ACTIVE', daysAgo: 25, cancelAtPeriodEnd: true },
-  { client: 4, plan: 'corte', status: 'PAST_DUE', daysAgo: 31 },
-  { client: 5, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 8 },
-  { client: 6, plan: 'corteBarba', status: 'CANCELED', daysAgo: 40 },
-  { client: 7, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 12 },
-  { client: 8, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 20 },
+  { client: 0, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 10, months: 3 },
+  { client: 1, plan: 'corte', status: 'ACTIVE', daysAgo: 3, months: 1 },
+  { client: 2, plan: 'corte', status: 'ACTIVE', daysAgo: 17, months: 3 },
+  { client: 3, plan: 'corte', status: 'ACTIVE', daysAgo: 25, months: 2, cancelAtPeriodEnd: true },
+  { client: 4, plan: 'corte', status: 'PAST_DUE', daysAgo: 31, months: 3 },
+  { client: 5, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 8, months: 2 },
+  { client: 6, plan: 'corteBarba', status: 'CANCELED', daysAgo: 40, months: 2 },
+  { client: 7, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 12, months: 4 },
+  { client: 8, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 20, months: 1 },
+  { client: 9, plan: 'corte', status: 'ACTIVE', daysAgo: 5, months: 2 },
+  { client: 10, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 22, months: 3 },
 ]
 
 /** Key of one service of one booking, in the map of coverPlannedBookings. */
 const coverKey = (index: number, service: ServiceKey) => `${index}:${service}`
 
 /**
- * Marks the services of the subscribers' bookings in the current paid period
- * as covered by the plan, following its limits (per month and per week). Each
+ * Marks the services of the subscribers' bookings in each PAID month as
+ * covered by the plan, following its limits (per month and per week). Each
  * service spends a use of its own item. Returns coverKey -> subscription id.
  */
 function coverPlannedBookings(
   planned: Planned[],
-  subscriptions: (SubscriberSeed & { id: string; start: Date; end: Date })[],
+  subscriptions: (SubscriberSeed & { id: string; paid: { start: Date; end: Date }[] })[],
 ): Map<string, string> {
   const covered = new Map<string, string>()
 
   for (const sub of subscriptions) {
-    if (sub.status === 'CANCELED') continue
     const plan = PLANS.find((p) => p.key === sub.plan)!
-    const usedInMonth = new Map<ServiceKey, number>()
-    const usedInWeek = new Map<string, number>()
+    for (const month of sub.paid) {
+      const usedInMonth = new Map<ServiceKey, number>()
+      const usedInWeek = new Map<string, number>()
 
-    planned
-      .map((p, index) => ({ p, index }))
-      .filter(({ p }) => p.client === sub.client && p.status !== 'CANCELLED' && p.startsAt >= sub.start && p.startsAt < sub.end)
-      .sort((a, b) => a.p.startsAt.getTime() - b.p.startsAt.getTime())
-      .forEach(({ p, index }) => {
-        for (const service of p.services) {
-          const item = plan.items.find((i) => i.service === service.key)
-          if (!item) continue
-          if (item.quantityPerMonth !== null) {
-            const used = usedInMonth.get(item.service) ?? 0
-            if (used >= item.quantityPerMonth) continue
-            usedInMonth.set(item.service, used + 1)
-          } else if (item.maxPerWeek) {
-            const key = `${item.service}:${weekOf(p.startsAt, TIMEZONE).start.toISOString()}`
-            const used = usedInWeek.get(key) ?? 0
-            if (used >= item.maxPerWeek) continue
-            usedInWeek.set(key, used + 1)
+      planned
+        .map((p, index) => ({ p, index }))
+        .filter(
+          ({ p }) =>
+            p.client === sub.client && p.status !== 'CANCELLED' && p.startsAt >= month.start && p.startsAt < month.end,
+        )
+        .sort((a, b) => a.p.startsAt.getTime() - b.p.startsAt.getTime())
+        .forEach(({ p, index }) => {
+          for (const service of p.services) {
+            const item = plan.items.find((i) => i.service === service.key)
+            if (!item) continue
+            if (item.quantityPerMonth !== null) {
+              const used = usedInMonth.get(item.service) ?? 0
+              if (used >= item.quantityPerMonth) continue
+              usedInMonth.set(item.service, used + 1)
+            } else if (item.maxPerWeek) {
+              const key = `${item.service}:${weekOf(p.startsAt, TIMEZONE).start.toISOString()}`
+              const used = usedInWeek.get(key) ?? 0
+              if (used >= item.maxPerWeek) continue
+              usedInWeek.set(key, used + 1)
+            }
+            covered.set(coverKey(index, service.key), sub.id)
           }
-          covered.set(coverKey(index, service.key), sub.id)
-        }
-      })
+        })
+    }
   }
   return covered
 }

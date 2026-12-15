@@ -9,7 +9,7 @@ import { api, bearer, book, createBusinessWithTeam, createClient, newCpf } from 
 const login = async (email: string) =>
   (await api().post('/auth/login').send({ email, password: DEMO_PASSWORD }).expect(200)).body.token as string
 
-describe('dados de demonstração', () => {
+describe('dados de demonstração', { timeout: 60_000 }, () => {
   it('cria a barbearia completa, com as contas demo funcionando', async () => {
     const result = await seedDemo(prisma)
 
@@ -89,11 +89,22 @@ describe('dados de demonstração', () => {
     expect(new Set(statuses.map((s) => s.status))).toEqual(new Set(['ACTIVE', 'PAST_DUE', 'CANCELED']))
     expect(owner.body.plans.every((p: { locked: boolean }) => p.locked)).toBe(true)
 
+    // Resumo do dono: uns 3 meses de histórico e pagamentos de plano
+    expect(result.planPayments).toBeGreaterThan(15)
+    const summary = await api().get('/owner/reports').query({ period: 'last-month' }).set(bearer(ownerToken)).expect(200)
+    expect(summary.body.totals.attended).toBeGreaterThan(200)
+    expect(summary.body.totals.plansCents).toBeGreaterThan(0)
+    expect(summary.body.totals.noShows).toBeGreaterThan(0)
+    expect(summary.body.totals.cancelled).toBeGreaterThan(0)
+    const quarter = await prisma.planPayment.findMany({ select: { paidAt: true } })
+    const months = new Set(quarter.map((p) => p.paidAt.toISOString().slice(0, 7)))
+    expect(months.size).toBeGreaterThanOrEqual(3)
+
     expect(result.appointments).toBeGreaterThan(200)
     expect(result.upcoming).toBeGreaterThan(30)
   })
 
-  it('os agendamentos ficam em volta de hoje (3 semanas para trás, 2 para frente)', async () => {
+  it('os agendamentos ficam em volta de hoje (uns 3 meses para trás, 2 semanas para frente)', async () => {
     const now = new Date()
     await seedDemo(prisma, now)
 
@@ -102,7 +113,8 @@ describe('dados de demonstração', () => {
     const first = all.reduce((min, a) => (a.startsAt < min ? a.startsAt : min), all[0].startsAt)
     const last = all.reduce((max, a) => (a.startsAt > max ? a.startsAt : max), all[0].startsAt)
 
-    expect(first.toISOString().slice(0, 10) >= addDays(today, -22)).toBe(true)
+    expect(first.toISOString().slice(0, 10) >= addDays(today, -92)).toBe(true)
+    expect(first.toISOString().slice(0, 10) <= addDays(today, -85)).toBe(true)
     expect(last.toISOString().slice(0, 10) <= addDays(today, 14)).toBe(true)
     // Nada no futuro já "concluído" ou "faltou"
     const futureDone = all.filter((a) => a.startsAt > now && (a.status === 'COMPLETED' || a.status === 'NO_SHOW'))
@@ -112,7 +124,8 @@ describe('dados de demonstração', () => {
   it('com outra data de "hoje", os agendamentos andam junto', async () => {
     await seedDemo(prisma, new Date('2030-03-12T15:00:00Z'))
     const upcoming = await prisma.appointment.count({ where: { startsAt: { gt: new Date('2030-03-12T15:00:00Z') } } })
-    const before2030 = await prisma.appointment.count({ where: { startsAt: { lt: new Date('2030-02-01T00:00:00Z') } } })
+    // Uns 3 meses antes de 12/03/2030: nada antes de dezembro de 2029
+    const before2030 = await prisma.appointment.count({ where: { startsAt: { lt: new Date('2029-12-01T00:00:00Z') } } })
     expect(upcoming).toBeGreaterThan(30)
     expect(before2030).toBe(0)
   })

@@ -110,6 +110,7 @@ model Establishment {
   reviews       Review[]
   plans         Plan[]
   subscriptions Subscription[]
+  planPayments  PlanPayment[]
 
   @@map("establishments")
 }
@@ -325,10 +326,32 @@ model Subscription {
   client        User                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
   establishment Establishment        @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   appointments  AppointmentService[]
+  payments      PlanPayment[]
 
   @@index([clientId, establishmentId])
   @@index([planId])
   @@map("subscriptions")
+}
+
+/// Um pagamento de plano confirmado pelo Stripe (aviso invoice.paid). Entra no
+/// "faturamento de planos" do Resumo do dono, na data em que foi pago.
+model PlanPayment {
+  id              String   @id @default(uuid())
+  establishmentId String   @map("establishment_id")
+  // Fica guardado mesmo se a assinatura for apagada (o dinheiro entrou)
+  subscriptionId  String?  @map("subscription_id")
+  // Id da fatura no Stripe: o mesmo aviso chegando duas vezes nunca conta dobrado
+  stripeInvoiceId String   @unique @map("stripe_invoice_id")
+  amountCents     Int      @map("amount_cents")
+  paidAt          DateTime @map("paid_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  subscription  Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([establishmentId, paidAt])
+  @@index([subscriptionId])
+  @@map("plan_payments")
 }
 
 // ─── Avaliações ──────────────────────────────────────────

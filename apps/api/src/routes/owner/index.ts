@@ -6,6 +6,7 @@ import { businessHoursRouter } from './business-hours.js'
 import { establishmentRouter } from './establishment.js'
 import { plansRouter } from './plans.js'
 import { professionalsRouter } from './professionals.js'
+import { ownerReportsRouter } from './reports.js'
 import { ownerReviewsRouter } from './reviews.js'
 import { servicesRouter } from './services.js'
 
@@ -24,3 +25,4 @@ ownerRouter.use('/business-hours', businessHoursRouter)
 ownerRouter.use('/appointments', ownerAppointmentsRouter)
 ownerRouter.use('/reviews', ownerReviewsRouter)
 ownerRouter.use('/plans', plansRouter)
+ownerRouter.use('/reports', ownerReportsRouter)

@@ -447,3 +447,61 @@ export function useSavePlan() {
     },
   })
 }
+
+// ─── Resumo (results) ────────────────────────────────────
+
+export type ReportPeriodKey = 'today' | 'week' | 'month' | 'last-month' | 'custom'
+export type ReportQuery = { period: ReportPeriodKey; from?: string; to?: string }
+
+export type ReportTotals = {
+  totalCents: number
+  servicesCents: number
+  plansCents: number
+  attended: number
+  paidAttended: number
+  averageTicketCents: number | null
+  cancelled: number
+  noShows: number
+}
+
+export type Report = {
+  period: {
+    key: ReportPeriodKey
+    from: string
+    to: string
+    /** "em relação à semana passada" */
+    comparison: string
+    previous: { from: string; to: string }
+  }
+  totals: ReportTotals
+  previous: ReportTotals
+  /** % of change for each number; null = nothing to compare with */
+  changes: Record<keyof ReportTotals, number | null>
+  /** Bookings of the period that haven't happened yet (null when the period is over) */
+  forecast: { servicesCents: number; appointments: number } | null
+  chart: {
+    groupBy: 'day' | 'month'
+    /** date: "2026-12-16" (by day) or "2026-12" (by month) */
+    points: { date: string; servicesCents: number; plansCents: number; totalCents: number }[]
+  }
+  services: { id: string; name: string; count: number; coveredByPlan: number; revenueCents: number }[]
+  professionals: { id: string; name: string; attended: number; revenueCents: number }[]
+  busiest: {
+    byHour: { hour: number; attended: number }[]
+    byWeekday: { weekday: number; label: string; attended: number }[]
+  }
+}
+
+export function useReport(query: ReportQuery, enabled = true) {
+  const request = useOwnerRequest()
+  const params = new URLSearchParams(
+    Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  )
+  return useQuery({
+    queryKey: ['owner', 'report', params.toString()],
+    queryFn: () => request<Report>(`/owner/reports?${params}`),
+    enabled,
+    // Switching the period keeps the old numbers on screen until the new ones arrive
+    placeholderData: keepPreviousData,
+  })
+}

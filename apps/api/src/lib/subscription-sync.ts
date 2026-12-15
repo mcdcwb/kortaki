@@ -104,5 +104,33 @@ export function subscriptionIdOf(event: Stripe.Event): string | null {
 export async function handleStripeEvent(event: Stripe.Event) {
   const id = subscriptionIdOf(event)
   if (!id) return
-  await saveSubscription(await stripeApi().getSubscription(id))
+  const subscription = await saveSubscription(await stripeApi().getSubscription(id))
+  if (event.type === 'invoice.paid' && subscription) {
+    await savePlanPayment(event.data.object as Stripe.Invoice, subscription)
+  }
+}
+
+/**
+ * A paid invoice becomes a plan payment of the subscription's business (the
+ * "faturamento de planos" of the owner's summary). Zero (e.g. a 100% coupon)
+ * is not a payment. The same invoice arriving twice is saved only once.
+ */
+export async function savePlanPayment(
+  invoice: Pick<Stripe.Invoice, 'id' | 'amount_paid' | 'status_transitions' | 'created'>,
+  subscription: { id: string; establishmentId: string },
+) {
+  if (!invoice.id || !(invoice.amount_paid > 0)) return
+  const paidAt = new Date((invoice.status_transitions?.paid_at ?? invoice.created) * 1000)
+  await prisma.planPayment.createMany({
+    data: [
+      {
+        establishmentId: subscription.establishmentId,
+        subscriptionId: subscription.id,
+        stripeInvoiceId: invoice.id,
+        amountCents: invoice.amount_paid,
+        paidAt,
+      },
+    ],
+    skipDuplicates: true,
+  })
 }

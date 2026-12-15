@@ -21,7 +21,7 @@ function nextOpenDay() {
 
 beforeEach(() => resetDemoRestoreLimit())
 
-describe('seed da demo', () => {
+describe('seed da demo', { timeout: 60_000 }, () => {
   it('cria os 5 serviços (todos feitos por todos) e os 2 planos', async () => {
     await seedDemo(prisma)
     const page = (await api().get(`/public/establishments/${DEMO_SLUG}`).expect(200)).body
@@ -125,7 +125,7 @@ describe('seed da demo', () => {
   })
 })
 
-describe('Restaurar demonstração', () => {
+describe('Restaurar demonstração', { timeout: 60_000 }, () => {
   it('conta demo restaura tudo e continua logada', async () => {
     await seedDemo(prisma)
     const ownerToken = await login(DEMO_OWNER_EMAIL)
@@ -173,7 +173,7 @@ describe('Restaurar demonstração', () => {
   })
 })
 
-describe('contas demo só usam a Barbearia Demonstrativa', () => {
+describe('contas demo só usam a Barbearia Demonstrativa', { timeout: 60_000 }, () => {
   afterEach(() => setStripeApi())
 
   it('recusa agendar, favoritar, avaliar e assinar em outro estabelecimento', async () => {

@@ -161,6 +161,16 @@ kortaki/
   - Contas demo só agendam, favoritam, avaliam e assinam na demo; em outro estabelecimento:
     "Conta de demonstração: agende na Barbearia Demonstrativa".
 
+- Resumo do dono (/painel/resumo, primeira aba do painel; GET /owner/reports, cálculo em api/src/lib/reports.ts):
+  - Períodos: Hoje, Esta semana (seg a dom), Este mês, Mês passado e Personalizado (até 366 dias), no fuso
+    do estabelecimento. Comparação com o período anterior até o mesmo ponto ("semana passada até agora").
+  - Atendido = já terminou e não foi cancelado nem "Não compareceu". Preço = o guardado no agendamento.
+    Serviço do plano conta a R$ 0,00. Vários serviços = um atendimento (cada serviço conta na lista).
+  - Faturamento total = avulsos atendidos + pagamentos de plano (tabela plan_payments, gravada pelo
+    webhook invoice.paid; valor zero não grava; a mesma fatura conta uma vez). Ticket médio = avulsos ÷
+    atendimentos com algo pago no local. "Previsto" (períodos ainda não acabados) não entra no total.
+  - Demo com uns 3 meses de histórico e pagamentos de plano.
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

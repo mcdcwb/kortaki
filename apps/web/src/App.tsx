@@ -15,6 +15,7 @@ import { UpdateBanner } from './components/UpdateBanner'
 import { queryClient } from './lib/query-client'
 import { OwnerLayout } from './owner/OwnerLayout'
 import { AgendaPage } from './owner/pages/AgendaPage'
+import { SummaryPage } from './owner/pages/SummaryPage'
 import { BusinessHoursPage } from './owner/pages/BusinessHoursPage'
 import { BusinessSettingsPage } from './owner/pages/BusinessSettingsPage'
 import { OwnerReviewsPage } from './owner/pages/ReviewsPage'
@@ -71,7 +72,9 @@ export default function App() {
               path="/painel"
               element={<RequireRole role="OWNER"><OwnerLayout /></RequireRole>}
             >
-              <Route index element={<Navigate to="agenda" replace />} />
+              {/* The owner lands on the "Resumo" */}
+              <Route index element={<Navigate to="resumo" replace />} />
+              <Route path="resumo" element={<SummaryPage />} />
               <Route path="agenda" element={<AgendaPage />} />
               <Route path="servicos" element={<ServicesPage />} />
               <Route path="servicos/planos" element={<PlansPage />} />
