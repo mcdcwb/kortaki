@@ -5,11 +5,22 @@ import { hashPassword } from '../lib/password.js'
 import { totalDuration } from '../lib/appointment-services.js'
 import { addMonths, weekOf } from '../lib/plans.js'
 import { addDays, minutesToTime, nowInZone, timeToMinutes, weekdayOf, zonedToUtc } from '../lib/timezone.js'
-import { DEMO_CLIENT_EMAIL, DEMO_DOMAIN, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from './demo-accounts.js'
+import {
+  DEMO_CLIENT_EMAIL,
+  DEMO_COVER_URL,
+  DEMO_DOMAIN,
+  DEMO_LOGO_URL,
+  DEMO_NAME,
+  DEMO_OWNER_EMAIL,
+  DEMO_PASSWORD,
+  DEMO_SLUG,
+} from './demo-accounts.js'
 
-// Demo data: a complete barbershop in Curitiba, with bookings spread around
+// Demo data: a complete (fictional) barbershop, with bookings spread around
 // TODAY (so they never get old). Every demo account uses the @kortaki.demo
-// domain: running again deletes only those accounts and creates everything anew.
+// domain: running again deletes only those accounts and the /barbearia-demo
+// business, and creates everything anew. Nothing is created on Stripe (the
+// demo subscriptions only exist in the database).
 
 
 const TIMEZONE = 'America/Sao_Paulo'
@@ -32,34 +43,39 @@ const WEEK: Record<number, Hours | null> = {
 }
 
 // cleanupMinutes: part of the duration for sweeping the hair, cleaning the
-// chair and the tools. With several services together, it only counts on the last.
+// chair and the tools. With several services together, it only counts on the
+// last (haircut 30 + beard 20 = 45 min, not 50).
 const SERVICES = [
-  { key: 'corte', name: 'Corte masculino', priceCents: 5000, durationMinutes: 30, cleanupMinutes: 5, weight: 5,
+  { key: 'corte', name: 'Corte masculino', priceCents: 4000, durationMinutes: 30, cleanupMinutes: 5, weight: 5,
     description: 'Na máquina ou na tesoura, com lavagem e finalização.' },
-  { key: 'barba', name: 'Barba', priceCents: 4000, durationMinutes: 30, cleanupMinutes: 5, weight: 3,
+  { key: 'barba', name: 'Barba', priceCents: 3000, durationMinutes: 20, cleanupMinutes: 5, weight: 3,
     description: 'Toalha quente, navalha e hidratação.' },
-  { key: 'combo', name: 'Corte + barba', priceCents: 8000, durationMinutes: 60, cleanupMinutes: 10, weight: 4,
-    description: 'O pacote completo, com desconto.' },
-  { key: 'infantil', name: 'Corte infantil', priceCents: 4000, durationMinutes: 30, cleanupMinutes: 5, weight: 1,
-    description: 'Para crianças de até 12 anos.' },
-  { key: 'sobrancelha', name: 'Sobrancelha', priceCents: 2000, durationMinutes: 15, cleanupMinutes: 0, weight: 1,
+  { key: 'sobrancelha', name: 'Sobrancelha', priceCents: 1500, durationMinutes: 10, cleanupMinutes: 2, weight: 1,
     description: 'Limpeza e alinhamento na navalha.' },
+  { key: 'infantil', name: 'Corte infantil', priceCents: 3500, durationMinutes: 30, cleanupMinutes: 5, weight: 1,
+    description: 'Para crianças de até 12 anos.' },
+  { key: 'pigmentacao', name: 'Pigmentação de barba', priceCents: 3500, durationMinutes: 30, cleanupMinutes: 5,
+    weight: 1, description: 'Preenche falhas e realça o contorno da barba.' },
 ] as const
 
 type ServiceKey = (typeof SERVICES)[number]['key']
 type ServiceSeed = (typeof SERVICES)[number]
 
-/** Some clients add the eyebrows to a haircut or beard (one booking, two services). */
-const WITH_EYEBROWS: ServiceKey[] = ['corte', 'barba', 'combo']
-const EYEBROWS_CHANCE = 0.2
+/** Some clients add a second service (one booking, two services): haircut + beard is the most common. */
+const EXTRAS: Partial<Record<ServiceKey, ServiceKey[]>> = {
+  corte: ['barba', 'barba', 'sobrancelha'],
+  barba: ['pigmentacao', 'sobrancelha'],
+}
+const EXTRA_CHANCE = 0.3
 
 /** In the business's list order (by name, the same as the page): it decides "the last" service. */
 const byName = (a: ServiceSeed, b: ServiceSeed) => a.name.localeCompare(b.name, 'pt-BR')
 
-const PROFESSIONALS: { name: string; phone: string; services: ServiceKey[] }[] = [
-  { name: 'Rafael', phone: '41991110001', services: ['corte', 'barba', 'combo', 'infantil', 'sobrancelha'] },
-  { name: 'Bruno', phone: '41991110002', services: ['corte', 'barba', 'combo'] },
-  { name: 'Diego', phone: '41991110003', services: ['corte', 'infantil', 'sobrancelha'] },
+/** Everyone does every service. */
+const PROFESSIONALS: { name: string; phone: string }[] = [
+  { name: 'Rafael', phone: '41900000001' },
+  { name: 'Bruno', phone: '41900000002' },
+  { name: 'Diego', phone: '41900000003' },
 ]
 
 // Other clients (25 first names x 8 last names = 200 people), so the owner's
@@ -160,7 +176,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
   // ─── Accounts ───
   const demoCpf = await freeCpf(prisma)
   const owner = await prisma.user.create({
-    data: { name: 'Rafael Pinheiro', email: DEMO_OWNER_EMAIL, phone: '41991110001', passwordHash, role: 'OWNER' },
+    data: { name: 'Rafael Andrade', email: DEMO_OWNER_EMAIL, phone: '41900000001', passwordHash, role: 'OWNER' },
   })
   // Index 0 is the demo client from the README; the others only appear in the schedule
   const clientEmails = [DEMO_CLIENT_EMAIL, ...OTHER_CLIENTS.map((_, i) => `cliente${i + 2}${DEMO_DOMAIN}`)]
@@ -168,7 +184,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
     data: ['Lucas Almeida', ...OTHER_CLIENTS].map((name, i) => ({
       name,
       email: clientEmails[i],
-      phone: `4199222${String(i).padStart(4, '0')}`,
+      phone: `4190002${String(i).padStart(4, '0')}`,
       // The demo client can book (accounts without CPF can't); the others only appear in the schedule
       cpf: i === 0 ? demoCpf : null,
       passwordHash,
@@ -185,27 +201,32 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
   const establishment = await prisma.establishment.create({
     data: {
       ownerId: owner.id,
-      name: 'Barbearia Pinheiro',
+      name: DEMO_NAME,
       slug: DEMO_SLUG,
       description:
-        'Barbearia tradicional no Centro de Curitiba desde 2015. Corte, barba e aquele café enquanto você espera.',
-      street: 'Rua XV de Novembro',
-      number: '1000',
-      complement: 'Sala 3',
+        'Barbearia de demonstração do Kortakí: os dados são fictícios. Explore à vontade, agende e veja como funciona.',
+      // Fictional address and phones, in a valid format. On the demo page the
+      // call, WhatsApp and map buttons don't open anything (they say it's fictional).
+      street: 'Rua da Demonstração',
+      number: '100',
+      complement: 'Loja 1',
       neighborhood: 'Centro',
       city: 'Curitiba',
       state: 'PR',
-      zipCode: '80020310',
+      zipCode: '80000000',
       timezone: TIMEZONE,
+      // Files of the web app (apps/web/public/demo): never disappear with a restore
+      logoUrl: DEMO_LOGO_URL,
+      coverUrl: DEMO_COVER_URL,
       // Fictional profiles (".demo") and a reserved example domain: no real account is linked
-      instagram: 'barbeariapinheiro.demo',
-      facebook: 'barbeariapinheiro.demo',
-      tiktok: 'barbeariapinheiro.demo',
+      instagram: 'barbeariademonstrativa.demo',
+      facebook: 'barbeariademonstrativa.demo',
+      tiktok: 'barbeariademonstrativa.demo',
       website: 'https://www.example.com',
       contacts: {
         create: [
-          { position: 1, phone: '4133330000', type: 'LANDLINE' },
-          { position: 2, phone: '41991110001', type: 'MOBILE', whatsapp: true },
+          { position: 1, phone: '4130000000', type: 'LANDLINE' },
+          { position: 2, phone: '41900000000', type: 'MOBILE', whatsapp: true },
         ],
       },
     },
@@ -229,7 +250,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
         establishmentId: establishment.id,
         name: pro.name,
         phone: pro.phone,
-        services: { connect: pro.services.map((key) => ({ id: serviceIds[key] })) },
+        services: { connect: SERVICES.map(({ key }) => ({ id: serviceIds[key] })) },
       },
     })
     professionalIds.push(created.id)
@@ -268,8 +289,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       ? { start: timeToMinutes(hours.breakStartsAt), end: timeToMinutes(hours.breakEndsAt!) }
       : null
 
-    PROFESSIONALS.forEach((pro, professional) => {
-      const options = SERVICES.filter((s) => pro.services.includes(s.key))
+    PROFESSIONALS.forEach((_pro, professional) => {
       let t = opens
 
       while (t < closes) {
@@ -282,12 +302,11 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
           continue
         }
 
-        const main = pickWeighted(options, random)
-        const eyebrows = SERVICES.find((s) => s.key === 'sobrancelha')!
-        const services =
-          WITH_EYEBROWS.includes(main.key) && pro.services.includes('sobrancelha') && random() < EYEBROWS_CHANCE
-            ? [main, eyebrows].sort(byName)
-            : [main]
+        const main = pickWeighted(SERVICES, random)
+        const extras = EXTRAS[main.key] ?? []
+        const extraKey = extras.length && random() < EXTRA_CHANCE ? extras[Math.floor(random() * extras.length)] : null
+        const extra = SERVICES.find((s) => s.key === extraKey)
+        const services = extra ? [main, extra].sort(byName) : [main]
         const end = t + totalDuration(services)
         const crossesLunch = lunch && t < lunch.end && end > lunch.start
         if (end > closes || crossesLunch) {
@@ -454,7 +473,7 @@ function giveSomeToMainClient(planned: Planned[], now: Date) {
   }
 
   // Coming up: tomorrow (or the next open day) and a few days later, this one
-  // with two services (haircut or beard + eyebrows)
+  // with two services (e.g. haircut + beard)
   const first = take((p) => p.dayOffset >= 1 && p.status === 'CONFIRMED' && p.start >= timeToMinutes('10:00'))
   take(
     (p) =>
@@ -577,28 +596,19 @@ type PlanItemSeed = { service: ServiceKey; quantityPerMonth: number | null; maxP
 const PLANS = [
   {
     key: 'corte',
-    name: 'Corte mensal',
-    description: 'Um corte por semana, todo mês.',
-    priceCents: 15990,
+    name: 'Plano Corte',
+    description: '4 cortes masculinos por mês.',
+    priceCents: 7990,
     items: [{ service: 'corte', quantityPerMonth: 4 }] as PlanItemSeed[],
   },
   {
-    key: 'barba',
-    name: 'Barba ilimitada',
-    description: 'Barba feita sempre que quiser (uma por semana).',
-    priceCents: 9990,
-    items: [{ service: 'barba', quantityPerMonth: null, maxPerWeek: 1 }] as PlanItemSeed[],
-  },
-  {
-    key: 'completo',
-    name: 'Completo',
-    description: 'Cabelo, barba e sobrancelha sempre em dia.',
-    priceCents: 24990,
+    key: 'corteBarba',
+    name: 'Plano Corte e Barba',
+    description: '4 cortes masculinos e 4 barbas por mês.',
+    priceCents: 12990,
     items: [
       { service: 'corte', quantityPerMonth: 4 },
-      { service: 'combo', quantityPerMonth: 2 },
-      { service: 'barba', quantityPerMonth: null, maxPerWeek: 1 },
-      { service: 'sobrancelha', quantityPerMonth: 2 },
+      { service: 'barba', quantityPerMonth: 4 },
     ] as PlanItemSeed[],
   },
 ] as const
@@ -613,17 +623,17 @@ type SubscriberSeed = {
   cancelAtPeriodEnd?: boolean
 }
 
-/** The demo client has "Completo"; the others show every situation on the owner's list. */
+/** The demo client has "Plano Corte e Barba"; the others show every situation on the owner's list. */
 const SUBSCRIBERS: SubscriberSeed[] = [
-  { client: 0, plan: 'completo', status: 'ACTIVE', daysAgo: 10 },
+  { client: 0, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 10 },
   { client: 1, plan: 'corte', status: 'ACTIVE', daysAgo: 3 },
   { client: 2, plan: 'corte', status: 'ACTIVE', daysAgo: 17 },
   { client: 3, plan: 'corte', status: 'ACTIVE', daysAgo: 25, cancelAtPeriodEnd: true },
   { client: 4, plan: 'corte', status: 'PAST_DUE', daysAgo: 31 },
-  { client: 5, plan: 'barba', status: 'ACTIVE', daysAgo: 8 },
-  { client: 6, plan: 'barba', status: 'CANCELED', daysAgo: 40 },
-  { client: 7, plan: 'completo', status: 'ACTIVE', daysAgo: 12 },
-  { client: 8, plan: 'completo', status: 'ACTIVE', daysAgo: 20 },
+  { client: 5, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 8 },
+  { client: 6, plan: 'corteBarba', status: 'CANCELED', daysAgo: 40 },
+  { client: 7, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 12 },
+  { client: 8, plan: 'corteBarba', status: 'ACTIVE', daysAgo: 20 },
 ]
 
 /** Key of one service of one booking, in the map of coverPlannedBookings. */

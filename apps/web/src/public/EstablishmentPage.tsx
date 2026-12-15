@@ -16,6 +16,7 @@ import { ApiError } from '../lib/api'
 import { formatDuration, formatPrice, weekdayOfDay } from '../lib/format'
 import { usePublicPage, type BusinessDay, type PublicPage } from './api'
 import { ContactInfo } from './ContactInfo'
+import { DEMO_ONLY_MESSAGE, demoBlockedAt } from '../lib/demo'
 
 /** Public page of a business: kortaki.com/<slug>. Opens without login. */
 export function EstablishmentPage() {
@@ -53,6 +54,17 @@ export function NotFoundPage() {
   )
 }
 
+/** A demo account on a real business's page: says where it can book. */
+function DemoOnlyNotice({ slug }: { slug: string }) {
+  const { user } = useAuth()
+  if (!demoBlockedAt(user?.email, slug)) return null
+  return (
+    <p role="status" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      {DEMO_ONLY_MESSAGE}
+    </p>
+  )
+}
+
 function Page({ data }: { data: PublicPage }) {
   const { establishment: e, services } = data
   const bookingPath = `/${e.slug}/agendar`
@@ -86,6 +98,8 @@ function Page({ data }: { data: PublicPage }) {
         {e.description && <p className="mt-1 whitespace-pre-line text-zinc-600">{e.description}</p>}
 
         <ContactInfo establishment={e} />
+
+        <DemoOnlyNotice slug={e.slug} />
 
         {services.length > 0 && (
           <Link

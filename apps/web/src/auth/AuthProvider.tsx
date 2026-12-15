@@ -83,6 +83,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [startSession],
   )
 
+  const restoreDemo = useCallback(
+    async () =>
+      startSession(await apiRequest<AuthResponse>('/demo/restore', { method: 'POST', token })),
+    [startSession, token],
+  )
+
   const logout = useCallback((options?: { expired?: boolean }) => {
     queryClient.clear()
     saveToken(null)
@@ -101,11 +107,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       registerClient,
       registerBusiness,
+      restoreDemo,
       logout,
       updateUser,
       loggedOutByUser,
     }),
-    [user, token, loading, login, registerClient, registerBusiness, logout, updateUser, loggedOutByUser],
+    [user, token, loading, login, registerClient, registerBusiness, restoreDemo, logout, updateUser, loggedOutByUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

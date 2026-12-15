@@ -15,6 +15,11 @@ export type AuthContextValue = {
    * page they were on.
    */
   logout: (options?: { expired?: boolean }) => void
+  /**
+   * Demo accounts only: puts the whole demo back to the default. The accounts
+   * are created again, so it comes back with a new login for the same account.
+   */
+  restoreDemo: () => Promise<User>
   /** Replaces the user's data after editing the profile. */
   updateUser: (user: User) => void
   /** True when the user left by clicking "Sair". */

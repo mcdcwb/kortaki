@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma.js'
 import { paymentsEnabled, stripeApi } from '../lib/stripe.js'
 import { saveSubscription } from '../lib/subscription-sync.js'
 import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
+import { assertDemoCanUse } from '../demo/demo-scope.js'
 
 /** The client's plans: subscribe (Stripe Checkout), see usage and cancel. */
 export const subscriptionsRouter = Router()
@@ -93,6 +94,7 @@ subscriptionsRouter.post('/checkout', async (req, res) => {
     },
   })
   if (!plan) throw new HttpError(404, 'Plano não encontrado')
+  await assertDemoCanUse(clientId, plan.establishmentId)
 
   // One plan per business per client
   const current = await prisma.subscription.findFirst({

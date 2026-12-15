@@ -1,11 +1,12 @@
-# Recria a barbearia de demonstração todo dia, para a agenda demo ficar
+# Recria a barbearia de demonstração a cada 1 hora, para a agenda demo ficar
 # sempre em volta de "hoje" (e desfazer o que os visitantes mexeram).
+# O seed só apaga e recria a demo (/barbearia-demo e contas @kortaki.demo).
 # Também dá para rodar na mão: aba Actions > "Recriar demo" > Run workflow.
 name: Recriar demo
 
 on:
   schedule:
-    - cron: '0 9 * * *' # todo dia às 09:00 UTC = 06:00 em Brasília
+    - cron: '0 * * * *' # a cada 1 hora, no minuto 0
   workflow_dispatch:
 
 # Nunca duas ao mesmo tempo no mesmo banco

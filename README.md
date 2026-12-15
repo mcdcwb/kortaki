@@ -52,10 +52,16 @@ npm run dev:web
 
 ## Demonstração
 
-`npm run db:seed` cria a **Barbearia Pinheiro** (`/barbearia-demo`) com serviços, equipe,
-agendamentos em volta de hoje (alguns com dois serviços juntos, como corte + sobrancelha),
-avaliações e 3 planos (o cliente demo assina o "Completo").
-As assinaturas da demo não existem no Stripe: cancelar uma delas só muda o banco. Rodar de novo apaga e recria só as contas demo.
+`npm run db:seed` cria a **Barbearia Demonstrativa** (`/barbearia-demo`) com 5 serviços, equipe,
+agendamentos em volta de hoje (alguns com dois serviços juntos, como corte + barba),
+avaliações e 2 planos (o cliente demo assina o "Plano Corte e Barba").
+Endereço e telefones são fictícios: na página da demo, ligar, WhatsApp e mapa só avisam isso.
+Logo e capa são arquivos do próprio front (`apps/web/public/demo/`).
+As assinaturas da demo não existem no Stripe (o seed não cria nada lá): cancelar uma delas só muda o banco.
+Rodar de novo apaga e recria só a demo (`/barbearia-demo` e as contas `@kortaki.demo`).
+O workflow **Recriar demo** (GitHub Actions) roda a cada 1 hora, e também dá para rodar na mão.
+Nas contas demo, o botão **Restaurar demonstração** (Perfil do cliente e Ajustes do dono) faz o mesmo,
+no máximo uma vez por minuto.
 
 | Conta   | Email                  | Senha      |
 | ------- | ---------------------- | ---------- |
@@ -64,7 +70,8 @@ As assinaturas da demo não existem no Stripe: cancelar uma delas só muda o ban
 
 Na tela de login também há os botões **Entrar como dono (demo)** e **Entrar como cliente (demo)**.
 O cliente demo ganha um CPF válido gerado pelo pacote `cpf-cnpj-validator` (sem CPF não dá para agendar).
-As contas demo não trocam email nem senha, para a demonstração não quebrar.
+As contas demo não trocam email nem senha, para a demonstração não quebrar, e só agendam,
+favoritam, avaliam e assinam planos na própria Barbearia Demonstrativa.
 
 ## Planos e pagamento (Stripe em modo teste)
 
@@ -102,7 +109,7 @@ Cada estabelecimento receberia na **própria conta**, com o
 3. Instale o [Stripe CLI](https://docs.stripe.com/stripe-cli), rode `stripe login` e depois
    `stripe listen --forward-to localhost:3333/stripe/webhook`. Copie o `whsec_...` que
    aparece para `STRIPE_WEBHOOK_SECRET` e reinicie a API. Deixe o `stripe listen` aberto.
-4. Assine um plano em `/barbearia-demo` com um cartão de teste:
+4. Com uma conta de cliente sua (não a demo), assine um plano em `/barbearia-demo` com um cartão de teste:
 
 | Cartão                | O que acontece                                  |
 | --------------------- | ----------------------------------------------- |

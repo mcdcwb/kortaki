@@ -10,6 +10,7 @@ import { establishmentAddressSelect, withStreetLine } from '../lib/address.js'
 import { HttpError } from '../lib/http-error.js'
 import { prisma } from '../lib/prisma.js'
 import { isValidDate } from '../lib/timezone.js'
+import { isDemoEstablishment } from '../demo/demo-scope.js'
 
 /** Routes anyone can open, without logging in: the establishment's page. */
 export const publicRouter = Router()
@@ -31,10 +32,13 @@ async function findBySlug(slug: string) {
       website: true,
       contacts: { select: { phone: true, type: true, whatsapp: true }, orderBy: { position: 'asc' } },
       timezone: true,
+      owner: { select: { email: true } },
     },
   })
   if (!establishment) throw new HttpError(404, 'Estabelecimento não encontrado')
-  return establishment
+  // The owner's email never leaves here: it only says whether this is the demo barbershop
+  const { owner, ...rest } = establishment
+  return { ...rest, demo: isDemoEstablishment({ slug: rest.slug, ownerEmail: owner.email }) }
 }
 
 /** How many reviews the page shows; the others are in "Ver todas". */

@@ -14,15 +14,27 @@ describe('dados de demonstração', () => {
     const result = await seedDemo(prisma)
 
     const page = await api().get(`/public/establishments/${DEMO_SLUG}`).expect(200)
-    expect(page.body.establishment).toMatchObject({ name: 'Barbearia Pinheiro', city: 'Curitiba', state: 'PR' })
+    expect(page.body.establishment).toMatchObject({
+      name: 'Barbearia Demonstrativa',
+      slug: 'barbearia-demo',
+      demo: true,
+      street: 'Rua da Demonstração',
+      number: '100',
+      neighborhood: 'Centro',
+      city: 'Curitiba',
+      state: 'PR',
+      logoUrl: '/demo/logo.png',
+      coverUrl: '/demo/capa.png',
+    })
+    expect(page.body.establishment.zipCode).toMatch(/^\d{8}$/)
     expect(page.body.establishment.contacts).toEqual([
-      { phone: '4133330000', type: 'LANDLINE', whatsapp: false },
-      { phone: '41991110001', type: 'MOBILE', whatsapp: true },
+      { phone: '4130000000', type: 'LANDLINE', whatsapp: false },
+      { phone: '41900000000', type: 'MOBILE', whatsapp: true },
     ])
     expect(page.body.establishment).toMatchObject({
-      instagram: 'barbeariapinheiro.demo',
-      facebook: 'barbeariapinheiro.demo',
-      tiktok: 'barbeariapinheiro.demo',
+      instagram: 'barbeariademonstrativa.demo',
+      facebook: 'barbeariademonstrativa.demo',
+      tiktok: 'barbeariademonstrativa.demo',
       website: 'https://www.example.com',
     })
     expect(page.body.services).toHaveLength(5)
@@ -61,11 +73,11 @@ describe('dados de demonstração', () => {
     const pending = await api().get('/reviews/pending').set(bearer(clientToken)).expect(200)
     expect(pending.body.appointment).not.toBeNull()
 
-    // Planos: 3 na página; o cliente demo assina um, com agendamentos cobertos
-    expect(page.body.plans).toHaveLength(3)
+    // Planos: 2 na página; o cliente demo assina o "Plano Corte e Barba", com agendamentos cobertos
+    expect(page.body.plans).toHaveLength(2)
     const plans = await api().get('/subscriptions').set(bearer(clientToken)).expect(200)
     expect(plans.body.subscriptions).toHaveLength(1)
-    expect(plans.body.subscriptions[0]).toMatchObject({ status: 'ACTIVE', plan: { name: 'Completo' } })
+    expect(plans.body.subscriptions[0]).toMatchObject({ status: 'ACTIVE', plan: { name: 'Plano Corte e Barba' } })
     const covered = [...mine.body.upcoming, ...mine.body.past].filter((a: { services: { planName: string | null }[] }) =>
       a.services.some((s) => s.planName),
     )

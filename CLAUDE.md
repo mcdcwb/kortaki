@@ -6,6 +6,7 @@ Projeto de portfólio do Luan (GitHub: mcdcwb/kortaki).
 ## Regras para o Claude
 
 - NUNCA adicionar "Co-Authored-By: Claude" nem qualquer menção ao Claude nos commits ou PRs.
+- Nunca fazer git push, a não ser que eu peça explicitamente na mensagem.
 - Explicar as coisas de forma simples e direta, sem jargão desnecessário.
 - Fazer uma etapa por vez e, no final de cada uma, explicar o que foi feito e como testar.
 - Mensagens de commit curtas e em português (ex: "cria cadastro de serviços").
@@ -146,6 +147,17 @@ kortaki/
   para a confirmação do agendamento, com tudo escolhido). Dono vai sempre para o painel; sem
   "voltar", o cliente vai para o Início. Só aceita páginas do próprio app (auth/redirect.ts).
   Na confirmação, se o horário não estiver mais livre, avisa e leva para escolher outro.
+
+- Demonstração (/barbearia-demo, "Barbearia Demonstrativa", seed em api/src/demo/seed-demo.ts):
+  - 5 serviços feitos pelos 3 profissionais, 2 planos (cliente demo com o "Plano Corte e Barba").
+    Endereço e telefones fictícios: na página, ligar, WhatsApp e mapa só mostram
+    "Contato e endereço fictícios (demonstração)". Logo e capa em web/public/demo/.
+  - O seed só apaga e recria a demo (/barbearia-demo e contas @kortaki.demo) e não cria nada no
+    Stripe. Workflow "Recriar demo" roda a cada 1 hora (e na mão).
+  - "Restaurar demonstração" (Perfil do cliente demo e Ajustes do dono demo): POST /demo/restore,
+    só contas demo, uma vez por minuto no total; devolve um login novo.
+  - Contas demo só agendam, favoritam, avaliam e assinam na demo; em outro estabelecimento:
+    "Conta de demonstração: agende na Barbearia Demonstrativa".
 
 ## Depois (NÃO fazer agora)
 

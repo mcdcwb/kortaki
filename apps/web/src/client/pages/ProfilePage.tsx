@@ -16,6 +16,7 @@ import { useChangeEmail, useChangePassword, useRemoveAvatar, useUpdateProfile, u
 import { AddressSection } from '../AddressSection'
 import { ClientHeader } from '../ClientHeader'
 import { CpfSheet } from '../CpfForm'
+import { RestoreDemoButton } from '../../components/RestoreDemoButton'
 
 export function ProfilePage() {
   const { user, logout } = useAuth()
@@ -112,6 +113,8 @@ export function ProfilePage() {
         <span className="flex-1">Favoritos</span>
         <ChevronRight className="size-5 text-zinc-400" aria-hidden />
       </Link>
+
+      <RestoreDemoButton className="mt-3" />
 
       <button
         type="button"

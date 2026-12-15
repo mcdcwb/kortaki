@@ -6,6 +6,8 @@
 // a rewrite to the API on Vercel), so relative icon paths like
 // "/pwa-192x192.png" are the web app's own files.
 
+import { DEMO_LOGO_192_URL, DEMO_LOGO_URL } from '../demo/demo-accounts.js'
+
 type ManifestIcon = { src: string; sizes: string; type: string; purpose: string }
 
 /** Kortakí's "K" icons, used when the business has no logo (files of the web app). */
@@ -29,6 +31,13 @@ export function squareLogoUrl(logoUrl: string, size: number): string | null {
 
 /** Icons of the business's app: its logo when on Cloudinary, otherwise the "K". */
 export function manifestIcons(logoUrl: string | null): ManifestIcon[] {
+  // The demo's logo is a file of the web app, already in both sizes
+  if (logoUrl === DEMO_LOGO_URL) {
+    return [
+      { src: DEMO_LOGO_192_URL, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: DEMO_LOGO_URL, sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ]
+  }
   const small = logoUrl && squareLogoUrl(logoUrl, 192)
   const large = logoUrl && squareLogoUrl(logoUrl, 512)
   if (!small || !large) return DEFAULT_ICONS

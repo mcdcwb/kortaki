@@ -87,7 +87,7 @@ function toPublicUser(user: User) {
   }
 }
 
-function authResponse(user: User) {
+export function authResponse(user: User) {
   return {
     token: signToken({ id: user.id, role: user.role }),
     user: toPublicUser(user),

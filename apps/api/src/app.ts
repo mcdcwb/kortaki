@@ -5,6 +5,7 @@ import { errorHandler } from './middlewares/error-handler.js'
 import { appointmentsRouter } from './routes/appointments.js'
 import { authRouter } from './routes/auth.js'
 import { calendarRouter } from './routes/calendar.js'
+import { demoRouter } from './routes/demo.js'
 import { favoritesRouter } from './routes/favorites.js'
 import { ownerRouter } from './routes/owner/index.js'
 import { publicRouter } from './routes/public.js'
@@ -45,6 +46,7 @@ app.use('/reminders', remindersRouter)
 app.use('/calendar', calendarRouter)
 app.use('/reviews', reviewsRouter)
 app.use('/subscriptions', subscriptionsRouter)
+app.use('/demo', demoRouter)
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Rota não encontrada' })

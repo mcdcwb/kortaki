@@ -38,6 +38,8 @@ export type PublicPage = {
     logoUrl: string | null
     coverUrl: string | null
     contacts: Contact[]
+    /** The demo barbershop: phones and address are fictional (the buttons don't open anything) */
+    demo?: boolean
     street: string | null
     number: string | null
     complement: string | null

@@ -1,5 +1,5 @@
 import { Globe, MapPin, Navigation, Phone } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BottomSheet, SheetOption } from '../components/BottomSheet'
 import { BrandIcon } from '../components/BrandIcon'
 import {
@@ -19,22 +19,37 @@ import type { PublicPage } from './api'
 
 type Establishment = PublicPage['establishment']
 
+export const DEMO_CONTACT_NOTICE = 'Contato e endereço fictícios (demonstração)'
+
 /** Address, phone numbers and social networks, under the business's name. */
 export function ContactInfo({ establishment: e }: { establishment: Establishment }) {
+  const [demoNotice, setDemoNotice] = useState(false)
+  // Demo barbershop: calling, WhatsApp and map only show the notice
+  const onDemoTap = e.demo ? () => setDemoNotice(true) : undefined
+
+  useEffect(() => {
+    if (!demoNotice) return
+    const timer = setTimeout(() => setDemoNotice(false), 4000)
+    return () => clearTimeout(timer)
+  }, [demoNotice])
+
   const hasAddress = Boolean(fullAddress(e))
   const hasSocial = Boolean(e.instagram || e.facebook || e.tiktok || e.website)
   if (!hasAddress && !e.contacts.length && !hasSocial) return null
 
   return (
     <div className="mt-4 space-y-4 text-sm text-zinc-700">
-      {hasAddress && <AddressButton establishment={e} />}
+      {hasAddress && <AddressButton establishment={e} onDemoTap={onDemoTap} />}
       {e.contacts.length > 0 && (
         <div className="space-y-2">
           {e.contacts.map((contact) => (
-            <ContactButton key={contact.phone} contact={contact} />
+            <ContactButton key={contact.phone} contact={contact} onDemoTap={onDemoTap} />
           ))}
         </div>
       )}
+      <p role="status" className={demoNotice ? 'rounded-xl bg-amber-50 px-3 py-2 text-amber-900' : 'sr-only'}>
+        {demoNotice ? DEMO_CONTACT_NOTICE : ''}
+      </p>
       {hasSocial && <SocialRow links={e} name={e.name} />}
     </div>
   )
@@ -52,12 +67,13 @@ function searchableAddress(e: Establishment): string {
  * list of map apps (Google Maps, Waze, Uber, 99...).
  * iPhone (and computer): a card with Google Maps, Waze and Apple Maps.
  */
-function AddressButton({ establishment: e }: { establishment: Establishment }) {
+function AddressButton({ establishment: e, onDemoTap }: { establishment: Establishment; onDemoTap?: () => void }) {
   const [open, setOpen] = useState(false)
   const line = fullAddress(e)
   const query = searchableAddress(e)
 
   function handleClick() {
+    if (onDemoTap) return onDemoTap()
     if (isAndroid()) {
       window.location.href = mapLinks.android(query)
       return
@@ -112,7 +128,7 @@ function AddressButton({ establishment: e }: { establishment: Establishment }) {
 
 // ─── Phone numbers ───────────────────────────────────────
 
-function ContactButton({ contact }: { contact: Contact }) {
+function ContactButton({ contact, onDemoTap }: { contact: Contact; onDemoTap?: () => void }) {
   const [open, setOpen] = useState(false)
   const number = formatPhone(contact.phone)
 
@@ -120,7 +136,7 @@ function ContactButton({ contact }: { contact: Contact }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => (onDemoTap ? onDemoTap() : setOpen(true))}
         className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-1 text-left hover:bg-zinc-100"
       >
         {contact.whatsapp ? (

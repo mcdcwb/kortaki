@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { HttpError } from '../lib/http-error.js'
 import { prisma } from '../lib/prisma.js'
 import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
+import { assertDemoCanUse } from '../demo/demo-scope.js'
 
 /** Establishments the client marked with the heart. Clients only. */
 export const favoritesRouter = Router()
@@ -42,6 +43,7 @@ async function establishmentIdOf(slug: string) {
 favoritesRouter.put('/:slug', async (req, res) => {
   const userId = getAuthUser(req).id
   const establishmentId = await establishmentIdOf(req.params.slug)
+  await assertDemoCanUse(userId, establishmentId)
 
   await prisma.favorite.upsert({
     where: { userId_establishmentId: { userId, establishmentId } },

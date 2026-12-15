@@ -5,6 +5,7 @@ import { HttpError } from '../lib/http-error.js'
 import { isUniqueViolation, prisma } from '../lib/prisma.js'
 import { canStillReview, commentField, ratingField, REVIEW_WINDOW_DAYS, reviewDeadline } from '../lib/reviews.js'
 import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
+import { assertDemoCanUse } from '../demo/demo-scope.js'
 
 /** The client's reviews: rate a completed booking, edit and delete. */
 export const reviewsRouter = Router()
@@ -84,6 +85,7 @@ reviewsRouter.post('/', async (req, res) => {
     select: { id: true, status: true, endsAt: true, establishmentId: true, review: { select: { id: true } } },
   })
   if (!appointment) throw new HttpError(404, 'Agendamento não encontrado')
+  await assertDemoCanUse(clientId, appointment.establishmentId)
   if (appointment.review) throw ALREADY_REVIEWED
   if (appointment.status !== 'COMPLETED') {
     throw new HttpError(400, 'Só dá para avaliar um atendimento concluído.')

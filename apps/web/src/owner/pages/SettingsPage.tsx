@@ -5,6 +5,7 @@ import { isAddressComplete } from '../../lib/address'
 import { IncompleteAddressNotice } from '../IncompleteAddressNotice'
 import { useEstablishment } from '../queries'
 import { ShareLinkCard } from '../ShareLinkCard'
+import { RestoreDemoButton } from '../../components/RestoreDemoButton'
 
 const items: { to: string; label: string; description: string; icon: LucideIcon }[] = [
   {
@@ -85,6 +86,8 @@ export function SettingsPage() {
           <ShareLinkCard slug={establishment.slug} name={establishment.name} />
         </div>
       )}
+
+      <RestoreDemoButton className="mt-4" />
 
       <button
         type="button"
