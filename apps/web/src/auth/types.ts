@@ -7,6 +7,8 @@ export type User = {
   phone: string | null
   /** CPF partly hidden ("***.456.789-**"); the API never sends it whole. null = not informed yet (old accounts) */
   cpfMasked: string | null
+  /** Client's own address (Perfil); null = none saved */
+  address: Address | null
   /** Profile photo */
   avatarUrl: string | null
   role: UserRole
@@ -15,6 +17,18 @@ export type User = {
 export type AuthResponse = {
   token: string
   user: User
+}
+
+export type Address = {
+  /** Only digits */
+  zipCode: string
+  street: string
+  number: string
+  complement: string | null
+  neighborhood: string
+  city: string
+  /** "PR" */
+  state: string
 }
 
 type AccountInput = {

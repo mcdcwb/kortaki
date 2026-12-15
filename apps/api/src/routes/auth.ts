@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { DEMO_DOMAIN } from '../demo/demo-accounts.js'
 import type { User } from '../generated/prisma/client.js'
+import { addressColumns, addressOf, addressSchema } from '../lib/address.js'
 import { CPF_LOCKED, CPF_TAKEN, cpfField, maskCpf, optionalTaxIdField } from '../lib/documents.js'
 import { HttpError } from '../lib/http-error.js'
 import { signToken } from '../lib/jwt.js'
@@ -79,6 +80,8 @@ function toPublicUser(user: User) {
     email: user.email,
     phone: user.phone,
     cpfMasked: maskCpf(user.cpf),
+    /** Only for the user themself (this is never sent to anyone else) */
+    address: addressOf(user),
     avatarUrl: user.avatarUrl,
     role: user.role,
   }
@@ -258,6 +261,26 @@ authRouter.post('/me/cpf', requireAuth, async (req, res) => {
   }
 
   res.json({ user: toPublicUser(await findMe(id)) })
+})
+
+// ─── Address (client's Perfil) ───────────────────────────
+
+/** Saves the whole address; everything empty removes it. */
+authRouter.put('/me/address', requireAuth, async (req, res) => {
+  const { id } = getAuthUser(req)
+  const me = await findMe(id)
+  if (me.role !== 'CLIENT') throw new HttpError(403, 'Só contas de cliente têm endereço')
+  const address = addressSchema.parse(req.body ?? {})
+
+  const user = await prisma.user.update({ where: { id }, data: addressColumns(address) })
+  res.json({ user: toPublicUser(user) })
+})
+
+authRouter.delete('/me/address', requireAuth, async (req, res) => {
+  const { id } = getAuthUser(req)
+  await findMe(id)
+  const user = await prisma.user.update({ where: { id }, data: addressColumns(null) })
+  res.json({ user: toPublicUser(user) })
 })
 
 const changeEmailSchema = z.object({

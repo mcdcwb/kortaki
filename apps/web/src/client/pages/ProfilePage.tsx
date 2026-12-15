@@ -13,6 +13,7 @@ import { useAuthedRequest } from '../../lib/use-authed-request'
 import { useFormSubmit } from '../../lib/use-form-submit'
 import { RemindersCard, turnOffRemindersOnThisDevice } from '../RemindersCard'
 import { useChangeEmail, useChangePassword, useRemoveAvatar, useUpdateProfile, useUploadAvatar } from '../queries'
+import { AddressSection } from '../AddressSection'
 import { ClientHeader } from '../ClientHeader'
 import { CpfSheet } from '../CpfForm'
 
@@ -89,6 +90,8 @@ export function ProfilePage() {
       <CpfSheet open={addingCpf} onClose={() => setAddingCpf(false)} />
 
       <EmailAndPassword />
+
+      <AddressSection />
 
       <RemindersCard />
 

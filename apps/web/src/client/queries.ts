@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/auth-context'
-import type { User } from '../auth/types'
+import type { Address, User } from '../auth/types'
 import type { AppointmentServiceLine } from '../lib/services'
 import { useAuthedRequest } from '../lib/use-authed-request'
 
@@ -116,6 +116,28 @@ export function useAddCpf() {
 
   return useMutation({
     mutationFn: (cpf: string) => request<{ user: User }>('/auth/me/cpf', { method: 'POST', body: { cpf } }),
+    onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+/** Saves the whole address (Perfil > Endereço). */
+export function useSaveAddress() {
+  const request = useAuthedRequest()
+  const { updateUser } = useAuth()
+
+  return useMutation({
+    mutationFn: (address: Omit<Address, 'complement'> & { complement: string }) =>
+      request<{ user: User }>('/auth/me/address', { method: 'PUT', body: address }),
+    onSuccess: ({ user }) => updateUser(user),
+  })
+}
+
+export function useRemoveAddress() {
+  const request = useAuthedRequest()
+  const { updateUser } = useAuth()
+
+  return useMutation({
+    mutationFn: () => request<{ user: User }>('/auth/me/address', { method: 'DELETE' }),
     onSuccess: ({ user }) => updateUser(user),
   })
 }

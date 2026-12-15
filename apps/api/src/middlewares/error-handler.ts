@@ -5,6 +5,20 @@ import { redactDocuments } from '../lib/documents.js'
 import { HttpError } from '../lib/http-error.js'
 import { MAX_IMAGE_SIZE_MB } from '../lib/storage.js'
 
+/**
+ * What goes to the log, without personal data (CPF/CNPJ, address...).
+ * Database errors can repeat the data that was being saved, so for them only
+ * the kind of error and where it happened are logged.
+ */
+export function safeLogText(error: unknown): string {
+  if (error instanceof Error && error.name.startsWith('PrismaClient')) {
+    const { code, meta } = error as { code?: string; meta?: { modelName?: string } }
+    const where = error.stack?.split('\n').find((line) => line.includes('/src/') || line.includes('\\src\\'))
+    return [error.name, code, meta?.modelName, where?.trim()].filter(Boolean).join(' · ')
+  }
+  return redactDocuments(error instanceof Error ? (error.stack ?? error.message) : String(error))
+}
+
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof z.ZodError) {
     // First message for each field, e.g. { email: "Email inválido" }
@@ -37,7 +51,6 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     return
   }
 
-  // Without CPF/CNPJ: some database errors repeat the data that was being saved
-  console.error(redactDocuments(error instanceof Error ? (error.stack ?? error.message) : String(error)))
+  console.error(safeLogText(error))
   res.status(500).json({ message: 'Erro inesperado. Tente novamente.' })
 }

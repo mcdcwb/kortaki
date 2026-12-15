@@ -124,6 +124,14 @@ kortaki/
   - Privacidade: a API nunca envia o CPF inteiro (nem para o próprio cliente), o CPF/CNPJ não
     aparece em rotas públicas nem para outros usuários, e o log de erros esconde esses números.
 
+- Endereço do cliente (Perfil, seção "Endereço" recolhível, começa fechada):
+  - Opcional, mas começou a preencher: CEP, rua, número, bairro, cidade e estado obrigatórios
+    (complemento opcional). Mesmas regras na tela e na API (Zod). "Remover endereço" apaga.
+  - Busca de CEP no navegador (web/src/lib/cep.ts): ViaCEP; se falhar ou passar de 4 s,
+    BrasilAPI. Preenche rua, bairro, cidade e estado (editáveis) e vai para o Número.
+  - Só o próprio cliente vê: nunca em rotas públicas, para o dono ou nos logs (erros do banco
+    vão para o log só com o tipo do erro, sem os dados).
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)
