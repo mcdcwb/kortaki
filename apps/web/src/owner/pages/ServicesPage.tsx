@@ -2,6 +2,7 @@ import { AlertCircle, Scissors } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { formatDuration, formatPrice } from '../../lib/format'
+import { ServicesTabs } from '../ServicesTabs'
 import { EmptyList, InactiveBadge, ListRow, NewButton } from '../ItemParts'
 import { useServices, type Service } from '../queries'
 
@@ -10,6 +11,7 @@ export function ServicesPage() {
 
   return (
     <>
+      <ServicesTabs />
       <PageHeader
         title="Serviços"
         subtitle="O que seus clientes podem agendar."

@@ -25,9 +25,9 @@ import {
   type Subscriber,
 } from '../queries'
 
-const LIST = '/painel/ajustes/planos'
+const LIST = '/painel/servicos/planos'
 
-/** New plan (/painel/ajustes/planos/novo) or editing one (/painel/ajustes/planos/:id). */
+/** New plan (/painel/servicos/planos/novo) or editing one (/painel/servicos/planos/:id). */
 export function PlanFormPage() {
   const { id } = useParams()
   const isNew = !id

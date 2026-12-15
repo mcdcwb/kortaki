@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { GuestOnly, HomeRedirect, RequireRole } from './auth/guards'
 import { ClientLayout, ClientMenuIfLoggedIn } from './client/ClientLayout'
@@ -31,6 +31,12 @@ import { BookingPage } from './public/BookingPage'
 import { EstablishmentApp } from './public/EstablishmentApp'
 import { EstablishmentPage } from './public/EstablishmentPage'
 import { ReviewsPage } from './public/ReviewsPage'
+
+/** /painel/ajustes/planos[/novo|/:id] → /painel/servicos/planos[...] */
+function OldPlansRedirect() {
+  const rest = useParams()['*']
+  return <Navigate to={`/painel/servicos/planos${rest ? `/${rest}` : ''}`} replace />
+}
 
 export default function App() {
   return (
@@ -68,6 +74,9 @@ export default function App() {
               <Route index element={<Navigate to="agenda" replace />} />
               <Route path="agenda" element={<AgendaPage />} />
               <Route path="servicos" element={<ServicesPage />} />
+              <Route path="servicos/planos" element={<PlansPage />} />
+              <Route path="servicos/planos/novo" element={<PlanFormPage />} />
+              <Route path="servicos/planos/:id" element={<PlanFormPage />} />
               <Route path="servicos/novo" element={<ServiceFormPage />} />
               <Route path="servicos/:id" element={<ServiceFormPage />} />
               <Route path="equipe" element={<ProfessionalsPage />} />
@@ -77,9 +86,8 @@ export default function App() {
               <Route path="ajustes/negocio" element={<BusinessSettingsPage />} />
               <Route path="ajustes/horarios" element={<BusinessHoursPage />} />
               <Route path="ajustes/avaliacoes" element={<OwnerReviewsPage />} />
-              <Route path="ajustes/planos" element={<PlansPage />} />
-              <Route path="ajustes/planos/novo" element={<PlanFormPage />} />
-              <Route path="ajustes/planos/:id" element={<PlanFormPage />} />
+              {/* Old addresses: plans used to live in Ajustes */}
+              <Route path="ajustes/planos/*" element={<OldPlansRedirect />} />
             </Route>
 
             {/* Establishment's public page and booking (the app's own pages above win over a slug) */}

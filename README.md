@@ -65,7 +65,7 @@ Na tela de login também há os botões **Entrar como dono (demo)** e **Entrar c
 ## Planos e pagamento (Stripe em modo teste)
 
 Cada estabelecimento monta seus planos de assinatura (ex.: 4 cortes por mês por R$ 159,90)
-em **Ajustes → Planos**. O cliente assina pela página do estabelecimento, pagando com cartão
+em **Serviços → Planos**. O cliente assina pela página do estabelecimento, pagando com cartão
 na página do próprio **Stripe** (Checkout), e a cobrança se repete todo mês. Ao agendar um
 serviço incluído, o plano é usado sozinho ("Coberto pelo seu plano").
 

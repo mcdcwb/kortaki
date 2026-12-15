@@ -2,21 +2,22 @@ import { Repeat } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { formatPrice } from '../../lib/format'
+import { ServicesTabs } from '../ServicesTabs'
 import { EmptyList, InactiveBadge, ListRow, NewButton } from '../ItemParts'
 import { usePlans } from '../queries'
 
-const NEW = '/painel/ajustes/planos/novo'
+const NEW = '/painel/servicos/planos/novo'
 
-/** Ajustes → Planos: the business's subscription plans. */
+/** Serviços → Planos: the business's subscription plans. */
 export function PlansPage() {
   const { data, isPending, error, refetch } = usePlans()
 
   return (
     <>
+      <ServicesTabs />
       <PageHeader
         title="Planos"
         subtitle="Assinaturas mensais que o cliente paga pelo app."
-        backTo="/painel/ajustes"
         action={data && data.plans.length > 0 && <NewButton to={NEW} label="Novo" />}
       />
       {isPending ? (
@@ -33,7 +34,7 @@ export function PlansPage() {
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200">
           {data.plans.map((plan) => (
-            <ListRow key={plan.id} to={`/painel/ajustes/planos/${plan.id}`}>
+            <ListRow key={plan.id} to={`/painel/servicos/planos/${plan.id}`}>
               <div className="flex items-center gap-2">
                 <p className={`truncate font-medium ${plan.active ? 'text-zinc-900' : 'text-zinc-500'}`}>{plan.name}</p>
                 {!plan.active && <InactiveBadge />}

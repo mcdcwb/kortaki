@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, LogOut, Repeat, Star, Store, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Clock, LogOut, Star, Store, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
 import { useEstablishment } from '../queries'
@@ -16,12 +16,6 @@ const items: { to: string; label: string; description: string; icon: LucideIcon 
     label: 'Horário de funcionamento',
     description: 'Dias, horários e intervalo',
     icon: Clock,
-  },
-  {
-    to: '/painel/ajustes/planos',
-    label: 'Planos',
-    description: 'Assinaturas mensais e assinantes',
-    icon: Repeat,
   },
   {
     to: '/painel/ajustes/avaliacoes',
