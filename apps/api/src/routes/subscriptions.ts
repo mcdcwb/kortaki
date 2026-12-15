@@ -108,6 +108,8 @@ subscriptionsRouter.post('/checkout', async (req, res) => {
     where: { id: clientId },
     select: { name: true, email: true, stripeCustomerId: true },
   })
+  // Only real accounts get here (a client without login can't log in)
+  if (!user.email) throw new HttpError(401, 'Faça login para continuar')
   let customerId = user.stripeCustomerId
   if (!customerId) {
     customerId = (await stripeApi().createCustomer({ email: user.email, name: user.name, userId: clientId })).id

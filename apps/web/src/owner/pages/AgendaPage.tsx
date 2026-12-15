@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle, Repeat } from 'lucide-react'
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, MessageCircle, Plus, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
@@ -18,6 +18,15 @@ import {
   type Setup,
 } from '../queries'
 import { ShareLinkCard } from '../ShareLinkCard'
+
+/** "?dia=...&profissional=..." for the new booking screen (only what is set). */
+function newBookingQuery(day: string | null, professional: string | null) {
+  const query = new URLSearchParams()
+  if (day) query.set('dia', day)
+  if (professional) query.set('profissional', professional)
+  const text = query.toString()
+  return text ? `?${text}` : ''
+}
 
 /** Day's schedule. The day and the professional filter live in the address (?dia=&profissional=). */
 export function AgendaPage() {
@@ -43,8 +52,16 @@ export function AgendaPage() {
 
   return (
     <>
-      <header className="mb-4">
+      <header className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-zinc-900">Agenda</h1>
+        {/* The owner books for a client (phone, WhatsApp or walk-in), on the day and professional on screen */}
+        <Link
+          to={`/painel/agenda/novo${newBookingQuery(dayParam, professionalFilter)}`}
+          className="flex h-10 items-center gap-1 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-zinc-800"
+        >
+          <Plus className="size-4" aria-hidden />
+          Novo
+        </Link>
       </header>
 
       {setup && !setupDone && establishment.data && (
@@ -295,6 +312,7 @@ function AppointmentItem({ appointment: a, timezone, showProfessional }: ItemPro
               </>
             )}
           </p>
+          {a.bookedByOwner && <p className="mt-0.5 text-xs text-zinc-500">Agendado pelo estabelecimento</p>}
           {covered.length > 0 && (
             <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
               <Repeat className="size-3 shrink-0" aria-hidden />

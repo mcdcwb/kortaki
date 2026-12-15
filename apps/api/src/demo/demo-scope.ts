@@ -8,10 +8,10 @@ import { DEMO_DOMAIN, DEMO_SLUG } from './demo-accounts.js'
 
 export const DEMO_ONLY_MESSAGE = 'Conta de demonstração: agende na Barbearia Demonstrativa'
 
-export const isDemoEmail = (email: string) => email.endsWith(DEMO_DOMAIN)
+export const isDemoEmail = (email: string | null) => Boolean(email?.endsWith(DEMO_DOMAIN))
 
 /** The demo barbershop: its fictional phones and address don't open anything on the page. */
-export const isDemoEstablishment = (e: { slug: string; ownerEmail: string }) =>
+export const isDemoEstablishment = (e: { slug: string; ownerEmail: string | null }) =>
   e.slug === DEMO_SLUG && isDemoEmail(e.ownerEmail)
 
 /** 403 when a demo account tries to use any business other than the demo one. */

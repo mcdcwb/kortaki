@@ -122,10 +122,11 @@ async function checkCurrentPassword(passwordHash: string, currentPassword: strin
   }
 }
 
+/** Only real accounts (with email and password): a client without login never gets here. */
 async function findMe(id: string) {
   const user = await prisma.user.findUnique({ where: { id } })
-  if (!user) throw new HttpError(401, 'Faça login para continuar')
-  return user
+  if (!user || !user.email || !user.passwordHash) throw new HttpError(401, 'Faça login para continuar')
+  return user as User & { email: string; passwordHash: string }
 }
 
 // ─── Routes ──────────────────────────────────────────────
@@ -196,7 +197,8 @@ authRouter.post('/login', async (req, res) => {
   const { email, password } = loginSchema.parse(req.body)
 
   const user = await prisma.user.findUnique({ where: { email } })
-  const valid = user
+  // A client without login (created by a business) never logs in: no password to check
+  const valid = user?.passwordHash
     ? await verifyPassword(password, user.passwordHash)
     : await verifyAgainstDummy(password)
 

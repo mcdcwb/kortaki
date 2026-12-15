@@ -54,7 +54,8 @@ function findDue(kind: Kind, now: Date) {
         status: { in: ACTIVE },
         [field]: null,
         startsAt: { gt: earliestStart, lte: latestStart },
-        client: { pushSubscriptions: { some: {} } },
+        // Only real accounts with a device (a client without login never gets reminders)
+        client: { createdByEstablishmentId: null, pushSubscriptions: { some: {} } },
       },
       select: { ...appointmentSelect, createdAt: true },
       orderBy: { startsAt: 'asc' },

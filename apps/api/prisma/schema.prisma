@@ -37,34 +37,41 @@ enum AppointmentStatus {
 // ─── Usuários ────────────────────────────────────────────
 
 model User {
-  id                  String   @id @default(uuid())
-  name                String
-  email               String   @unique
-  phone               String?
+  id                       String   @id @default(uuid())
+  name                     String
+  // Vazio só nos clientes sem login (criados pelo estabelecimento); obrigatório em toda conta
+  email                    String?  @unique
+  phone                    String?
   // Só números. Obrigatório no cadastro de cliente; nulo nas contas antigas (informado depois, uma vez)
-  cpf                 String?  @unique
+  cpf                      String?  @unique
   // Endereço do cliente (opcional; ou todo preenchido, ou vazio). Só o próprio cliente vê
-  addressZipCode      String?  @map("address_zip_code") // só números
-  addressStreet       String?  @map("address_street")
-  addressNumber       String?  @map("address_number")
-  addressComplement   String?  @map("address_complement")
-  addressNeighborhood String?  @map("address_neighborhood")
-  addressCity         String?  @map("address_city")
-  addressState        String?  @map("address_state") // sigla, ex.: PR
-  avatarUrl           String?  @map("avatar_url") // foto de perfil
-  stripeCustomerId    String?  @unique @map("stripe_customer_id") // cliente no Stripe (planos)
-  passwordHash        String   @map("password_hash")
-  role                UserRole @default(CLIENT)
-  createdAt           DateTime @default(now()) @map("created_at")
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  addressZipCode           String?  @map("address_zip_code") // só números
+  addressStreet            String?  @map("address_street")
+  addressNumber            String?  @map("address_number")
+  addressComplement        String?  @map("address_complement")
+  addressNeighborhood      String?  @map("address_neighborhood")
+  addressCity              String?  @map("address_city")
+  addressState             String?  @map("address_state") // sigla, ex.: PR
+  avatarUrl                String?  @map("avatar_url") // foto de perfil
+  stripeCustomerId         String?  @unique @map("stripe_customer_id") // cliente no Stripe (planos)
+  passwordHash             String?  @map("password_hash") // vazio só nos clientes sem login
+  role                     UserRole @default(CLIENT)
+  // Cliente sem login: só nome e celular, cadastrado pelo dono na agenda (quem marcou por telefone
+  // ou chegou na hora). Não entra no app e só aparece para este estabelecimento. Nunca é ligado a
+  // uma conta de verdade, mesmo com o celular igual. (O banco confere essas regras.)
+  createdByEstablishmentId String?  @map("created_by_establishment_id")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
 
-  establishment     Establishment? // quando role = OWNER (um estabelecimento por dono)
+  establishment     Establishment?     @relation("EstablishmentOwner") // quando role = OWNER (um estabelecimento por dono)
+  createdBy         Establishment?     @relation("WalkInClients", fields: [createdByEstablishmentId], references: [id], onDelete: Cascade)
   appointments      Appointment[] // quando role = CLIENT
   favorites         Favorite[] // quando role = CLIENT
   reviews           Review[] // quando role = CLIENT
   subscriptions     Subscription[] // quando role = CLIENT
   pushSubscriptions PushSubscription[] // aparelhos que recebem lembretes
 
+  @@index([createdByEstablishmentId])
   @@map("users")
 }
 
@@ -100,7 +107,8 @@ model Establishment {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  owner         User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner         User                   @relation("EstablishmentOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  walkInClients User[]                 @relation("WalkInClients") // clientes sem login cadastrados pelo dono
   services      Service[]
   professionals Professional[]
   businessHours BusinessHour[]
@@ -212,6 +220,8 @@ model Appointment {
   endsAt             DateTime          @map("ends_at")
   status             AppointmentStatus @default(PENDING)
   notes              String?
+  // Marcado pelo dono na agenda (etiqueta "Agendado pelo estabelecimento")
+  bookedByOwner      Boolean           @default(false) @map("booked_by_owner")
   // Lembretes por notificação: preenchido quando o lembrete foi enviado,
   // para nunca mandar o mesmo duas vezes
   dayReminderSentAt  DateTime?         @map("day_reminder_sent_at") // 1 dia antes

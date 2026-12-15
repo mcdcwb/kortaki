@@ -25,7 +25,7 @@ export function resetDemoRestoreLimit() {
  */
 demoRouter.post('/restore', requireAuth, async (req, res) => {
   const me = await prisma.user.findUnique({ where: { id: getAuthUser(req).id }, select: { email: true } })
-  if (!me || !isDemoEmail(me.email)) {
+  if (!me?.email || !isDemoEmail(me.email)) {
     throw new HttpError(403, 'Só as contas de demonstração podem restaurar a demonstração')
   }
   if (restoring || Date.now() - lastRestoreAt < RESTORE_INTERVAL_MS) {
@@ -40,5 +40,6 @@ demoRouter.post('/restore', requireAuth, async (req, res) => {
     restoring = false
   }
 
-  res.json(authResponse(await prisma.user.findUniqueOrThrow({ where: { email: me.email } })))
+  const email = me.email
+  res.json(authResponse(await prisma.user.findUniqueOrThrow({ where: { email } })))
 })

@@ -124,7 +124,19 @@ type Planned = {
   endsAt: Date
   status: AppointmentStatus
   client: number // index in the clients list; 0 = main demo client
+  /** Booked by the owner on the schedule (a client without login, who called or walked in) */
+  bookedByOwner?: boolean
 }
+
+/**
+ * Clients without login: only name and mobile, created by the business when the
+ * owner books for them on the schedule. They never log in nor review.
+ */
+const NO_LOGIN_CLIENTS = [
+  'Seu Antônio', 'Jorge Mendes', 'Paulo Cardoso', 'Ricardo Nunes', 'Sérgio Pires', 'Fábio Dias', 'Wagner Costa', 'Luiz Teixeira',
+]
+/** About 1 in 12 bookings was made by the owner (phone, WhatsApp or walk-in). */
+const OWNER_BOOKED_EVERY = 12
 
 /** Deletes every demo account and everything that belongs to them. Other accounts are not touched. */
 export async function deleteDemoData(prisma: PrismaClient) {
@@ -171,7 +183,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
     where: { slug: DEMO_SLUG },
     select: { owner: { select: { email: true } } },
   })
-  if (slugOwner && !slugOwner.owner.email.endsWith(DEMO_DOMAIN)) {
+  if (slugOwner && !slugOwner.owner.email?.endsWith(DEMO_DOMAIN)) {
     throw new Error(`O link "${DEMO_SLUG}" já é de um estabelecimento de verdade (${slugOwner.owner.email}).`)
   }
 
@@ -346,6 +358,29 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
 
   giveSomeToMainClient(planned, now)
 
+  // Some bookings were made by the owner, for clients without login (never the demo client's)
+  const noLoginClients = await Promise.all(
+    NO_LOGIN_CLIENTS.map((name, i) =>
+      prisma.user.create({
+        data: {
+          name,
+          phone: `4190003${String(i).padStart(4, '0')}`,
+          role: 'CLIENT',
+          createdByEstablishmentId: establishment.id,
+        },
+        select: { id: true },
+      }),
+    ),
+  )
+  const firstNoLogin = clients.length
+  clients.push(...noLoginClients.map((c) => ({ ...c, email: null })))
+  planned.forEach((p, i) => {
+    if (p.client !== 0 && i % OWNER_BOOKED_EVERY === 5) {
+      p.client = firstNoLogin + (i % NO_LOGIN_CLIENTS.length)
+      p.bookedByOwner = true
+    }
+  })
+
   // ─── Subscription plans and who subscribes ───
   const planIds = {} as Record<PlanKey, string>
   for (const plan of PLANS) {
@@ -418,6 +453,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       startsAt: p.startsAt,
       endsAt: p.endsAt,
       status: p.status,
+      bookedByOwner: p.bookedByOwner ?? false,
       // Booked some days before (never in the future)
       createdAt: new Date(Math.min(now.getTime(), p.startsAt.getTime() - (1 + p.start % 4) * 86_400_000)),
     })),
@@ -451,8 +487,9 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
 
   return {
     slug: DEMO_SLUG,
+    ownerBooked: planned.filter((p) => p.bookedByOwner).length,
     planPayments: subscriptions.reduce((sum, s) => sum + s.paid.length, 0),
-    clients: clients.length,
+    clients: clientEmails.length,
     appointments: planned.length,
     reviews: reviews.length,
     plans: PLANS.length,
@@ -583,7 +620,8 @@ function planReviews(planned: Planned[], now: Date): PlannedReview[] {
     .sort((a, b) => a.p.startsAt.getTime() - b.p.startsAt.getTime())
 
   planned.forEach((p, index) => {
-    if (p.status !== 'COMPLETED' || p.client === 0 || random() >= 0.15) return
+    // Clients without login don't review
+    if (p.status !== 'COMPLETED' || p.client === 0 || p.bookedByOwner || random() >= 0.15) return
     const rating = pickWeighted(RATING_WEIGHTS, random).rating
     const comment = random() < 0.7 ? pick(COMMENTS[rating]) : null
     // The owner always answers the bad ones and about half of the others

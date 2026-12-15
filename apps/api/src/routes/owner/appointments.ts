@@ -5,6 +5,7 @@ import { HttpError } from '../../lib/http-error.js'
 import { prisma } from '../../lib/prisma.js'
 import { addDays, isValidDate, nowInZone, zonedToUtc } from '../../lib/timezone.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
+import { createOwnerBooking } from './new-booking.js'
 
 /** The owner's schedule: bookings of a day and their status. */
 export const ownerAppointmentsRouter = Router()
@@ -14,6 +15,8 @@ const ownerAppointmentSelect = {
   startsAt: true,
   endsAt: true,
   status: true,
+  // Booked by the owner on the schedule (tag "Agendado pelo estabelecimento")
+  bookedByOwner: true,
   client: { select: { name: true, phone: true } },
   // Each service with its price and, if covered, the plan (the client doesn't pay it at the place)
   services: appointmentServicesSelect,
@@ -46,6 +49,9 @@ ownerAppointmentsRouter.get('/', async (req, res) => {
 
   res.json({ date, today, timezone, appointments: appointments.map(withServiceLines) })
 })
+
+/** The owner books a time for a client (routes/owner/new-booking.ts). */
+ownerAppointmentsRouter.post('/', createOwnerBooking)
 
 const statusSchema = z.object({
   status: z.enum(['CANCELLED', 'COMPLETED', 'NO_SHOW'], { error: 'Situação inválida' }),

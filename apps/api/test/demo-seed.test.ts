@@ -100,6 +100,13 @@ describe('dados de demonstração', { timeout: 60_000 }, () => {
     const months = new Set(quarter.map((p) => p.paidAt.toISOString().slice(0, 7)))
     expect(months.size).toBeGreaterThanOrEqual(3)
 
+    // Alguns agendamentos feitos pelo dono, para clientes sem login (que não avaliam)
+    expect(result.ownerBooked).toBeGreaterThan(50)
+    const noLogin = await prisma.user.findMany({ where: { createdByEstablishmentId: { not: null } } })
+    expect(noLogin.length).toBeGreaterThan(0)
+    expect(noLogin.every((u) => u.email === null && u.passwordHash === null)).toBe(true)
+    expect(await prisma.review.count({ where: { clientId: { in: noLogin.map((u) => u.id) } } })).toBe(0)
+
     expect(result.appointments).toBeGreaterThan(200)
     expect(result.upcoming).toBeGreaterThan(30)
   })

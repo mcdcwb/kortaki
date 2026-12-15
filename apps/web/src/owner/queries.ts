@@ -282,6 +282,8 @@ export type OwnerAppointment = {
   startsAt: string
   endsAt: string
   status: OwnerAppointmentStatus
+  /** Booked by the owner on the schedule (tag "Agendado pelo estabelecimento") */
+  bookedByOwner: boolean
   client: { name: string; phone: string | null }
   /** Each service, with its price and the client's plan that covers it (if any) */
   services: AppointmentServiceLine[]
@@ -503,5 +505,86 @@ export function useReport(query: ReportQuery, enabled = true) {
     enabled,
     // Switching the period keeps the old numbers on screen until the new ones arrive
     placeholderData: keepPreviousData,
+  })
+}
+
+// ─── New booking by the owner ────────────────────────────
+
+/** A client of this business: an account that booked here, or one without login created here. */
+export type ClientSuggestion = { id: string; name: string; phone: string | null; hasAccount: boolean }
+
+export function useClientSuggestions(search: string) {
+  const request = useOwnerRequest()
+  const term = search.trim()
+  return useQuery({
+    queryKey: ['owner', 'clients', term],
+    queryFn: () => request<{ clients: ClientSuggestion[] }>(`/owner/clients?busca=${encodeURIComponent(term)}`),
+    enabled: term.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  })
+}
+
+export type OwnerCoverage = { serviceId: string; planName: string | null; limitReached: 'month' | 'week' | null }
+
+/** What the plan of a client with an account would cover (only for accounts). */
+export function useOwnerCoverage(params: { clientId: string | null; serviceIds: string[]; date: string; time: string | null }) {
+  const request = useOwnerRequest()
+  const { clientId, serviceIds, date, time } = params
+  const query = new URLSearchParams({ serviceIds: serviceIds.join(','), date, time: time ?? '' })
+  return useQuery({
+    queryKey: ['owner', 'coverage', clientId, query.toString()],
+    queryFn: () => request<{ services: OwnerCoverage[] }>(`/owner/clients/${clientId}/coverage?${query}`),
+    enabled: Boolean(clientId && time && serviceIds.length),
+    staleTime: 0,
+  })
+}
+
+export type OwnerBookingInput = {
+  client: { type: 'account'; id: string } | { type: 'no-login'; name: string; phone: string }
+  serviceIds: string[]
+  professionalId: string
+  date: string
+  time: string
+  /** "Outro horário": a fit-in, even outside business hours */
+  custom: boolean
+}
+
+export type OwnerBookingResult = {
+  appointment: {
+    id: string
+    startsAt: string
+    endsAt: string
+    client: { name: string; phone: string | null; hasAccount: boolean }
+    professional: { id: string; name: string }
+    services: AppointmentServiceLine[]
+    priceCents: number
+    payAtPlaceCents: number
+  }
+  establishment: {
+    name: string
+    timezone: string
+    street: string | null
+    number: string | null
+    complement: string | null
+    neighborhood: string | null
+    city: string | null
+    state: string | null
+    zipCode: string | null
+  }
+}
+
+export function useCreateOwnerBooking() {
+  const request = useOwnerRequest()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: OwnerBookingInput) =>
+      request<OwnerBookingResult>('/owner/appointments', { method: 'POST', body: input }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: appointmentsKey })
+      queryClient.invalidateQueries({ queryKey: ['owner', 'report'] })
+      queryClient.invalidateQueries({ queryKey: ['owner', 'clients'] })
+      queryClient.invalidateQueries({ queryKey: ['public', 'availability'] })
+    },
   })
 }

@@ -16,6 +16,7 @@ import { queryClient } from './lib/query-client'
 import { OwnerLayout } from './owner/OwnerLayout'
 import { AgendaPage } from './owner/pages/AgendaPage'
 import { SummaryPage } from './owner/pages/SummaryPage'
+import { NewBookingPage } from './owner/pages/NewBookingPage'
 import { BusinessHoursPage } from './owner/pages/BusinessHoursPage'
 import { BusinessSettingsPage } from './owner/pages/BusinessSettingsPage'
 import { OwnerReviewsPage } from './owner/pages/ReviewsPage'
@@ -76,6 +77,7 @@ export default function App() {
               <Route index element={<Navigate to="resumo" replace />} />
               <Route path="resumo" element={<SummaryPage />} />
               <Route path="agenda" element={<AgendaPage />} />
+              <Route path="agenda/novo" element={<NewBookingPage />} />
               <Route path="servicos" element={<ServicesPage />} />
               <Route path="servicos/planos" element={<PlansPage />} />
               <Route path="servicos/planos/novo" element={<PlanFormPage />} />

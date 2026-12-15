@@ -171,6 +171,17 @@ kortaki/
     atendimentos com algo pago no local. "Previsto" (períodos ainda não acabados) não entra no total.
   - Demo com uns 3 meses de histórico e pagamentos de plano.
 
+- Agendamento feito pelo dono (Agenda > "+ Novo", /painel/agenda/novo; POST /owner/appointments):
+  - Cliente com conta que já agendou aqui (sugestão): vai para a conta dele, com o plano aplicado.
+  - Cliente sem conta vira usuário "sem login" (users.created_by_establishment_id): só nome e celular, sem
+    email, senha nem CPF (o banco confere). Não entra no app, não recebe lembrete, não avalia e só aparece
+    nas sugestões do estabelecimento que o criou. Reaproveitado pelo celular só no mesmo estabelecimento;
+    nunca ligado a uma conta de verdade.
+  - Sem exigência de CPF. "Outro horário" = encaixe a qualquer hora (até fora do expediente, e hoje mesmo
+    se já começou), desde que não fique por cima de outro agendamento do profissional.
+  - Etiqueta "Agendado pelo estabelecimento" (booked_by_owner); entra no Resumo. Depois: "Enviar
+    confirmação no WhatsApp" com a mensagem pronta.
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)
