@@ -53,7 +53,7 @@
   --color-chart-plans: var(--k-chart-plans);
 
   /* Opening screen: the same in both themes, like the phone's splash (manifest background_color) */
-  --color-splash: #18181b;
+  --color-splash: #141416;
   --color-on-splash: #ffffff;
   --animate-splash-in: splash-in 200ms ease-out;
   @keyframes splash-in {

@@ -66,8 +66,8 @@ export function establishmentManifest(establishment: { name: string; slug: strin
     // Splash screen while opening (Android). One color only (the manifest can't follow the
     // light/dark choice): the dark background, the same as the app's own opening screen
     // (SplashScreen.tsx), so one leads into the other without a jump.
-    background_color: '#18181b',
-    theme_color: '#18181b', // phone's top bar until the page sets its own
+    background_color: '#141416',
+    theme_color: '#141416', // phone's top bar until the page sets its own
     icons: manifestIcons(establishment.logoUrl),
   }
 }

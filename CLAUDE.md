@@ -193,12 +193,12 @@ kortaki/
 - Modo claro e escuro (web/src/lib/theme.ts): "Automático" (segue o celular, padrão), "Claro" e "Escuro", salvo
   no aparelho (localStorage "kortaki.theme"). Troca em Perfil e Ajustes ("Aparência") e no sol/lua da tela Entrar.
   - Script no <head> do index.html aplica o tema antes do primeiro desenho (sem piscar branco), com theme-color e
-    color-scheme (campos nativos, calendário, rolagem). Tela de abertura do Android: fundo escuro fixo (#18181b).
+    color-scheme (campos nativos, calendário, rolagem). Tela de abertura do Android: fundo escuro fixo (#141416).
   - Telas usam só cores com nome de index.css (bg-page, bg-card, text-ink, ring-line, bg-accent, text-ok/danger/
     warn/plan...). Cor solta da paleta ou hex nas telas faz o teste theme-colors.test.ts falhar.
 
 - Tela de abertura do app (components/SplashScreen.tsx, regras em lib/splash.ts): logo e nome do estabelecimento
-  em /:slug (sem logo, a inicial no estilo do ícone), senão o "K" e "Kortakí". Fundo #18181b nos dois temas, igual
+  em /:slug (sem logo, a inicial no estilo do ícone), senão o "K" e "Kortakí". Fundo #141416 nos dois temas, igual
   ao background_color dos manifestos. Some com fade quando o login e os dados da página chegam; carregou em menos
   de 0,5 s (contando de quando o app começa a buscar dados), não aparece. No app instalado o fundo escuro fica desde
   o começo (index.html, classe splash-boot). Depois de 5 s: "Preparando tudo..."; enquanto ela aparece, a faixa
