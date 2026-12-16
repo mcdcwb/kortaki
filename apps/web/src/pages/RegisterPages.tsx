@@ -4,14 +4,17 @@ import { useAuth } from '../auth/auth-context'
 import { switchAuthScreen } from '../auth/redirect'
 import { AuthLayout } from '../components/AuthLayout'
 import { Button } from '../components/Button'
+import { EstablishmentTypeField } from '../components/EstablishmentTypeField'
 import { FormAlert } from '../components/FormAlert'
 import { PasswordField, TextField } from '../components/TextField'
 import { checkFields, CPF_INVALID, formatCpf, formatTaxId, isValidCpf, isValidTaxId, TAX_ID_INVALID } from '../lib/documents'
+import type { EstablishmentType } from '../lib/establishment-types'
 import { formatPhone } from '../lib/phone'
 import { useFormSubmit } from '../lib/use-form-submit'
 
 type FormValues = {
   businessName: string
+  businessType: EstablishmentType | ''
   /** Business's CPF or CNPJ (optional) */
   taxId: string
   name: string
@@ -22,7 +25,7 @@ type FormValues = {
   password: string
 }
 
-const emptyForm: FormValues = { businessName: '', taxId: '', name: '', email: '', phone: '', cpf: '', password: '' }
+const emptyForm: FormValues = { businessName: '', businessType: '', taxId: '', name: '', email: '', phone: '', cpf: '', password: '' }
 
 /** Sign-up form shared by clients and business owners. */
 function RegisterForm({ business }: { business: boolean }) {
@@ -34,7 +37,10 @@ function RegisterForm({ business }: { business: boolean }) {
     // Same check as the API, before sending
     checkFields(
       business
-        ? { taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID }
+        ? {
+            businessType: !values.businessType && 'Escolha o tipo do negócio',
+            taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID,
+          }
         : { cpf: values.cpf ? !isValidCpf(values.cpf) && CPF_INVALID : 'Informe seu CPF' },
     )
     const data = {
@@ -44,7 +50,7 @@ function RegisterForm({ business }: { business: boolean }) {
       password: values.password,
     }
     return business
-      ? registerBusiness({ ...data, businessName: values.businessName, taxId: values.taxId })
+      ? registerBusiness({ ...data, businessName: values.businessName, businessType: values.businessType, taxId: values.taxId })
       : registerClient({ ...data, cpf: values.cpf })
   })
 
@@ -65,6 +71,14 @@ function RegisterForm({ business }: { business: boolean }) {
           value={values.businessName}
           onChange={(e) => update('businessName', e.target.value)}
           error={fieldErrors.businessName}
+        />
+      )}
+
+      {business && (
+        <EstablishmentTypeField
+          value={values.businessType}
+          onChange={(type) => update('businessType', type)}
+          error={fieldErrors.businessType}
         />
       )}
 

@@ -47,6 +47,7 @@ npm run dev:web
 | `npm run db:migrate` | Aplica/cria migrations do Prisma           |
 | `npm run db:studio`  | Abre o Prisma Studio para ver os dados     |
 | `npm run db:seed`    | Cria (ou recria) a barbearia de demonstração |
+| `npm run geocode:backfill` | Preenche a posição no mapa de quem ainda não tem (em produção: workflow "Preencher coordenadas") |
 | `npm test`           | Roda os testes da API (usa o banco `kortaki_test`, separado) e do front |
 | `npm run test:web`   | Roda só os testes do front (não precisa do banco) |
 
@@ -125,6 +126,22 @@ assinatura (Billing → Subscriptions), troque o cartão dela pelo `0341` e cobr
 falha, o Stripe avisa a API e o plano fica "Pagamento pendente" (não cobre novos agendamentos).
 Em **Meus planos**, o botão **Pagar agora** abre a fatura do Stripe: pague com o `4242` e o
 plano volta a valer.
+
+## Mapa e posição dos estabelecimentos
+
+- **Mapa:** Leaflet com ruas do OpenStreetMap desenhadas pelo CARTO (Positron no tema claro,
+  Dark Matter no escuro), com os créditos dos dois. Tudo fica em `apps/web/src/components/map/`,
+  com uma interface própria (mostrar pontos, centralizar, tocar num ponto, pino arrastável):
+  trocar por Google Maps mexe só nessa pasta.
+- **Chave do CARTO:** `VITE_CARTO_KEY` em `apps/web/.env` (detalhes em [docs/DEPLOY.md](docs/DEPLOY.md)).
+- **Limite do CARTO:** o plano grátis é de 5 milhões de pedidos por mês para uso **não comercial**
+  (portfólio, estudo). Uso comercial grátis vai só até 1 milhão por mês, e acima disso é pago
+  (a partir de US$ 500/mês). **Antes de qualquer uso comercial, troque de plano ou de serviço de mapa.**
+- **Posição (latitude e longitude):** a API calcula a partir do endereço quando o dono salva, e só
+  quando o endereço muda. Usa o Nominatim (OpenStreetMap) seguindo as regras de uso deles: no máximo
+  1 pedido por segundo, o app identificado em cada pedido e resultados guardados na memória.
+  Para um CEP, tenta antes a BrasilAPI (CEP v2). Nunca é feito no navegador. Se não achar, o dono
+  marca no mapa em Ajustes, arrastando o pino.
 
 ## Colocar no ar
 

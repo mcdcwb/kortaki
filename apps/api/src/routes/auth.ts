@@ -11,6 +11,7 @@ import { isUniqueViolation, prisma } from '../lib/prisma.js'
 import { generateUniqueSlug } from '../lib/slug.js'
 import { deleteImage, saveImage } from '../lib/storage.js'
 import { uploadImage } from '../lib/upload.js'
+import { ESTABLISHMENT_TYPES } from '../lib/validation.js'
 import { getAuthUser, requireAuth } from '../middlewares/auth.js'
 
 export const authRouter = Router()
@@ -56,6 +57,8 @@ const registerBusinessSchema = accountSchema.extend({
     .trim()
     .min(2, 'Informe o nome do seu negócio')
     .max(100, 'Nome muito longo'),
+  /** Barbearia, Salão de beleza or Manicure/Pedicure (required for every new business) */
+  businessType: z.enum(ESTABLISHMENT_TYPES, { error: 'Escolha o tipo do negócio' }),
   /** The business's CPF or CNPJ (optional) */
   taxId: optionalTaxIdField,
 })
@@ -178,7 +181,7 @@ authRouter.post('/register/business', async (req, res) => {
           passwordHash,
           role: 'OWNER',
           establishment: {
-            create: { name: data.businessName, slug, taxId: data.taxId ?? null },
+            create: { name: data.businessName, slug, type: data.businessType, taxId: data.taxId ?? null },
           },
         },
       })

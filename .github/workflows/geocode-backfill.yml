@@ -1,0 +1,39 @@
+# Preenche a posição no mapa (latitude e longitude) dos estabelecimentos que ainda não têm.
+# Roda só na mão: aba Actions > "Preencher coordenadas" > Run workflow.
+# Rodar depois que a migração da busca estiver no banco (deploy da API feito).
+# Só mexe em latitude/longitude de quem ainda não tem; pode rodar de novo sem problema.
+# Usa o Nominatim (OpenStreetMap) devagar: no máximo 1 pedido por segundo.
+name: Preencher coordenadas
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: geocode-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Preencher as coordenadas
+        run: npm run geocode:backfill
+        env:
+          # Secret do repositório: endereço do banco no Neon (o mesmo do "Recriar demo")
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # O script não cria logins, mas a configuração da API exige um valor aqui
+          JWT_SECRET: script-nao-usa-este-valor-mas-precisa-existir
+          # Opcional: contato enviado ao Nominatim (se o secret não existir, fica vazio)
+          NOMINATIM_CONTACT: ${{ secrets.NOMINATIM_CONTACT }}

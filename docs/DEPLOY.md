@@ -90,11 +90,24 @@ As imagens vão ficar numa pasta chamada `kortaki` dentro do Cloudinary.
    - **Framework Preset**: Vite (detectado sozinho)
    - **Environment Variables**: adicione
      `VITE_API_URL` = o endereço da API do passo 3 (sem `/` no final)
+     `VITE_CARTO_KEY` = a chave do mapa (veja "Mapa (CARTO)" abaixo)
 4. Clique em **Deploy**.
 5. Quando terminar, copie o endereço do site (ex.: `https://kortaki.vercel.app`).
 
 O arquivo [`apps/web/vercel.json`](../apps/web/vercel.json) já faz qualquer endereço,
 como `/barbearia-do-ze` ou `/painel`, abrir o app.
+
+### Mapa (CARTO)
+
+As ruas do mapa vêm do CARTO, que pede uma chave (grátis e sem conta):
+
+1. Peça em https://carto.com/basemaps/apikey/. Responda que o uso **não é comercial** (portfólio).
+   A chave chega por email.
+2. No painel do CARTO, restrinja a chave ao endereço do site (ex.: `kortaki.vercel.app`, sem `https://`).
+   Ela fica visível no navegador, então a restrição impede o uso em outros sites.
+3. Para o computador, o CARTO pede **outra chave** só para `localhost`: coloque em `apps/web/.env`.
+
+Sem chave, o mapa aparece só com o aviso "API KEY REQUIRED".
 
 > **Se a instalação falhar na Vercel**: em **Settings → Build and Deployment →
 > Install Command**, coloque `cd ../.. && npm ci` e faça o deploy de novo.
@@ -217,6 +230,9 @@ Abra o endereço da Vercel e teste:
   disso demora cerca de 1 minuto, e por isso existe a faixa "Ligando o servidor".
 - **Trocar o `JWT_SECRET`** desloga todo mundo. Só faça isso se ele vazar.
 - **Limites dos planos grátis**: veja o painel de cada serviço. Para um portfólio, sobra.
+- **Coordenadas dos estabelecimentos**: depois do deploy que trouxe a busca, rode uma vez
+  **Actions → Preencher coordenadas → Run workflow**. Ele usa o mesmo secret `DATABASE_URL`.
+  Só preenche quem ainda não tem posição, e pode rodar de novo sem problema.
 
 ## Variáveis de ambiente (resumo)
 
@@ -232,7 +248,10 @@ Abra o endereço da Vercel e teste:
 | Render | `CRON_SECRET` | senha da Action dos lembretes |
 | Render | `STRIPE_SECRET_KEY` | `sk_test_...` do Stripe (passo 8) |
 | Render | `STRIPE_WEBHOOK_SECRET` | `whsec_...` do webhook criado no Stripe (passo 8) |
+| Render | `NOMINATIM_CONTACT` | opcional: email ou site de contato enviado ao Nominatim |
 | Vercel | `VITE_API_URL` | endereço do Render |
+| Vercel | `VITE_CARTO_KEY` | chave do mapa (CARTO), restrita ao endereço do site |
 | GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |
 | GitHub (secret) | `API_URL` | endereço do Render |
 | GitHub (secret) | `CRON_SECRET` | o mesmo do Render |
+| GitHub (secret) | `NOMINATIM_CONTACT` | opcional, o mesmo do Render (workflow "Preencher coordenadas") |

@@ -26,6 +26,14 @@ enum PhoneType {
   MOBILE // celular
 }
 
+// Tipo do estabelecimento (filtro da busca). Obrigatório nos cadastros novos;
+// vazio só nos antigos que a migração não conseguiu adivinhar pelo nome
+enum EstablishmentType {
+  BARBERSHOP // Barbearia
+  BEAUTY_SALON // Salão de beleza
+  NAIL_SALON // Manicure/Pedicure
+}
+
 enum AppointmentStatus {
   PENDING
   CONFIRMED
@@ -103,6 +111,15 @@ model Establishment {
   website       String? // endereço completo, ex.: "https://barbeariadoze.com.br"
   // CPF (11) ou CNPJ (14, pode ter letras no formato novo), sem máscara. Opcional
   taxId         String?  @map("tax_id")
+  type          EstablishmentType?
+  // Posição no mapa (as duas ou nenhuma; o banco confere). Calculada pela API a partir do endereço
+  // quando ele muda, ou marcada pelo dono arrastando o pino. Sem ela: aparece na busca, mas não no mapa
+  latitude      Float?
+  longitude     Float?
+  // Endereço usado no último cálculo da posição: só recalcula quando o endereço muda
+  geocodedAddress String? @map("geocoded_address")
+  // Estabelecimento fictício da demonstração (só o seed cria e apaga)
+  isDemo        Boolean  @default(false) @map("is_demo")
   timezone      String   @default("America/Sao_Paulo")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")

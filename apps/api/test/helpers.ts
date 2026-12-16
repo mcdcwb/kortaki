@@ -9,7 +9,7 @@ let counter = 0
 const uniqueEmail = (prefix: string) => `${prefix}${++counter}-${Date.now()}@teste.com`
 
 /** Creates a business owner and returns their token. */
-export async function createOwner(businessName = 'Barbearia Teste') {
+export async function createOwner(businessName = 'Barbearia Teste', businessType = 'BARBERSHOP') {
   const res = await api()
     .post('/auth/register/business')
     .send({
@@ -18,6 +18,7 @@ export async function createOwner(businessName = 'Barbearia Teste') {
       phone: '41999990000',
       password: 'senha12345',
       businessName,
+      businessType,
     })
     .expect(201)
   return { token: res.body.token as string, user: res.body.user }

@@ -5,6 +5,7 @@ import { hashPassword } from '../lib/password.js'
 import { totalDuration } from '../lib/appointment-services.js'
 import { addMonths, weekOf } from '../lib/plans.js'
 import { addDays, minutesToTime, nowInZone, timeToMinutes, weekdayOf, zonedToUtc } from '../lib/timezone.js'
+import { addressKey } from '../lib/geocoding.js'
 import {
   DEMO_CLIENT_EMAIL,
   DEMO_COVER_URL,
@@ -233,6 +234,20 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       city: 'Curitiba',
       state: 'PR',
       zipCode: '80000000',
+      type: 'BARBERSHOP',
+      isDemo: true,
+      // Fixed position (Centro de Curitiba): never looked up, the address is fictional.
+      // geocodedAddress = this address, so saving Ajustes without changing it keeps the pin
+      latitude: -25.4297,
+      longitude: -49.2711,
+      geocodedAddress: addressKey({
+        zipCode: '80000000',
+        street: 'Rua da Demonstração',
+        number: '100',
+        neighborhood: 'Centro',
+        city: 'Curitiba',
+        state: 'PR',
+      }),
       timezone: TIMEZONE,
       // Files of the web app (apps/web/public/demo): never disappear with a restore
       logoUrl: DEMO_LOGO_URL,

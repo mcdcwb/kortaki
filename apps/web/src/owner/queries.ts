@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import type { Contact, SocialLinks } from '../lib/contacts'
 import { useAuthedRequest as useOwnerRequest } from '../lib/use-authed-request'
 import type { AppointmentServiceLine } from '../lib/services'
+import type { EstablishmentType } from '../lib/establishment-types'
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -23,7 +24,15 @@ export type Establishment = SocialLinks & {
   state: string | null
   /** CPF or CNPJ without the mask (optional). Only the owner sees it, never the public page */
   taxId: string | null
+  /** Null only in old businesses: the owner picks it in Ajustes */
+  type: EstablishmentType | null
+  /** Position on the map (both or neither). Null = not in the map nor in the distance filter */
+  latitude: number | null
+  longitude: number | null
 }
+
+/** How the address lookup went when saving (null = the address didn't change). */
+export type GeocodingOutcome = 'found' | 'not_found' | 'error' | null
 
 /** How much the owner has already set up (for the "first steps" list). */
 export type Setup = {
@@ -32,7 +41,12 @@ export type Setup = {
   businessHours: number
 }
 
-export type EstablishmentUpdate = Partial<Omit<Establishment, 'id' | 'logoUrl' | 'coverUrl'>>
+export type EstablishmentUpdate = Partial<Omit<Establishment, 'id' | 'logoUrl' | 'coverUrl' | 'type' | 'latitude' | 'longitude'>> & {
+  type?: EstablishmentType
+  /** Only when the owner moved the pin */
+  latitude?: number
+  longitude?: number
+}
 
 export type BusinessDay = {
   weekday: number // 0 = Sunday ... 6 = Saturday
@@ -74,7 +88,10 @@ export function useUpdateEstablishment() {
 
   return useMutation({
     mutationFn: (data: EstablishmentUpdate) =>
-      request<{ establishment: Establishment }>('/owner/establishment', { method: 'PATCH', body: data }),
+      request<{ establishment: Establishment; geocoding: GeocodingOutcome }>('/owner/establishment', {
+        method: 'PATCH',
+        body: data,
+      }),
     onSuccess: ({ establishment }) => setEstablishment(establishment),
   })
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
 import { isAddressComplete } from '../../lib/address'
 import { IncompleteAddressNotice } from '../IncompleteAddressNotice'
+import { SearchSetupNotice } from '../SearchSetupNotice'
 import { useEstablishment } from '../queries'
 import { ShareLinkCard } from '../ShareLinkCard'
 import { AppearanceRow } from '../../components/Appearance'
@@ -53,6 +54,8 @@ export function SettingsPage() {
           <p className="truncate text-sm text-ink-faint">{user?.email}</p>
         </div>
       </header>
+
+      {establishment && <SearchSetupNotice establishment={establishment} />}
 
       {establishment && !isAddressComplete(establishment) && (
         <div className="mb-4">

@@ -1,7 +1,13 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { ADDRESS_FIELDS, checkEstablishmentAddress, establishmentAddressShape } from '../../lib/address.js'
+import {
+  ADDRESS_FIELDS,
+  checkEstablishmentAddress,
+  establishmentAddressSelect,
+  establishmentAddressShape,
+} from '../../lib/address.js'
 import { optionalTaxIdField } from '../../lib/documents.js'
+import { locationFor } from '../../lib/establishment-location.js'
 import { HttpError } from '../../lib/http-error.js'
 import { isUniqueViolation, prisma } from '../../lib/prisma.js'
 import {
@@ -13,7 +19,7 @@ import {
 import { deleteImage, saveImage } from '../../lib/storage.js'
 import { uploadImage } from '../../lib/upload.js'
 import { normalizeFacebook, normalizeInstagram, normalizeTiktok, normalizeWebsite } from '../../lib/social.js'
-import { contactsField, optionalSocial, optionalText } from '../../lib/validation.js'
+import { contactsField, ESTABLISHMENT_TYPES, optionalSocial, optionalText } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
 export const establishmentRouter = Router()
@@ -36,6 +42,9 @@ const establishmentSelect = {
   facebook: true,
   tiktok: true,
   website: true,
+  type: true,
+  latitude: true,
+  longitude: true,
   taxId: true, // only here, for the owner: never on the public page
   contacts: { select: { phone: true, type: true, whatsapp: true }, orderBy: { position: 'asc' } },
 } as const
@@ -64,6 +73,10 @@ const updateSchema = z.object({
   website: optionalSocial(normalizeWebsite, 'Site inválido, ex.: barbeariadoze.com.br'),
   /** CPF or CNPJ (optional) */
   taxId: optionalTaxIdField,
+  type: z.enum(ESTABLISHMENT_TYPES, { error: 'Escolha o tipo do negócio' }).optional(),
+  /** Pin moved by the owner on the map (both or neither) */
+  latitude: z.number({ error: 'Posição inválida' }).min(-90).max(90).optional(),
+  longitude: z.number({ error: 'Posição inválida' }).min(-180).max(180).optional(),
 })
 
 const SLUG_TAKEN = new HttpError(409, 'Este link já está em uso', { slug: 'Este link já está em uso' })
@@ -93,16 +106,31 @@ establishmentRouter.patch('/', async (req, res) => {
   const schema = withAddress
     ? updateSchema.extend(establishmentAddressShape).superRefine(checkEstablishmentAddress)
     : updateSchema
-  const { contacts, ...parsed } = schema.parse(body)
-  const data = 'complement' in parsed ? { ...parsed, complement: parsed.complement || null } : parsed
+  const { contacts, latitude, longitude, ...parsed } = schema.parse(body)
+  if ((latitude === undefined) !== (longitude === undefined)) {
+    throw new HttpError(400, 'Posição inválida', { latitude: 'Envie a latitude e a longitude juntas' })
+  }
+  const pin = latitude !== undefined && longitude !== undefined ? { latitude, longitude } : undefined
+  const fields = 'complement' in parsed ? { ...parsed, complement: parsed.complement || null } : parsed
 
-  if (data.slug) {
+  if (fields.slug) {
     const taken = await prisma.establishment.findFirst({
-      where: { slug: data.slug, NOT: { id } },
+      where: { slug: fields.slug, NOT: { id } },
       select: { id: true },
     })
     if (taken) throw SLUG_TAKEN
   }
+
+  // Position on the map: looked up only when the address changed (or set by the pin)
+  let location: Awaited<ReturnType<typeof locationFor>> = { data: null, geocoding: null }
+  if (withAddress || pin) {
+    const current = await prisma.establishment.findUniqueOrThrow({
+      where: { id },
+      select: { ...establishmentAddressSelect, geocodedAddress: true },
+    })
+    location = await locationFor({ ...current, ...fields }, current.geocodedAddress, pin)
+  }
+  const data = { ...fields, ...location.data }
 
   try {
     const establishment = await prisma.$transaction(async (tx) => {
@@ -115,7 +143,8 @@ establishmentRouter.patch('/', async (req, res) => {
       }
       return tx.establishment.update({ where: { id }, data, select: establishmentSelect })
     })
-    res.json({ establishment })
+    // geocoding: "not_found" or "error" = the screen asks the owner to mark the place on the map
+    res.json({ establishment, geocoding: location.geocoding })
   } catch (error) {
     if (isUniqueViolation(error)) throw SLUG_TAKEN
     throw error

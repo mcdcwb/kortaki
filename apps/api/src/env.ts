@@ -58,6 +58,11 @@ export const envSchema = z
       'CRON_SECRET precisa ter pelo menos 20 caracteres',
     ),
     /**
+     * Contact (email or site) sent to the OpenStreetMap Nominatim with each address lookup,
+     * as their usage rules ask. Optional: the app already identifies itself by name and site.
+     */
+    NOMINATIM_CONTACT: optionalSecret,
+    /**
      * Stripe, TEST mode only (portfolio): subscription plans paid by card.
      * Secret key: Stripe dashboard > Developers > API keys ("sk_test_...").
      * Webhook secret: "whsec_..." from "stripe listen" (computer) or from the

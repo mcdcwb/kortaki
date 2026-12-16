@@ -12,6 +12,7 @@
     "prisma:studio": "prisma studio",
     "migrate:deploy": "prisma migrate deploy",
     "seed": "tsx src/scripts/seed.ts",
+    "geocode:backfill": "tsx src/scripts/geocode-backfill.ts",
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest"

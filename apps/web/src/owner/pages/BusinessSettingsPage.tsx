@@ -1,8 +1,10 @@
 import { Camera, ImageIcon, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { Button } from '../../components/Button'
 import { AddressFields } from '../../components/AddressFields'
+import { EstablishmentTypeField } from '../../components/EstablishmentTypeField'
+import { MapView, type LatLng, type MapViewHandle } from '../../components/map/MapView'
 import { TextAreaField } from '../../components/fields'
 import { IncompleteAddressNotice } from '../IncompleteAddressNotice'
 import { FormAlert } from '../../components/FormAlert'
@@ -25,6 +27,7 @@ import {
   useUpdateEstablishment,
   useUploadImage,
   type Establishment,
+  type GeocodingOutcome,
   type ImageKind,
 } from '../queries'
 
@@ -203,6 +206,7 @@ const emptyContact = (): ContactForm => ({ phone: '', type: 'MOBILE', whatsapp: 
 function toFormValues(e: Establishment) {
   return {
     name: e.name,
+    type: e.type ?? ('' as const),
     slug: e.slug,
     description: e.description ?? '',
     ...placeToAddressForm(e),
@@ -215,6 +219,9 @@ function toFormValues(e: Establishment) {
 }
 
 type FormValues = ReturnType<typeof toFormValues>
+
+const positionOf = (e: Establishment): LatLng | null =>
+  e.latitude !== null && e.longitude !== null ? { latitude: e.latitude, longitude: e.longitude } : null
 
 /** Start with one empty number to fill in, when there is none yet. */
 function toContactForms(e: Establishment): ContactForm[] {
@@ -229,27 +236,41 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
   const update = useUpdateEstablishment()
   const { hash } = useLocation()
 
-  // "Completar endereço" (Ajustes) opens this page at the address
+  // The notices in Ajustes open this page at the address, the type or the map
   useEffect(() => {
-    if (hash === '#endereco') document.getElementById('endereco')?.scrollIntoView({ block: 'start' })
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
   }, [hash])
   const [values, setValues] = useState(() => toFormValues(establishment))
   const [contacts, setContacts] = useState(() => toContactForms(establishment))
   const [savedAt, setSavedAt] = useState<number | null>(null)
+  // Pin on the map: sent only when the owner moved it (otherwise the API uses the address)
+  const [pin, setPin] = useState(() => positionOf(establishment))
+  const [pinMoved, setPinMoved] = useState(false)
+  const [geocoding, setGeocoding] = useState<GeocodingOutcome>(null)
+  const mapRef = useRef<MapViewHandle>(null)
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
     // Same rules as the API: the business's address is required (the complement isn't)
     checkFields({
+      type: !values.type && 'Escolha o tipo do negócio',
       taxId: !isValidTaxId(values.taxId) && TAX_ID_INVALID,
       ...addressErrors(pickAddress(values), { required: true }),
     })
-    const { establishment: saved } = await update.mutateAsync({
-      ...values,
+    const { type, ...rest } = values
+    const { establishment: saved, geocoding: outcome } = await update.mutateAsync({
+      ...rest,
+      ...(type && { type }),
+      ...(pinMoved && pin && pin),
       // Numbers left blank are simply not saved
       contacts: contacts.filter((c) => c.phone.trim()),
     })
     setValues(toFormValues(saved)) // shows the values as the API saved them
     setContacts(toContactForms(saved))
+    const position = positionOf(saved)
+    setPin(position)
+    setPinMoved(false)
+    setGeocoding(outcome)
+    if (outcome === 'found' && position) mapRef.current?.centerOn(position, 17)
     setSavedAt(Date.now())
   })
 
@@ -289,6 +310,10 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         onChange={(e) => set('name', e.target.value)}
         error={fieldErrors.name}
       />
+
+      <div id="tipo" className="scroll-mt-6">
+        <EstablishmentTypeField value={values.type} onChange={(type) => set('type', type)} error={fieldErrors.type} />
+      </div>
 
       <TextAreaField
         label="Descrição"
@@ -400,6 +425,25 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
         errors={fieldErrors}
       />
 
+      <h2 id="mapa" className="scroll-mt-6 pt-4 text-lg font-semibold text-ink">
+        Posição no mapa
+      </h2>
+      <p className="-mt-2 text-sm text-ink-faint">
+        É por ela que os clientes acham você na busca. Arraste o pino (ou toque no mapa) para ajustar.
+      </p>
+      <MapView
+        ref={mapRef}
+        label="Mapa com a posição do estabelecimento"
+        editablePin={pin}
+        onEditablePinMove={(position) => {
+          setPin(position)
+          setPinMoved(true)
+          setGeocoding(null)
+        }}
+        className="h-64 overflow-hidden rounded-2xl ring-1 ring-line"
+      />
+      <MapStatus pin={pin} pinMoved={pinMoved} geocoding={geocoding} />
+
       <h2 className="pt-4 text-lg font-semibold text-ink">Link de agendamento</h2>
 
       <div>
@@ -430,6 +474,31 @@ function BusinessForm({ establishment }: { establishment: Establishment }) {
       </div>
     </form>
   )
+}
+
+// ─── What happened to the pin ────────────────────────────
+
+function MapStatus({ pin, pinMoved, geocoding }: { pin: LatLng | null; pinMoved: boolean; geocoding: GeocodingOutcome }) {
+  const notice = (text: ReactNode) => (
+    <p role="status" className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn ring-1 ring-warn-line">
+      {text}
+    </p>
+  )
+
+  if (pinMoved) return <p className="text-sm text-ink-faint">Posição alterada. Toque em "Salvar alterações" para guardar.</p>
+  if (geocoding === 'not_found') {
+    return notice('Não achamos esse endereço no mapa. Toque no mapa ou arraste o pino até o local certo e salve de novo.')
+  }
+  if (geocoding === 'error') {
+    return notice('Não deu para localizar o endereço agora. Marque no mapa e salve, ou tente salvar de novo mais tarde.')
+  }
+  if (geocoding === 'found') {
+    return <p className="text-sm text-ok">Posição atualizada pelo endereço. Confira o pino e arraste se precisar.</p>
+  }
+  if (!pin) {
+    return notice('Seu estabelecimento ainda não está no mapa. Salve o endereço ou toque no mapa para marcar o local.')
+  }
+  return null
 }
 
 // ─── One phone number ────────────────────────────────────

@@ -214,6 +214,19 @@ kortaki/
     Remova-o do plano antes de excluir." Plano com serviço excluído não reativa até tirar o serviço.
   - Profissional com agendamento marcado à frente: recusa. Plano com assinante em dia: recusa (desativar).
 
+- Tipo e posição no mapa do estabelecimento (começo da aba "Buscar"):
+  - Tipo: Barbearia, Salão de beleza ou Manicure/Pedicure. Obrigatório no cadastro e escolhido em Ajustes.
+    Os antigos sem tipo (a migração só preencheu quando o nome deixava claro) veem um aviso em Ajustes.
+  - Latitude e longitude calculadas na API (lib/geocoding.ts) quando o dono salva e o endereço mudou
+    (geocoded_address guarda o endereço usado). Nominatim com no máximo 1 pedido por segundo e o app
+    identificado. Para um CEP, BrasilAPI antes. Não achou: aviso para o dono marcar no mapa. O pino
+    arrastado em Ajustes vale até o endereço mudar.
+  - Mapa só em components/map/ (interface própria; trocar por Google Maps mexe só ali). Leaflet + CARTO
+    (Positron no claro, Dark Matter no escuro) com chave VITE_CARTO_KEY e os créditos dos dois.
+  - **O CARTO grátis é para uso não comercial: trocar de plano ou de serviço de mapa antes de uso comercial.**
+  - Preencher os antigos: workflow "Preencher coordenadas" (manual, npm run geocode:backfill).
+  - is_demo marca os estabelecimentos fictícios (só o seed cria).
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

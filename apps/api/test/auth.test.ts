@@ -39,7 +39,7 @@ describe('cadastro de cliente', () => {
 })
 
 describe('cadastro de negócio', () => {
-  const owner = { ...client, email: 'ze@teste.com', businessName: 'Barbearia do Zé!' }
+  const owner = { ...client, email: 'ze@teste.com', businessName: 'Barbearia do Zé!', businessType: 'BARBERSHOP' }
 
   it('gera o slug a partir do nome', async () => {
     const { token } = await createOwnerWith(owner)

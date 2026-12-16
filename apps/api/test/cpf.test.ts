@@ -270,6 +270,7 @@ describe('CPF ou CNPJ do estabelecimento', () => {
         phone: '41999990000',
         password: 'senha12345',
         businessName: 'Salão Teste',
+        businessType: 'BEAUTY_SALON',
         ...(taxId !== undefined && { taxId }),
       })
   const taxIdOf = async (token: string) =>

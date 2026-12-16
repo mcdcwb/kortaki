@@ -1,3 +1,5 @@
+import type { EstablishmentType } from '../lib/establishment-types'
+
 export type UserRole = 'CLIENT' | 'OWNER'
 
 export type User = {
@@ -44,6 +46,7 @@ export type RegisterClientInput = AccountInput & {
 
 export type RegisterBusinessInput = AccountInput & {
   businessName: string
+  businessType: EstablishmentType | ''
   /** The business's CPF or CNPJ (optional) */
   taxId: string
 }
