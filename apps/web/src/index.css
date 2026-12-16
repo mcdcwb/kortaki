@@ -170,37 +170,37 @@ body:has([data-bottom-nav]) {
 }
 
 /* ─── Map (components/map) ───────────────────────────────
-   Leaflet's controls and the pins in the app's colors, in both themes */
-.k-map.leaflet-container {
+   MapLibre's controls and the pins in the app's colors, in both themes */
+.k-map.maplibregl-map {
   background: var(--k-muted);
   font-family: inherit;
   z-index: 0; /* stays under the app's sheets and bars */
 }
-.k-map .leaflet-bar {
+.k-map .maplibregl-ctrl-group {
+  background: var(--k-card);
   border: 1px solid var(--k-line);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
 }
-.k-map .leaflet-bar a {
-  background: var(--k-card);
-  color: var(--k-ink);
-  border-bottom-color: var(--k-line);
+.k-map .maplibregl-ctrl-group button {
   width: 36px;
   height: 36px;
-  line-height: 36px;
 }
-.k-map .leaflet-bar a:hover {
+.k-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--k-line);
+}
+.k-map .maplibregl-ctrl-group button:not(:disabled):hover {
   background: var(--k-soft);
 }
-.k-map .leaflet-bar a.leaflet-disabled {
-  background: var(--k-muted);
-  color: var(--k-ink-subtle);
+/* The + and − icons are dark drawings: lighten them in the dark theme */
+.dark .k-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
 }
-.k-map.leaflet-container .leaflet-control-attribution {
+.k-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--k-card) 85%, transparent);
   color: var(--k-ink-muted);
   font-size: 10px;
 }
-.k-map.leaflet-container .leaflet-control-attribution a {
+.k-map .maplibregl-ctrl-attrib a {
   color: var(--k-ink);
 }
 /* Pin: a drop with a hole, in the main color, outlined by the card color */

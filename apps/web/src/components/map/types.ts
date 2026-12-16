@@ -1,5 +1,5 @@
 // The map's own interface. Screens only know these types and <MapView>: the provider
-// (today Leaflet + OpenStreetMap/CARTO) stays inside this folder, so switching to
+// (today MapLibre GL JS + OpenStreetMap via OpenFreeMap) stays inside this folder, so switching to
 // Google Maps means changing only the files here.
 
 export type LatLng = { latitude: number; longitude: number }

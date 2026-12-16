@@ -49,6 +49,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // The map (MapLibre, ~300 KB) only downloads when a map appears, never on install
+        globIgnores: ['**/MapLibreMap-*'],
         // Any screen of the app (/painel, /barbearia-do-ze...) opens from the saved index.html.
         // API data is not saved: it always comes fresh from the internet.
         navigateFallback: '/index.html',

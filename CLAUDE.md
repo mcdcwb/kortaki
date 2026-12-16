@@ -221,9 +221,12 @@ kortaki/
     (geocoded_address guarda o endereço usado). Nominatim com no máximo 1 pedido por segundo e o app
     identificado. Para um CEP, BrasilAPI antes. Não achou: aviso para o dono marcar no mapa. O pino
     arrastado em Ajustes vale até o endereço mudar.
-  - Mapa só em components/map/ (interface própria; trocar por Google Maps mexe só ali). Leaflet + CARTO
-    (Positron no claro, Dark Matter no escuro) com chave VITE_CARTO_KEY e os créditos dos dois.
-  - **O CARTO grátis é para uso não comercial: trocar de plano ou de serviço de mapa antes de uso comercial.**
+  - Mapa só em components/map/ (interface própria; trocar por Google Maps mexe só ali). MapLibre GL JS +
+    OpenFreeMap público ("positron" no claro, "dark" no escuro), sem chave e com uso comercial permitido.
+    Créditos do OpenFreeMap e do OpenStreetMap sempre visíveis. Só carrega quando o mapa aparece (fora do
+    precache do PWA).
+  - O OpenFreeMap público é mantido por doações e pode mudar: a alternativa é hospedar o próprio ou trocar
+    o componente.
   - Preencher os antigos: workflow "Preencher coordenadas" (manual, npm run geocode:backfill).
   - is_demo marca os estabelecimentos fictícios (só o seed cria).
 

@@ -129,14 +129,14 @@ plano volta a valer.
 
 ## Mapa e posição dos estabelecimentos
 
-- **Mapa:** Leaflet com ruas do OpenStreetMap desenhadas pelo CARTO (Positron no tema claro,
-  Dark Matter no escuro), com os créditos dos dois. Tudo fica em `apps/web/src/components/map/`,
-  com uma interface própria (mostrar pontos, centralizar, tocar num ponto, pino arrastável):
-  trocar por Google Maps mexe só nessa pasta.
-- **Chave do CARTO:** `VITE_CARTO_KEY` em `apps/web/.env` (detalhes em [docs/DEPLOY.md](docs/DEPLOY.md)).
-- **Limite do CARTO:** o plano grátis é de 5 milhões de pedidos por mês para uso **não comercial**
-  (portfólio, estudo). Uso comercial grátis vai só até 1 milhão por mês, e acima disso é pago
-  (a partir de US$ 500/mês). **Antes de qualquer uso comercial, troque de plano ou de serviço de mapa.**
+- **Mapa:** MapLibre GL JS com ruas do OpenStreetMap servidas pelo [OpenFreeMap](https://openfreemap.org)
+  (estilo "positron" no tema claro e "dark" no escuro), com os créditos do OpenFreeMap e do OpenStreetMap.
+  Não precisa de chave e permite uso comercial. Tudo fica em `apps/web/src/components/map/`, com uma
+  interface própria (mostrar pontos, centralizar, tocar num ponto, pino arrastável): trocar de serviço
+  de mapa (ex.: Google Maps) mexe só nessa pasta. O mapa só é baixado quando aparece na tela.
+- **Atenção:** o OpenFreeMap público é mantido por doações e pode mudar (limites, disponibilidade).
+  Se isso acontecer, as saídas são hospedar o próprio OpenFreeMap (é código aberto) ou trocar o
+  componente de mapa por outro serviço.
 - **Posição (latitude e longitude):** a API calcula a partir do endereço quando o dono salva, e só
   quando o endereço muda. Usa o Nominatim (OpenStreetMap) seguindo as regras de uso deles: no máximo
   1 pedido por segundo, o app identificado em cada pedido e resultados guardados na memória.
