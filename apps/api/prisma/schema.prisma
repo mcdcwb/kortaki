@@ -143,18 +143,21 @@ model EstablishmentContact {
 // ─── Serviços ────────────────────────────────────────────
 
 model Service {
-  id              String   @id @default(uuid())
-  establishmentId String   @map("establishment_id")
+  id              String    @id @default(uuid())
+  establishmentId String    @map("establishment_id")
   name            String
   description     String?
-  durationMinutes Int      @map("duration_minutes")
+  durationMinutes Int       @map("duration_minutes")
   // Parte da duração usada para limpar e preparar para o próximo cliente.
   // Em vários serviços juntos, só conta no último (de 0 até a duração)
-  cleanupMinutes  Int      @default(0) @map("cleanup_minutes")
-  priceCents      Int      @map("price_cents") // preço em centavos
-  active          Boolean  @default(true)
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  cleanupMinutes  Int       @default(0) @map("cleanup_minutes")
+  priceCents      Int       @map("price_cents") // preço em centavos
+  active          Boolean   @default(true)
+  // Excluído com histórico: some de todas as listas (e fica desativado), mas os agendamentos antigos
+  // continuam ligados a ele, com nome e valor. Sem histórico, é apagado de verdade.
+  deletedAt       DateTime? @map("deleted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   establishment Establishment        @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   professionals Professional[] // quais profissionais executam este serviço
@@ -168,14 +171,15 @@ model Service {
 // ─── Profissionais ───────────────────────────────────────
 
 model Professional {
-  id              String   @id @default(uuid())
-  establishmentId String   @map("establishment_id")
+  id              String    @id @default(uuid())
+  establishmentId String    @map("establishment_id")
   name            String
   phone           String?
-  avatarUrl       String?  @map("avatar_url")
-  active          Boolean  @default(true)
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  avatarUrl       String?   @map("avatar_url")
+  active          Boolean   @default(true)
+  deletedAt       DateTime? @map("deleted_at") // excluído com histórico (ver Service.deletedAt)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   services      Service[]
@@ -284,14 +288,15 @@ model Favorite {
 // pelos agendamentos cobertos que não foram cancelados (cancelou, o uso volta).
 
 model Plan {
-  id              String   @id @default(uuid())
-  establishmentId String   @map("establishment_id")
+  id              String    @id @default(uuid())
+  establishmentId String    @map("establishment_id")
   name            String
   description     String?
-  priceCents      Int      @map("price_cents") // preço mensal em centavos
-  active          Boolean  @default(true) // desativado: some da página, quem já assina continua
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  priceCents      Int       @map("price_cents") // preço mensal em centavos
+  active          Boolean   @default(true) // desativado: some da página, quem já assina continua
+  deletedAt       DateTime? @map("deleted_at") // excluído depois de ter tido assinantes (ver Service.deletedAt)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   establishment Establishment  @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
   items         PlanItem[]

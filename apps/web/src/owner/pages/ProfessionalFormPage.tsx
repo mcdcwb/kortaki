@@ -10,7 +10,7 @@ import { TextField } from '../../components/TextField'
 import { formatDuration } from '../../lib/format'
 import { formatPhone } from '../../lib/phone'
 import { useFormSubmit } from '../../lib/use-form-submit'
-import { ActiveField, DeleteSection, NotFound } from '../ItemParts'
+import { ActiveField, NotFound } from '../ItemParts'
 import {
   useProfessionalPhoto,
   useProfessionals,
@@ -51,16 +51,7 @@ export function ProfessionalFormPage() {
       ) : !professional ? (
         <NotFound text="Profissional não encontrado." backTo={LIST} />
       ) : (
-        <>
-          <ProfessionalForm professional={professional} services={services.data!.services} />
-          <DeleteSection
-            kind="professionals"
-            id={professional.id}
-            name={professional.name}
-            label="Excluir profissional"
-            backTo={LIST}
-          />
-        </>
+        <ProfessionalForm professional={professional} services={services.data!.services} />
       )}
     </>
   )

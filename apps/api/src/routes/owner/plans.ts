@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import type { SubscriptionStatus } from '../../generated/prisma/client.js'
 import { HttpError } from '../../lib/http-error.js'
+import { HOLDING_STATUSES } from '../../lib/plans.js'
 import { prisma } from '../../lib/prisma.js'
 import { optionalText } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
@@ -14,9 +14,6 @@ import { getEstablishmentId } from '../../middlewares/owner.js'
  */
 export const plansRouter = Router()
 
-/** Subscriptions that "hold" the plan's price and services. */
-const HOLDING_STATUSES: SubscriptionStatus[] = ['INCOMPLETE', 'ACTIVE', 'PAST_DUE']
-
 const planSelect = {
   id: true,
   name: true,
@@ -24,14 +21,24 @@ const planSelect = {
   priceCents: true,
   active: true,
   items: {
-    select: { serviceId: true, quantityPerMonth: true, maxPerWeek: true, service: { select: { name: true } } },
+    select: {
+      serviceId: true,
+      quantityPerMonth: true,
+      maxPerWeek: true,
+      service: { select: { name: true, deletedAt: true } },
+    },
     orderBy: { service: { name: 'asc' } },
   },
   _count: { select: { subscriptions: { where: { status: { in: HOLDING_STATUSES } } } } },
 } as const
 
 type PlanRow = {
-  items: { serviceId: string; quantityPerMonth: number | null; maxPerWeek: number | null; service: { name: string } }[]
+  items: {
+    serviceId: string
+    quantityPerMonth: number | null
+    maxPerWeek: number | null
+    service: { name: string; deletedAt: Date | null }
+  }[]
   _count: { subscriptions: number }
   [key: string]: unknown
 }
@@ -39,7 +46,12 @@ type PlanRow = {
 function toResponse({ items, _count, ...plan }: PlanRow) {
   return {
     ...plan,
-    items: items.map(({ service, ...item }) => ({ ...item, serviceName: service.name })),
+    // A deleted service stays in an old plan (history); the owner removes it before reactivating
+    items: items.map(({ service, ...item }) => ({
+      ...item,
+      serviceName: service.name,
+      serviceDeleted: Boolean(service.deletedAt),
+    })),
     subscriberCount: _count.subscriptions,
     /** Price and services can't change anymore */
     locked: _count.subscriptions > 0,
@@ -88,12 +100,12 @@ const updateSchema = createSchema.partial().extend({ active: z.boolean({ error: 
 
 /** The services must be the owner's own. */
 async function ensureOwnedServices(serviceIds: string[], establishmentId: string) {
-  const count = await prisma.service.count({ where: { id: { in: serviceIds }, establishmentId } })
+  const count = await prisma.service.count({ where: { id: { in: serviceIds }, establishmentId, deletedAt: null } })
   if (count !== serviceIds.length) throw new HttpError(400, 'Algum serviço escolhido não existe mais', { items: 'Algum serviço escolhido não existe mais' })
 }
 
 async function findOwnedPlan(id: string, establishmentId: string) {
-  const plan = await prisma.plan.findFirst({ where: { id, establishmentId }, select: planSelect })
+  const plan = await prisma.plan.findFirst({ where: { id, establishmentId, deletedAt: null }, select: planSelect })
   if (!plan) throw new HttpError(404, 'Plano não encontrado')
   return plan
 }
@@ -101,7 +113,7 @@ async function findOwnedPlan(id: string, establishmentId: string) {
 plansRouter.get('/', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
   const plans = await prisma.plan.findMany({
-    where: { establishmentId },
+    where: { establishmentId, deletedAt: null },
     select: planSelect,
     orderBy: [{ active: 'desc' }, { priceCents: 'asc' }],
   })
@@ -158,6 +170,11 @@ plansRouter.patch('/:id', async (req, res) => {
     )
   }
   if (items) await ensureOwnedServices(items.map((i) => i.serviceId), establishmentId)
+  // Reactivating with a deleted service in it: it would be offered but can't be booked
+  const deletedItem = (items ? [] : current.items).find((i) => i.service.deletedAt)
+  if (data.active === true && deletedItem) {
+    throw new HttpError(409, `O serviço ${deletedItem.service.name} foi excluído. Tire-o do plano antes de reativar.`)
+  }
 
   const plan = await prisma.plan.update({
     where: { id: current.id },
@@ -169,4 +186,26 @@ plansRouter.patch('/:id', async (req, res) => {
     select: planSelect,
   })
   res.json({ plan: toResponse(plan) })
+})
+
+/**
+ * Delete. Never had subscribers: really deleted. Had them (all cancelled now):
+ * marked as deleted (and deactivated), so it leaves the lists but the clients'
+ * history keeps its name. Refused while someone still subscribes.
+ */
+plansRouter.delete('/:id', async (req, res) => {
+  const plan = await findOwnedPlan(req.params.id, getEstablishmentId(req))
+  if (plan._count.subscriptions > 0) {
+    throw new HttpError(
+      409,
+      'Este plano ainda tem assinantes. Desative-o para não aparecer mais; quem assina continua até cancelar.',
+    )
+  }
+
+  if (await prisma.subscription.count({ where: { planId: plan.id } })) {
+    await prisma.plan.update({ where: { id: plan.id }, data: { active: false, deletedAt: new Date() } })
+  } else {
+    await prisma.plan.delete({ where: { id: plan.id } }) // its items go with it
+  }
+  res.status(204).end()
 })

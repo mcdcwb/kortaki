@@ -86,7 +86,9 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
   const [name, setName] = useState(plan?.name ?? '')
   const [description, setDescription] = useState(plan?.description ?? '')
   const [priceCents, setPriceCents] = useState<number | null>(plan?.priceCents ?? null)
-  const [items, setItems] = useState<ItemDraft[]>(plan?.items.map(toDraft) ?? [])
+  // A deleted service can't stay in the plan: it leaves when saving
+  const deletedItems = plan?.items.filter((i) => i.serviceDeleted) ?? []
+  const [items, setItems] = useState<ItemDraft[]>(plan?.items.filter((i) => !i.serviceDeleted).map(toDraft) ?? [])
   const [active, setActive] = useState(plan?.active ?? true)
 
   // Active services, plus any already in the plan (even if deactivated since)
@@ -204,6 +206,12 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
                   )
                 })}
               </ul>
+            )}
+            {deletedItems.length > 0 && (
+              <p className="mt-1.5 text-sm text-warn">
+                {deletedItems.map((i) => i.serviceName).join(', ')}{' '}
+                {deletedItems.length === 1 ? 'foi excluído e sai' : 'foram excluídos e saem'} do plano ao salvar.
+              </p>
             )}
             {fieldErrors.items && <p className="mt-1.5 text-sm text-danger">{fieldErrors.items}</p>}
             <p className="mt-1.5 text-sm text-ink-faint">O que o cliente não usar no mês não passa para o mês seguinte.</p>

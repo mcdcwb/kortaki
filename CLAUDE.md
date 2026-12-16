@@ -197,6 +197,16 @@ kortaki/
   - Telas usam só cores com nome de index.css (bg-page, bg-card, text-ink, ring-line, bg-accent, text-ok/danger/
     warn/plan...). Cor solta da paleta ou hex nas telas faz o teste theme-colors.test.ts falhar.
 
+- Excluir serviço, profissional e plano sem quebrar o histórico (coluna deleted_at):
+  - Nas listas do dono, os desativados ficam em "Desativados (X)" no fim (recolhida, começa fechada), com
+    "Reativar" e "Excluir". Excluir só existe ali (não na tela de editar). Excluído não volta nem se edita (404) e
+    some de tudo (listas do dono, Desativados, página pública, agendamento, planos novos).
+  - Nunca usado: apaga de verdade. Já usado: marca como excluído (e desativado); agendamentos antigos,
+    histórico do cliente e Resumo continuam com o nome e o valor.
+  - Serviço num plano ativo (ou desativado com assinante em dia): recusa "Este serviço faz parte do plano X.
+    Remova-o do plano antes de excluir." Plano com serviço excluído não reativa até tirar o serviço.
+  - Profissional com agendamento marcado à frente: recusa. Plano com assinante em dia: recusa (desativar).
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)

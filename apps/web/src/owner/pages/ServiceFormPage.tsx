@@ -9,7 +9,7 @@ import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { TextField } from '../../components/TextField'
 import { formatDuration, formatPrice, parsePriceInput } from '../../lib/format'
 import { useFormSubmit } from '../../lib/use-form-submit'
-import { ActiveField, DeleteSection, NotFound } from '../ItemParts'
+import { ActiveField, NotFound } from '../ItemParts'
 import { useProfessionals, useSaveItem, useServices, type Professional, type Service } from '../queries'
 
 const LIST = '/painel/servicos'
@@ -46,10 +46,7 @@ export function ServiceFormPage() {
       ) : !service ? (
         <NotFound text="Serviço não encontrado." backTo={LIST} />
       ) : (
-        <>
-          <ServiceForm service={service} professionals={professionals.data!.professionals} />
-          <DeleteSection kind="services" id={service.id} name={service.name} label="Excluir serviço" backTo={LIST} />
-        </>
+        <ServiceForm service={service} professionals={professionals.data!.professionals} />
       )}
     </>
   )

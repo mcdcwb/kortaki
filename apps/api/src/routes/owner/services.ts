@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { HttpError } from '../../lib/http-error.js'
+import { HOLDING_STATUSES, planInSentence } from '../../lib/plans.js'
 import { isForeignKeyViolation, prisma } from '../../lib/prisma.js'
 import { optionalText } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
@@ -16,8 +17,8 @@ const serviceSelect = {
   cleanupMinutes: true,
   active: true,
   _count: { select: { professionals: { where: { active: true } } } },
-  // Everyone linked, deactivated included: the form keeps them when it saves
-  professionals: { select: { id: true } },
+  // Everyone linked, deactivated included (not deleted ones): the form keeps them when it saves
+  professionals: { where: { deletedAt: null }, select: { id: true } },
 } as const
 
 type ServiceRow = {
@@ -91,7 +92,7 @@ async function ensureOwnedProfessionals(professionalIds: string[], establishment
   if (professionalIds.length === 0) return
 
   const count = await prisma.professional.count({
-    where: { id: { in: professionalIds }, establishmentId },
+    where: { id: { in: professionalIds }, establishmentId, deletedAt: null },
   })
   if (count !== professionalIds.length) {
     throw new HttpError(400, 'Confira os dados informados', {
@@ -100,9 +101,10 @@ async function ensureOwnedProfessionals(professionalIds: string[], establishment
   }
 }
 
+/** A deleted service is gone for the owner: it can't be opened, edited or reactivated. */
 async function ensureOwnedService(id: string, establishmentId: string) {
   const service = await prisma.service.findFirst({
-    where: { id, establishmentId },
+    where: { id, establishmentId, deletedAt: null },
     select: { id: true, durationMinutes: true, cleanupMinutes: true },
   })
   if (!service) throw new HttpError(404, 'Serviço não encontrado')
@@ -113,7 +115,7 @@ servicesRouter.get('/', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
 
   const services = await prisma.service.findMany({
-    where: { establishmentId },
+    where: { establishmentId, deletedAt: null },
     select: serviceSelect,
     orderBy: [{ active: 'desc' }, { name: 'asc' }],
   })
@@ -125,7 +127,7 @@ servicesRouter.get('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
 
   const service = await prisma.service.findFirst({
-    where: { id: req.params.id, establishmentId },
+    where: { id: req.params.id, establishmentId, deletedAt: null },
     select: serviceSelect,
   })
   if (!service) throw new HttpError(404, 'Serviço não encontrado')
@@ -172,29 +174,50 @@ servicesRouter.patch('/:id', async (req, res) => {
   res.json({ service: toResponse(service) })
 })
 
-// A service with bookings can't be deleted (the bookings need it for the
-// history). In that case the owner deactivates it instead.
+/**
+ * Delete. Never used (no bookings, not in any plan): really deleted.
+ * Already used: marked as deleted (and deactivated), so it leaves every list
+ * but the old bookings keep its name and price. Refused while a plan that is
+ * active (or still has subscribers) includes it.
+ */
 servicesRouter.delete('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
-  await ensureOwnedService(req.params.id, establishmentId)
+  const { id } = await ensureOwnedService(req.params.id, establishmentId)
 
-  if (await prisma.planItem.count({ where: { serviceId: req.params.id } })) {
+  const inPlan = await prisma.planItem.findFirst({
+    where: {
+      serviceId: id,
+      plan: {
+        deletedAt: null,
+        OR: [{ active: true }, { subscriptions: { some: { status: { in: HOLDING_STATUSES } } } }],
+      },
+    },
+    select: { plan: { select: { name: true } } },
+    orderBy: { plan: { name: 'asc' } },
+  })
+  if (inPlan) {
     throw new HttpError(
       409,
-      'Este serviço faz parte de um plano e não pode ser excluído. Tire-o dos planos ou desative-o.',
+      `Este serviço faz parte do ${planInSentence(inPlan.plan.name)}. Remova-o do plano antes de excluir.`,
     )
   }
 
-  try {
-    await prisma.service.delete({ where: { id: req.params.id } })
-  } catch (error) {
-    if (isForeignKeyViolation(error)) {
-      throw new HttpError(
-        409,
-        'Este serviço já tem agendamentos e não pode ser excluído. Desative-o para ele não aparecer mais para os clientes.',
-      )
+  const [bookings, planItems] = await Promise.all([
+    prisma.appointmentService.count({ where: { serviceId: id } }),
+    prisma.planItem.count({ where: { serviceId: id } }),
+  ])
+  const markDeleted = () => prisma.service.update({ where: { id }, data: { active: false, deletedAt: new Date() } })
+
+  if (bookings > 0 || planItems > 0) {
+    await markDeleted()
+  } else {
+    try {
+      await prisma.service.delete({ where: { id } })
+    } catch (error) {
+      // Booked a moment ago: keep it for the history
+      if (!isForeignKeyViolation(error)) throw error
+      await markDeleted()
     }
-    throw error
   }
 
   res.status(204).end()

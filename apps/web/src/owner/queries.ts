@@ -238,6 +238,17 @@ export function useSaveItem<K extends keyof Inputs>(kind: K) {
   })
 }
 
+/** "Reativar" in the "Desativados" section. */
+export function useReactivateItem(kind: keyof Inputs) {
+  const request = useOwnerRequest()
+  const refresh = useRefreshTeamData()
+
+  return useMutation({
+    mutationFn: (id: string) => request(`${basePath[kind]}/${id}`, { method: 'PATCH', body: { active: true } }),
+    onSuccess: refresh,
+  })
+}
+
 export function useDeleteItem(kind: keyof Inputs) {
   const request = useOwnerRequest()
   const refresh = useRefreshTeamData()
@@ -384,6 +395,8 @@ export type OwnerPlanItem = {
   quantityPerMonth: number | null
   /** Only for unlimited; null = no weekly limit */
   maxPerWeek: number | null
+  /** The service was deleted (the plan keeps it for history) */
+  serviceDeleted: boolean
 }
 
 export type OwnerPlan = {
@@ -446,6 +459,18 @@ export function useSavePlan() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: plansKey })
       queryClient.invalidateQueries({ queryKey: ['public'] }) // the business's page
+    },
+  })
+}
+
+export function useDeletePlan() {
+  const request = useOwnerRequest()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request(`/owner/plans/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: plansKey })
+      queryClient.invalidateQueries({ queryKey: ['public'] })
     },
   })
 }

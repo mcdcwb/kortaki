@@ -3,8 +3,8 @@ import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { formatPrice } from '../../lib/format'
 import { ServicesTabs } from '../ServicesTabs'
-import { EmptyList, InactiveBadge, ListRow, NewButton } from '../ItemParts'
-import { usePlans } from '../queries'
+import { DeactivatedRow, DeactivatedSection, EmptyList, ListRow, NewButton, NoActiveItems } from '../ItemParts'
+import { useDeletePlan, usePlans, useSavePlan, type OwnerPlan } from '../queries'
 
 const NEW = '/painel/servicos/planos/novo'
 
@@ -32,25 +32,66 @@ export function PlansPage() {
           action={<NewButton to={NEW} label="Criar plano" />}
         />
       ) : (
+        <PlanLists plans={data.plans} />
+      )}
+    </>
+  )
+}
+
+const DELETE_TEXT =
+  'Excluir este plano? Ele some da sua lista e não poderá ser reativado. Quem já assinou continua vendo o nome.'
+
+/** Active plans, then the deactivated ones in "Desativados". */
+function PlanLists({ plans }: { plans: OwnerPlan[] }) {
+  const save = useSavePlan()
+  const remove = useDeletePlan()
+  const active = plans.filter((p) => p.active)
+  const inactive = plans.filter((p) => !p.active)
+
+  return (
+    <>
+      {active.length === 0 ? (
+        <NoActiveItems text="Nenhum plano ativo. Reative um abaixo ou crie um novo." />
+      ) : (
         <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
-          {data.plans.map((plan) => (
+          {active.map((plan) => (
             <ListRow key={plan.id} to={`/painel/servicos/planos/${plan.id}`}>
-              <div className="flex items-center gap-2">
-                <p className={`truncate font-medium ${plan.active ? 'text-ink' : 'text-ink-faint'}`}>{plan.name}</p>
-                {!plan.active && <InactiveBadge />}
-              </div>
-              <p className="truncate text-sm text-ink-faint">
-                {formatPrice(plan.priceCents)}/mês · {plan.items.map((i) => i.serviceName).join(', ')}
-              </p>
-              <p className="text-sm text-ink-muted">
-                {plan.subscriberCount === 0
-                  ? 'Nenhum assinante'
-                  : `${plan.subscriberCount} ${plan.subscriberCount === 1 ? 'assinante' : 'assinantes'}`}
-              </p>
+              <p className="truncate font-medium text-ink">{plan.name}</p>
+              <PlanDetails plan={plan} />
             </ListRow>
           ))}
         </ul>
       )}
+      <DeactivatedSection count={inactive.length}>
+        {inactive.map((plan) => (
+          <DeactivatedRow
+            key={plan.id}
+            to={`/painel/servicos/planos/${plan.id}`}
+            confirmText={DELETE_TEXT}
+            onReactivate={() => save.mutateAsync({ id: plan.id, data: { active: true } })}
+            onDelete={() => remove.mutateAsync(plan.id)}
+          >
+            <p className="truncate font-medium text-ink-faint">{plan.name}</p>
+            <PlanDetails plan={plan} />
+          </DeactivatedRow>
+        ))}
+      </DeactivatedSection>
+    </>
+  )
+}
+
+function PlanDetails({ plan }: { plan: OwnerPlan }) {
+  return (
+    <>
+      <p className="truncate text-sm text-ink-faint">
+        {formatPrice(plan.priceCents)}/mês ·{' '}
+        {plan.items.map((i) => (i.serviceDeleted ? `${i.serviceName} (excluído)` : i.serviceName)).join(', ')}
+      </p>
+      <p className="text-sm text-ink-muted">
+        {plan.subscriberCount === 0
+          ? 'Nenhum assinante'
+          : `${plan.subscriberCount} ${plan.subscriberCount === 1 ? 'assinante' : 'assinantes'}`}
+      </p>
     </>
   )
 }

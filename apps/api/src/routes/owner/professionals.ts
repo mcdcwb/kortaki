@@ -16,6 +16,7 @@ const professionalSelect = {
   avatarUrl: true,
   active: true,
   services: {
+    where: { deletedAt: null },
     select: { id: true, name: true, active: true },
     orderBy: { name: 'asc' },
   },
@@ -52,7 +53,7 @@ async function ensureOwnedServices(serviceIds: string[], establishmentId: string
   if (serviceIds.length === 0) return
 
   const count = await prisma.service.count({
-    where: { id: { in: serviceIds }, establishmentId },
+    where: { id: { in: serviceIds }, establishmentId, deletedAt: null },
   })
   if (count !== serviceIds.length) {
     throw new HttpError(400, 'Confira os dados informados', {
@@ -61,10 +62,10 @@ async function ensureOwnedServices(serviceIds: string[], establishmentId: string
   }
 }
 
-/** 404 if the professional is from another establishment; returns the current photo. */
+/** 404 if the professional is from another establishment (or deleted); returns the current photo. */
 async function ensureOwnedProfessional(id: string, establishmentId: string) {
   const professional = await prisma.professional.findFirst({
-    where: { id, establishmentId },
+    where: { id, establishmentId, deletedAt: null },
     select: { avatarUrl: true },
   })
   if (!professional) throw new HttpError(404, 'Profissional não encontrado')
@@ -75,7 +76,7 @@ professionalsRouter.get('/', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
 
   const professionals = await prisma.professional.findMany({
-    where: { establishmentId },
+    where: { establishmentId, deletedAt: null },
     select: professionalSelect,
     orderBy: [{ active: 'desc' }, { name: 'asc' }],
   })
@@ -87,7 +88,7 @@ professionalsRouter.get('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
 
   const professional = await prisma.professional.findFirst({
-    where: { id: req.params.id, establishmentId },
+    where: { id: req.params.id, establishmentId, deletedAt: null },
     select: professionalSelect,
   })
   if (!professional) throw new HttpError(404, 'Profissional não encontrado')
@@ -131,22 +132,37 @@ professionalsRouter.patch('/:id', async (req, res) => {
   res.json({ professional })
 })
 
-// A professional with bookings can't be deleted (the bookings need them for
-// the history). In that case the owner deactivates them instead.
+/**
+ * Delete. Never booked: really deleted (with the photo). Already booked: marked
+ * as deleted (and deactivated), so they leave every list but the old bookings
+ * keep their name. Refused while they still have bookings ahead.
+ */
 professionalsRouter.delete('/:id', async (req, res) => {
   const establishmentId = getEstablishmentId(req)
   const { avatarUrl } = await ensureOwnedProfessional(req.params.id, establishmentId)
+  const id = req.params.id
 
+  const ahead = await prisma.appointment.count({
+    where: { professionalId: id, status: { not: 'CANCELLED' }, endsAt: { gt: new Date() } },
+  })
+  if (ahead > 0) {
+    throw new HttpError(409, 'Este profissional tem agendamentos marcados. Cancele-os antes de excluir.')
+  }
+
+  const markDeleted = () =>
+    prisma.professional.update({ where: { id }, data: { active: false, deletedAt: new Date() } })
+
+  if (await prisma.appointment.count({ where: { professionalId: id } })) {
+    await markDeleted()
+    return res.status(204).end()
+  }
   try {
-    await prisma.professional.delete({ where: { id: req.params.id } })
+    await prisma.professional.delete({ where: { id } })
   } catch (error) {
-    if (isForeignKeyViolation(error)) {
-      throw new HttpError(
-        409,
-        'Este profissional já tem agendamentos e não pode ser excluído. Desative-o para ele não receber novos agendamentos.',
-      )
-    }
-    throw error
+    // Booked a moment ago: keep them for the history
+    if (!isForeignKeyViolation(error)) throw error
+    await markDeleted()
+    return res.status(204).end()
   }
   await deleteImage(avatarUrl) // only once the professional is really gone
 

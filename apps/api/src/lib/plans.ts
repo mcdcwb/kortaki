@@ -16,6 +16,12 @@ import { addDays, nowInZone, weekdayOf, zonedToUtc } from './timezone.js'
 
 type Tx = Prisma.TransactionClient
 
+/** Subscriptions that still "hold" a plan (its price and services): not cancelled. */
+export const HOLDING_STATUSES: SubscriptionStatus[] = ['INCOMPLETE', 'ACTIVE', 'PAST_DUE']
+
+/** "Plano Corte" for "Plano Corte", "plano Ouro" for "Ouro" (to use in a sentence). */
+export const planInSentence = (name: string) => (/^plano\b/i.test(name.trim()) ? name.trim() : `plano ${name.trim()}`)
+
 export type Period = { start: Date; end: Date }
 
 /** Same day of the month `months` later (31/01 + 1 = 28/02), keeping the time. */

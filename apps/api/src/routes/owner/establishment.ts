@@ -75,8 +75,8 @@ establishmentRouter.get('/', async (req, res) => {
 
   const [establishment, services, professionals, businessHours] = await Promise.all([
     prisma.establishment.findUniqueOrThrow({ where: { id }, select: establishmentSelect }),
-    prisma.service.count({ where: { establishmentId: id, active: true } }),
-    prisma.professional.count({ where: { establishmentId: id, active: true } }),
+    prisma.service.count({ where: { establishmentId: id, active: true, deletedAt: null } }),
+    prisma.professional.count({ where: { establishmentId: id, active: true, deletedAt: null } }),
     prisma.businessHour.count({ where: { establishmentId: id } }),
   ])
 
