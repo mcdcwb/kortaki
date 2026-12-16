@@ -66,7 +66,7 @@ kortaki/
 ### Dono
 - Agenda do dia: resumo em cima (Atendidos e Agendados com quantidade e valor, "X pelo plano"; Faltas e
   cancelados; dia passado sem "Agendados", dia futuro só "Agendados" e "Cancelados") e seções: Agendados (sempre
-  aberta e visível mesmo vazia, com "+ Novo agendamento" fora de dias passados; o próximo em destaque hoje), Atendidos (recolhida, com quantidade e valor no título), Faltas, Cancelados
+  aberta e visível mesmo vazia, só com o título "Agendados (0)"; o próximo em destaque hoje), Atendidos (recolhida, com quantidade e valor no título), Faltas, Cancelados
   (recolhida). Card com o valor pago no local e uma setinha com o menu de ações (concluído/não compareceu depois de
   começar, cancelar antes de terminar, WhatsApp); etiqueta de status embaixo do nome.
 - Serviços: listar, criar, editar, excluir

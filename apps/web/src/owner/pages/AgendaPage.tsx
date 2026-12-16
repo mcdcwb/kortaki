@@ -1,5 +1,5 @@
-import { CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Plus, Repeat } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Plus, Repeat } from 'lucide-react'
+import { Children, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { FormAlert } from '../../components/FormAlert'
@@ -61,7 +61,7 @@ export function AgendaPage() {
 
   return (
     <>
-      <header className="mb-4 flex items-center justify-between gap-3">
+      <header className="mb-6 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-ink">Agenda</h1>
         {/* The owner books for a client (phone, WhatsApp or walk-in), on the day and professional on screen */}
         <Link
@@ -106,7 +106,6 @@ export function AgendaPage() {
             timezone={data.timezone}
             kind={dayKind(data.date, data.today)}
             showProfessional={!professionalFilter}
-            newBookingHref={`/painel/agenda/novo${newBookingQuery(dayParam, professionalFilter)}`}
           />
         </>
       )}
@@ -131,7 +130,7 @@ function DayNavigator({ date, today, loading, onChange }: DayNavigatorProps) {
     'flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-ink-soft ring-1 ring-line hover:bg-soft'
 
   return (
-    <div className="mb-4">
+    <div className="mb-6">
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => onChange(shiftDay(date, -1))} className={arrow} aria-label="Dia anterior">
           <ChevronLeft className="size-5" aria-hidden />
@@ -185,7 +184,7 @@ function ProfessionalFilter({ professionals, selected, onChange }: ProfessionalF
   const options = [{ id: null, name: 'Todos' }, ...professionals]
 
   return (
-    <div className="-mx-5 mb-4 overflow-x-auto px-5" role="radiogroup" aria-label="Profissional">
+    <div className="-mx-5 mb-6 overflow-x-auto px-5" role="radiogroup" aria-label="Profissional">
       <div className="flex gap-2">
         {options.map((option) => {
           const active = option.id === selected
@@ -216,11 +215,9 @@ type DayListProps = {
   timezone: string
   kind: DayKind
   showProfessional: boolean
-  /** Same screen as the "+ Novo" at the top (day and professional on screen) */
-  newBookingHref: string
 }
 
-function DayList({ appointments, timezone, kind, showProfessional, newBookingHref }: DayListProps) {
+function DayList({ appointments, timezone, kind, showProfessional }: DayListProps) {
   const { upcoming, attended, noShows, cancelled } = splitAgenda(appointments, new Date())
   const item = (a: OwnerAppointment, highlight?: 'next' | 'now') => (
     <AppointmentItem
@@ -245,27 +242,10 @@ function DayList({ appointments, timezone, kind, showProfessional, newBookingHre
         cancelled={cancelled.length}
       />
 
-      <div className="space-y-6">
-        {/* Always shown, even empty: it's where the owner looks first */}
+      <div className="space-y-8">
+        {/* Always shown, even empty ("Agendados (0)"): the "+ Novo" at the top books */}
         <ListSection title="Agendados" count={upcoming.length}>
-          {upcoming.length > 0 ? (
-            upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))
-          ) : (
-            <div className="flex flex-col items-center rounded-2xl bg-card px-6 py-6 text-center ring-1 ring-line">
-              <CalendarDays className="size-8 text-ink-ghost" aria-hidden />
-              <p className="mt-2 text-sm text-ink-muted">Nenhum agendamento a seguir neste dia.</p>
-              {/* A past day can't get new bookings (the new booking screen starts today) */}
-              {kind !== 'past' && (
-                <Link
-                  to={newBookingHref}
-                  className="mt-3 flex h-10 items-center gap-1 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover"
-                >
-                  <Plus className="size-4" aria-hidden />
-                  Novo agendamento
-                </Link>
-              )}
-            </div>
-          )}
+          {upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))}
         </ListSection>
         {/* Always starts closed: what matters on the schedule is what's still coming */}
         {attended.length > 0 && (
@@ -294,7 +274,8 @@ function ListSection({ title, count, children }: { title: string; count: number;
       <h2 className="mb-3 text-sm font-semibold text-ink-soft">
         {title} <span className="font-normal text-ink-faint">({count})</span>
       </h2>
-      <div className="space-y-3">{children}</div>
+      {/* Empty "Agendados": only the title */}
+      {Children.count(children) > 0 && <div className="space-y-4">{children}</div>}
     </section>
   )
 }
@@ -311,7 +292,7 @@ function Collapsible({ title, muted, children }: { title: string; muted?: boolea
         <ChevronRight className="size-4 shrink-0 transition group-open:rotate-90" aria-hidden />
         {title}
       </summary>
-      <div className="mt-3 space-y-3">{children}</div>
+      <div className="mt-3 space-y-4">{children}</div>
     </details>
   )
 }
@@ -324,7 +305,7 @@ type DaySummaryProps = { kind: DayKind; upcoming: GroupTotal; attended: GroupTot
 function DaySummary({ kind, upcoming, attended, missed, cancelled }: DaySummaryProps) {
   const boxes = summaryBoxes(kind)
   return (
-    <section aria-label="Resumo do dia" className={`mb-6 grid gap-2 ${boxes.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+    <section aria-label="Resumo do dia" className={`mb-8 grid gap-2 ${boxes.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
       {boxes.map((box) =>
         box === 'attended' ? (
           <SummaryBox key={box} label="Atendidos" total={attended} />
