@@ -276,7 +276,7 @@ function ListSection({ title, count, children }: { title: string; count: number;
   )
 }
 
-/** Closed section; the title opens it, with an arrow that turns. */
+/** Closed section; the title opens it, with an arrow on the right that turns. */
 function Collapsible({ title, muted, children }: { title: string; muted?: boolean; children: ReactNode }) {
   // Empty: just the title, faded, without the arrow (nothing to open)
   if (Children.count(children) === 0) {
@@ -284,13 +284,14 @@ function Collapsible({ title, muted, children }: { title: string; muted?: boolea
   }
   return (
     <details className="group">
+      {/* Title on the same left margin as the others; the arrow on the right */}
       <summary
-        className={`flex cursor-pointer list-none items-center gap-1 text-sm font-semibold hover:text-ink ${
+        className={`flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold hover:text-ink ${
           muted ? 'text-ink-faint' : 'text-ink-soft'
         }`}
       >
-        <ChevronRight className="size-4 shrink-0 transition group-open:rotate-90" aria-hidden />
         {title}
+        <ChevronDown className="size-4 shrink-0 transition group-open:rotate-180" aria-hidden />
       </summary>
       <div className="mt-3 space-y-4">{children}</div>
     </details>
