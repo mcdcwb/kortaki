@@ -10,6 +10,8 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
 export const THEME_KEY = 'kortaki.theme'
 /** Phone's top bar (theme-color) in each theme */
 export const THEME_BAR_COLOR = { light: '#ffffff', dark: '#141416' } as const
+/** Opening screen and the phone's splash (manifest background_color): the same in both themes */
+export const SPLASH_COLOR = '#18181b'
 
 export const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'Automático' },
@@ -51,6 +53,11 @@ const notify = () => listeners.forEach((l) => l())
 
 function currentTheme() {
   return resolveTheme(readThemeChoice(), Boolean(darkQuery()?.matches))
+}
+
+/** Puts the current theme back (e.g. the top bar color after the opening screen). */
+export function reapplyTheme() {
+  applyTheme(currentTheme())
 }
 
 /** Saves the choice and applies it right away (no reload). */

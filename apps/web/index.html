@@ -22,8 +22,23 @@
         root.style.colorScheme = dark ? 'dark' : 'light'
         document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#141416' : '#ffffff')
         document.querySelector('meta[name="color-scheme"]').setAttribute('content', dark ? 'dark' : 'light')
+        // Installed app: keep the phone's dark splash color until the opening screen leaves
+        // (SplashScreen.tsx). The same color as the manifest's background_color.
+        var installed =
+          navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        if (installed) {
+          root.classList.add('splash-boot')
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#18181b')
+        }
       })()
     </script>
+    <style>
+      /* Before the CSS file arrives */
+      html.splash-boot,
+      html.splash-boot body {
+        background-color: #18181b;
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <!-- iPhone: "Adicionar à Tela de Início" opens like an app, with this name and icon -->

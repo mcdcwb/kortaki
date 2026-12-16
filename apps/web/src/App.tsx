@@ -11,6 +11,7 @@ import { ProfilePage } from './client/pages/ProfilePage'
 import { NotificationNavigation } from './components/NotificationNavigation'
 import { OfflineBanner } from './components/OfflineBanner'
 import { ServerWakingBanner } from './components/ServerWakingBanner'
+import { SplashScreen } from './components/SplashScreen'
 import { UpdateBanner } from './components/UpdateBanner'
 import { queryClient } from './lib/query-client'
 import { OwnerLayout } from './owner/OwnerLayout'
@@ -47,6 +48,7 @@ export default function App() {
         <OfflineBanner />
         <ServerWakingBanner />
         <UpdateBanner />
+        <SplashScreen />
         <BrowserRouter>
           <NotificationNavigation />
           <Routes>

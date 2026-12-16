@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Outlet, useParams } from 'react-router'
+import { rememberedEstablishment, rememberEstablishment, splashStore } from '../lib/splash'
 import { usePublicPage, type PublicPage } from './api'
 
 /**
@@ -12,7 +13,28 @@ export function EstablishmentApp() {
   const { slug = '' } = useParams()
   const { data } = usePublicPage(slug) // same request the page already makes
   useAppIdentity(data?.establishment)
+  useSplashIdentity(slug, data?.establishment)
   return <Outlet />
+}
+
+/**
+ * The opening screen shows this business's logo and name: the ones saved on the
+ * phone right away, the fresh ones when they arrive (saved for the next time).
+ */
+function useSplashIdentity(slug: string, establishment: PublicPage['establishment'] | undefined) {
+  useEffect(() => {
+    splashStore.showEstablishment(rememberedEstablishment(slug))
+  }, [slug])
+
+  const name = establishment?.name
+  const logoUrl = establishment?.logoUrl ?? null
+  const realSlug = establishment?.slug
+  useEffect(() => {
+    if (!realSlug || !name) return
+    const fresh = { slug: realSlug, name, logoUrl }
+    rememberEstablishment(fresh)
+    splashStore.showEstablishment(fresh)
+  }, [realSlug, name, logoUrl])
 }
 
 /** Cloudinary cuts the logo to a square PNG through the address itself. null if not on Cloudinary. */

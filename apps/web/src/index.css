@@ -51,6 +51,16 @@
   /* Summary chart (validated against both backgrounds) */
   --color-chart-services: var(--k-chart-services);
   --color-chart-plans: var(--k-chart-plans);
+
+  /* Opening screen: the same in both themes, like the phone's splash (manifest background_color) */
+  --color-splash: #18181b;
+  --color-on-splash: #ffffff;
+  --animate-splash-in: splash-in 200ms ease-out;
+  @keyframes splash-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 :root {
@@ -137,6 +147,12 @@ html,
 body {
   background-color: var(--k-page);
   color: var(--k-ink);
+}
+
+/* Installed app opening: dark like the phone's splash until the opening screen leaves (index.html) */
+html.splash-boot,
+html.splash-boot body {
+  background-color: var(--color-splash);
 }
 
 /* Always keep room for the scrollbar: long pages (Resumo, Início) don't shift

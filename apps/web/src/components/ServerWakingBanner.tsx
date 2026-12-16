@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { slowRequestStore } from '../lib/api'
+import { useSplashState } from '../lib/splash'
 
 /**
  * "Ligando o servidor..." while a request takes long. The free server sleeps
@@ -7,7 +8,9 @@ import { slowRequestStore } from '../lib/api'
  */
 export function ServerWakingBanner() {
   const slow = useSyncExternalStore(slowRequestStore.subscribe, slowRequestStore.isSlow)
+  const splash = useSplashState()
   if (!slow || !navigator.onLine) return null // offline: the offline bar explains it
+  if (splash.active) return null // the opening screen says "Preparando tudo..." instead
 
   return (
     <div
