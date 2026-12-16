@@ -30,7 +30,7 @@ function ThemeOptions({ onChosen }: { onChosen?: () => void }) {
             </span>
             <span className="flex-1">
               {label}
-              {value === 'system' && <span className="block text-sm font-normal text-ink-faint">Segue o celular</span>}
+              {value === 'system' && <span className="block text-sm font-normal text-ink-faint">Segue o tema do dispositivo</span>}
             </span>
             {selected && <Check className="size-5 text-ink" aria-hidden />}
           </button>
