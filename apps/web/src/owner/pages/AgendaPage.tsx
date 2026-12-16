@@ -247,22 +247,18 @@ function DayList({ appointments, timezone, kind, showProfessional }: DayListProp
         <ListSection title="Agendados" count={upcoming.length}>
           {upcoming.map((a) => item(a, a === first ? firstHighlight : undefined))}
         </ListSection>
-        {/* Always starts closed: what matters on the schedule is what's still coming */}
-        {attended.length > 0 && (
-          <Collapsible title={`Atendidos (${attended.length}) · ${formatPrice(totalOf(attended).cents)}`}>
-            {attended.map((a) => item(a))}
-          </Collapsible>
-        )}
+        {/* Always shown (even "(0)"); starts closed: what matters on the schedule is what's still coming */}
+        <Collapsible title={`Atendidos (${attended.length}) · ${formatPrice(totalOf(attended).cents)}`}>
+          {attended.map((a) => item(a))}
+        </Collapsible>
         {noShows.length > 0 && (
           <ListSection title="Faltas" count={noShows.length}>
             {noShows.map((a) => item(a))}
           </ListSection>
         )}
-        {cancelled.length > 0 && (
-          <Collapsible title={`Cancelados (${cancelled.length})`} muted>
-            {cancelled.map((a) => item(a))}
-          </Collapsible>
-        )}
+        <Collapsible title={`Cancelados (${cancelled.length})`} muted>
+          {cancelled.map((a) => item(a))}
+        </Collapsible>
       </div>
     </>
   )
@@ -282,6 +278,10 @@ function ListSection({ title, count, children }: { title: string; count: number;
 
 /** Closed section; the title opens it, with an arrow that turns. */
 function Collapsible({ title, muted, children }: { title: string; muted?: boolean; children: ReactNode }) {
+  // Empty: just the title, faded, without the arrow (nothing to open)
+  if (Children.count(children) === 0) {
+    return <h2 className="text-sm font-semibold text-ink-subtle">{title}</h2>
+  }
   return (
     <details className="group">
       <summary
