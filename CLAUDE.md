@@ -44,7 +44,7 @@ kortaki/
   - CLIENTE -> área de agendamento
   - DONO -> painel do estabelecimento
 - O dono cria a conta pelo botão "Cadastre seu negócio".
-- O cliente chega pelo link que o dono compartilha.
+- O cliente chega pelo link que o dono compartilha ou pela aba "Buscar".
 
 ## Regras de negócio
 
@@ -57,7 +57,7 @@ kortaki/
 
 ## Primeira versão (o que entra agora)
 
-### Cliente (menu fixo embaixo: Início, Agendamentos, Perfil)
+### Cliente (menu fixo embaixo: Início, Buscar, Agendamentos, Perfil; "Buscar" veio depois, ver "Busca")
 - Início: página do estabelecimento (capa, nome, endereço, horário, lista de serviços)
 - Fluxo de agendar: serviço -> profissional (ou "qualquer um") -> data e horário -> confirmar
 - Agendamentos: próximos (com cancelar) e histórico
@@ -158,8 +158,15 @@ kortaki/
   - 5 serviços feitos pelos 3 profissionais, 2 planos (cliente demo com o "Plano Corte e Barba").
     Endereço e telefones fictícios: na página, ligar, WhatsApp e mapa só mostram
     "Contato e endereço fictícios (demonstração)". Logo e capa em web/public/demo/.
-  - O seed só apaga e recria a demo (/barbearia-demo e contas @kortaki.demo) e não cria nada no
-    Stripe. Workflow "Recriar demo" roda a cada 1 hora (e na mão).
+  - O seed só apaga e recria a demo (/barbearia-demo, os fictícios da busca e as contas @kortaki.demo) e
+    não cria nada no Stripe. Workflow "Recriar demo" roda a cada 1 hora (e na mão).
+  - 11 estabelecimentos fictícios em bairros de Curitiba (api/src/demo/seed-fictional.ts), para a busca ter o
+    que mostrar: is_demo, tipos, preços e notas variados (um sem avaliações, um com 5,0 e só 2), posição fixa,
+    endereço e telefone fictícios. Donos @kortaki.demo com senha aleatória (ninguém entra). Link já usado por
+    um estabelecimento de verdade: o fictício é pulado. Avaliações dos clientes demo com conta.
+  - Ninguém agenda nem assina num fictício (nem conta de verdade): "Estabelecimento de demonstração: agende na
+    Barbearia Demonstrativa". A página mostra esse aviso com link para a demo, sem "Agendar horário"; a API
+    manda fictional: true (e demo: true, para os contatos fictícios).
   - "Restaurar demonstração" (Perfil do cliente demo e Ajustes do dono demo): POST /demo/restore,
     só contas demo, uma vez por minuto no total; devolve um login novo.
   - Contas demo só agendam, favoritam, avaliam e assinam na demo; em outro estabelecimento:
@@ -230,11 +237,35 @@ kortaki/
   - Preencher os antigos: workflow "Preencher coordenadas" (manual, npm run geocode:backfill).
   - is_demo marca os estabelecimentos fictícios (só o seed cria).
 
+- Busca (/buscar; plano e detalhes de cada etapa em docs/plano-busca.md):
+  - Aberta para todos, sem login. Cliente logado vê com o menu de baixo; visitante e dono, sem menu (visitante
+    com "Entrar", que volta para a busca). "buscar" é link reservado.
+  - API: POST /public/search (lista, 20 por página) e POST /public/search/pins (mapa, até 300, só quem tem
+    posição). POST para a posição ir no corpo do pedido, nunca na URL nem nos logs. Código em
+    api/src/lib/search.ts.
+  - Filtros: texto (nome do estabelecimento ou de um serviço, sem ligar para acentos), tipo, distância (1, 3,
+    5, 10 km ou qualquer), faixa de preço e ordem (mais perto, menor preço, melhor avaliação). Preço = o do
+    serviço buscado; sem texto, o do serviço ativo mais barato ("a partir de").
+  - Fora: estabelecimento sem serviço ativo (ativo, não excluído e feito por um profissional ativo). Sem
+    posição: aparece sem distância, sai com filtro de distância e não aparece no Mapa.
+  - Localização, nesta ordem: posição do celular; bairro ou CEP digitado (a API transforma em coordenadas);
+    CEP do endereço do Perfil (cliente logado). A resposta devolve a posição usada e as próximas páginas a
+    reaproveitam. Nunca guardada no banco, no aparelho nem no log. Ao abrir: celular se a permissão já foi
+    dada antes, senão o endereço do Perfil, senão nenhuma.
+  - Sem localização: "mais perto" indisponível, ordem por avaliação, aviso com "Informar localização". Bairro
+    não encontrado: mensagem clara (placeStatus) e a busca segue sem localização.
+  - "Melhor avaliação" ordena pela média bayesiana (3,5 × 10 + soma das notas) ÷ (10 + avaliações), para
+    poucas notas perfeitas não passarem na frente de muitas boas. O card mostra a média de verdade.
+  - Tela (web/src/search/): campo de busca, origem da localização com "Trocar", chips de filtro que quebram
+    linha (sem rolagem lateral) e abrem a gaveta de baixo, "Lista / Mapa". Card: logo, nome, tipo, distância,
+    nota, bairro, "a partir de" e etiqueta "Demonstração". Busca, localização e Lista/Mapa ficam só na memória
+    enquanto o app está aberto; "Sair" limpa.
+  - Mapa: mesmos filtros; cada pino com etiqueta (nome cortado com "..." e a distância embaixo). Tocar no pino
+    ou na etiqueta abre a página. Etiquetas que não cabem: os mais perto primeiro, em cima do pino ou embaixo,
+    nunca cobrindo outro pino nem passando da borda; as outras aparecem com zoom (components/map/labels.ts).
+
 ## Depois (NÃO fazer agora)
 
 - Bot no WhatsApp com botões (ver horários, agendar, ver planos, cancelar)
 - Login por código no celular
 - Assistente com IA (conversa por áudio)
-- Lista de vários estabelecimentos com busca
-- Busca de estabelecimentos com mapa, pelos mais próximos do usuário, com filtros por
-  distância, preço e tipo (barbearia, cabeleireiro, manicure etc.)

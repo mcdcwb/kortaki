@@ -5,17 +5,17 @@
 1. [FEITA] Migração (tipo, latitude, longitude, geocoded_address, is_demo, unaccent), geocoding na API
    (BrasilAPI e depois Nominatim), componente de mapa (MapLibre + OpenFreeMap), Tipo e pino em Ajustes e no
    cadastro, workflow "Preencher coordenadas".
-2. Busca na API, com testes.
-3. Tela Buscar no modo Lista, com a aba no menu do cliente (Início, Buscar, Agendamentos, Perfil) e /buscar
+2. [FEITA] Busca na API, com testes.
+3. [FEITA] Tela Buscar no modo Lista, com a aba no menu do cliente (Início, Buscar, Agendamentos, Perfil) e /buscar
    público sem login.
-4. Modo Mapa.
-5. Uns 10 estabelecimentos fictícios em bairros de Curitiba no seed, com is_demo, agendamento bloqueado com o
+4. [FEITA] Modo Mapa.
+5. [FEITA] Uns 10 estabelecimentos fictícios em bairros de Curitiba no seed, com is_demo, agendamento bloqueado com o
    aviso "Estabelecimento de demonstração: agende na Barbearia Demonstrativa".
    Também na etapa 5: na ordem "Melhor avaliação", quem tem poucas avaliações não pode ficar na frente de
    quem tem muitas só por ter nota perfeita (ex.: 5,0 com 2 avaliações na frente de 4,3 com 279). Ordenar por
-   uma média que dá menos peso a quem tem poucas avaliações (média bayesiana: puxa a nota para a média geral
-   até juntar avaliações suficientes). A nota mostrada no card continua sendo a média de verdade.
-6. CLAUDE.md e README.
+   uma média que dá menos peso a quem tem poucas avaliações (média bayesiana: puxa a nota para 3,5 até juntar
+   avaliações suficientes). A nota mostrada no card continua sendo a média de verdade.
+6. [FEITA] CLAUDE.md e README.
 
 ## Etapa 2, como foi aprovada
 

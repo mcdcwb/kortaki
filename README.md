@@ -1,6 +1,7 @@
 # Kortakí
 
-App de agendamento para barbearias, salões de beleza e manicures/pedicures.
+App de agendamento para barbearias, cabeleireiros, salões de beleza e manicures/pedicures, com busca
+de estabelecimentos por lista e por mapa.
 
 ## Estrutura
 
@@ -46,7 +47,7 @@ npm run dev:web
 | `npm run db:down`    | Para o PostgreSQL (os dados são mantidos)  |
 | `npm run db:migrate` | Aplica/cria migrations do Prisma           |
 | `npm run db:studio`  | Abre o Prisma Studio para ver os dados     |
-| `npm run db:seed`    | Cria (ou recria) a barbearia de demonstração |
+| `npm run db:seed`    | Cria (ou recria) a barbearia de demonstração e os estabelecimentos fictícios da busca |
 | `npm run geocode:backfill` | Preenche a posição no mapa de quem ainda não tem (em produção: workflow "Preencher coordenadas") |
 | `npm test`           | Roda os testes da API (usa o banco `kortaki_test`, separado) e do front |
 | `npm run test:web`   | Roda só os testes do front (não precisa do banco) |
@@ -59,7 +60,13 @@ avaliações e 2 planos (o cliente demo assina o "Plano Corte e Barba").
 Endereço e telefones são fictícios: na página da demo, ligar, WhatsApp e mapa só avisam isso.
 Logo e capa são arquivos do próprio front (`apps/web/public/demo/`).
 As assinaturas da demo não existem no Stripe (o seed não cria nada lá): cancelar uma delas só muda o banco.
-Rodar de novo apaga e recria só a demo (`/barbearia-demo` e as contas `@kortaki.demo`).
+Rodar de novo apaga e recria só a demo (`/barbearia-demo`, os fictícios e as contas `@kortaki.demo`).
+
+O seed também cria **11 estabelecimentos fictícios** em bairros de Curitiba (barbearias, cabeleireiro,
+salões e esmalterias, com preços e notas variados), para a busca ter o que mostrar na lista e no mapa.
+Eles aparecem com a etiqueta "Demonstração" e ninguém agenda neles: a página avisa "Estabelecimento de
+demonstração: agende na Barbearia Demonstrativa" e leva para a demo. Se um estabelecimento de verdade já
+usa o link de um deles, o fictício não é criado.
 O workflow **Recriar demo** (GitHub Actions) roda a cada 1 hora, e também dá para rodar na mão.
 Nas contas demo, o botão **Restaurar demonstração** (Perfil do cliente e Ajustes do dono) faz o mesmo,
 no máximo uma vez por minuto.
@@ -126,6 +133,23 @@ assinatura (Billing → Subscriptions), troque o cartão dela pelo `0341` e cobr
 falha, o Stripe avisa a API e o plano fica "Pagamento pendente" (não cobre novos agendamentos).
 Em **Meus planos**, o botão **Pagar agora** abre a fatura do Stripe: pague com o `4242` e o
 plano volta a valer.
+
+## Busca
+
+A aba **Buscar** (`/buscar`) é aberta para todos, sem login. Mostra os estabelecimentos em **lista** ou
+no **mapa**, com busca por nome do lugar ou do serviço (sem ligar para acentos) e filtros de tipo,
+distância, faixa de preço e ordem (mais perto, menor preço, melhor avaliação).
+
+- **Localização:** a posição do celular; se a pessoa não permitir, um bairro ou CEP digitado; para quem
+  está logado, também o CEP do endereço do Perfil. Sem localização, a lista vai por avaliação.
+- **Privacidade:** a busca é um `POST` (`/public/search` e `/public/search/pins`), para a posição ir no
+  corpo do pedido e nunca no endereço, que costuma aparecer em logs. A posição não é guardada no banco,
+  no aparelho nem nos logs.
+- **Melhor avaliação:** ordena por uma média com peso (bayesiana), para um 5,0 com 2 avaliações não
+  passar na frente de um 4,3 com centenas. O card mostra a média de verdade.
+- **Mapa:** cada pino tem uma etiqueta com o nome e a distância; tocar abre a página do estabelecimento.
+  Quando as etiquetas não cabem (mapa afastado), ficam as dos mais perto e as outras aparecem ao aproximar.
+- O plano e os detalhes de cada etapa estão em [docs/plano-busca.md](docs/plano-busca.md).
 
 ## Mapa e posição dos estabelecimentos
 
