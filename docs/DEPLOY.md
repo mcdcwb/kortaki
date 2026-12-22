@@ -150,17 +150,34 @@ Quem manda é a Action [`reminders.yml`](../.github/workflows/reminders.yml): a 
    npx -w apps/api web-push generate-vapid-keys
    ```
    Aparecem duas chaves, `Public Key` e `Private Key`.
+   E uma senha para a Action (pelo menos 20 caracteres):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+   Guarde os três valores num arquivo **fora** da pasta do projeto (nunca no git) e apague depois.
 2. **No Render**, abra o serviço `kortaki-api` → **Environment** e adicione:
    - `VAPID_PUBLIC_KEY` = a Public Key
    - `VAPID_PRIVATE_KEY` = a Private Key
-   - `CRON_SECRET`: se ainda não existir, crie com um valor aleatório
-     (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`).
-     Se o Blueprint já criou, copie o valor.
+   - `CRON_SECRET` = a senha. O Blueprint (`render.yaml`) **já cria um `CRON_SECRET` sozinho**: se ele
+     existir, troque o valor pela senha nova (ou copie o valor que está lá). O que importa é ser o
+     mesmo do GitHub.
+   - `VAPID_SUBJECT` (opcional): contato enviado com cada notificação, `mailto:seu@email` ou um site
+     `https://...`. Sem ela, vai o endereço do repositório.
+
+   Salve (**Save Changes**): o Render publica a API de novo com as variáveis novas.
 3. **No GitHub**, em **Settings → Secrets and variables → Actions**, crie:
    - `API_URL` = o endereço da API (ex.: `https://kortaki-api.onrender.com`, sem `/` no final)
    - `CRON_SECRET` = o mesmo valor do Render
-4. Rode a primeira vez na mão: **Actions → Lembretes → Run workflow**. Tem que ficar verde
-   e mostrar algo como `{"reminders":0,"notifications":0,"removedDevices":0}`.
+4. **Na Vercel não precisa de nada**: o app pega a chave pública pela própria API (`GET /push/public-key`).
+5. Quando o Render terminar de publicar, rode a primeira vez na mão: **Actions → Lembretes → Run
+   workflow**. Tem que ficar verde e mostrar algo como
+   `{"reminders":0,"notifications":0,"removedDevices":0}`.
+   - `401 Senha inválida`: o `CRON_SECRET` do GitHub não é igual ao do Render.
+   - `503 Lembretes desligados`: o Render ainda não tem o `CRON_SECRET` (ou não terminou de publicar).
+6. No app, entre como cliente → **Perfil → Lembretes**: a mensagem "Os lembretes estão indisponíveis no
+   momento" some e dá para ativar (no iPhone, só com o app instalado na tela inicial). Ative, aceite as
+   notificações e marque um horário para daqui a pouco mais de 2 horas: o lembrete chega quando faltarem
+   2 horas (a Action roda a cada 15 minutos, então pode atrasar um pouco).
 
 > **Não troque as chaves VAPID depois de publicar**: os aparelhos já cadastrados param
 > de receber, e cada cliente precisa desligar e ligar os lembretes de novo no Perfil.
@@ -238,11 +255,12 @@ Abra o endereço da Vercel e teste:
 | Render | `CLOUDINARY_URL` | `cloudinary://...` |
 | Render | `WEB_URL` | endereço da Vercel (mais de um: separe com vírgula) |
 | Render | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | chaves das notificações (passo 7) |
-| Render | `CRON_SECRET` | senha da Action dos lembretes |
+| Render | `VAPID_SUBJECT` | opcional: `mailto:...` ou `https://...` enviado com as notificações |
+| Render | `CRON_SECRET` | senha da Action dos lembretes (o `render.yaml` cria uma; tem que ser igual à do GitHub) |
 | Render | `STRIPE_SECRET_KEY` | `sk_test_...` do Stripe (passo 8) |
 | Render | `STRIPE_WEBHOOK_SECRET` | `whsec_...` do webhook criado no Stripe (passo 8) |
 | Render | `NOMINATIM_CONTACT` | opcional: email ou site de contato enviado ao Nominatim |
-| Vercel | `VITE_API_URL` | endereço do Render |
+| Vercel | `VITE_API_URL` | endereço do Render (a chave pública dos lembretes vem da API, nada de VAPID aqui) |
 | GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |
 | GitHub (secret) | `API_URL` | endereço do Render |
 | GitHub (secret) | `CRON_SECRET` | o mesmo do Render |
