@@ -1,0 +1,36 @@
+# Plano aprovado da busca de estabelecimentos
+
+6 etapas, uma por vez. Marque cada etapa como [FEITA] quando estiver em produção.
+
+1. [FEITA] Migração (tipo, latitude, longitude, geocoded_address, is_demo, unaccent), geocoding na API
+   (BrasilAPI e depois Nominatim), componente de mapa (MapLibre + OpenFreeMap), Tipo e pino em Ajustes e no
+   cadastro, workflow "Preencher coordenadas".
+2. Busca na API, com testes.
+3. Tela Buscar no modo Lista, com a aba no menu do cliente (Início, Buscar, Agendamentos, Perfil) e /buscar
+   público sem login.
+4. Modo Mapa.
+5. Uns 10 estabelecimentos fictícios em bairros de Curitiba no seed, com is_demo, agendamento bloqueado com o
+   aviso "Estabelecimento de demonstração: agende na Barbearia Demonstrativa".
+6. CLAUDE.md e README.
+
+## Etapa 2, como foi aprovada
+
+- Rota POST /public/search (POST para a localização ir no corpo do pedido, nunca na URL nem nos logs).
+- Recebe: texto (nome do estabelecimento ou de um serviço, sem ligar para acentos), tipo, distância máxima
+  (1, 3, 5, 10 km ou qualquer), faixa de preço, ordem (mais perto, menor preço, melhor avaliação) e página
+  (20 por página).
+- Localização, nesta ordem: posição do celular; CEP do endereço do Perfil (a API lê no banco quando o cliente
+  está logado); bairro ou CEP digitado (a API transforma em coordenadas, BrasilAPI e depois Nominatim). A
+  resposta devolve a posição usada, para a tela reaproveitar nas próximas páginas. Nunca guardar no banco nem
+  escrever no log.
+- Sem localização: "mais perto" fica indisponível e a ordem padrão é por avaliação.
+- Preço: o do serviço buscado; sem busca, o do serviço mais barato e ativo.
+- Fora da busca: estabelecimento sem serviço ativo, serviços/itens desativados ou excluídos. Sem coordenadas:
+  aparece sem distância e sai quando há filtro de distância.
+- Cada resultado: nome, slug, logo, tipo, bairro, cidade, nota, número de avaliações, "a partir de",
+  distância, coordenadas e isDemo. Nunca CPF/CNPJ, telefone ou dados do dono.
+- Versão leve da mesma busca para o modo Mapa, devolvendo só os pinos (até 300).
+- Distância calculada no banco (Haversine), sem extensão nova.
+- Testes: filtros de tipo, distância e preço; busca por nome e por serviço sem acento; as 3 ordens; sem
+  coordenadas; localização pelo CEP do Perfil e por bairro digitado (com geocoding simulado); paginação;
+  versão de pinos; nenhum dado privado; parâmetros inválidos dão 400; a localização não aparece em log.
