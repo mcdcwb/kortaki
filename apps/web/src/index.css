@@ -226,6 +226,42 @@ body:has([data-bottom-nav]) {
 .k-map-pin--selected {
   background: var(--k-plan);
 }
+/* Label over a pin: the name (cut with "..." when long) and, under it, the distance */
+.k-map-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 150px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--k-card);
+  border: 1px solid var(--k-line);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* No room above: under the pin's tip */
+.k-map-label--below {
+  bottom: auto;
+  top: calc(100% + 4px);
+}
+.k-map-label-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--k-ink);
+}
+.k-map-label-sub {
+  font-size: 11px;
+  color: var(--k-ink-muted);
+}
 /* The person's own position: a dot with a soft ring */
 .k-map-me {
   display: block;

@@ -6,6 +6,7 @@ import {
   locationLabel,
   mapSummary,
   placeLine,
+  pinPoints,
   pinsBody,
   placeProblemMessage,
   searchBody,
@@ -99,5 +100,26 @@ describe('modo Mapa', () => {
     expect(mapSummary(5, 5, 6)).toBe('5 estabelecimentos no mapa (1 sem posição no mapa aparece só na lista)')
     expect(mapSummary(300, 310, 310)).toBe('300 estabelecimentos no mapa (mostrando os 300 primeiros de 310)')
     expect(mapSummary(0, 0, null)).toBe('0 estabelecimentos no mapa')
+  })
+})
+
+describe('pinos com etiqueta', () => {
+  const pin = (slug: string, distanceKm: number | null) => ({
+    slug,
+    name: `Lugar ${slug}`,
+    type: null,
+    latitude: -25.4,
+    longitude: -49.2,
+    distanceKm,
+    isDemo: true,
+  })
+
+  it('os mais perto primeiro (são as etiquetas que ficam quando não cabem todas), sem posição no fim', () => {
+    expect(pinPoints([pin('c', 5.2), pin('x', null), pin('a', 0.3), pin('b', 2)]).map((p) => p.id)).toEqual(['a', 'b', 'c', 'x'])
+  })
+
+  it('etiqueta: nome e, embaixo, a distância; sem localização, só o nome', () => {
+    expect(pinPoints([pin('a', 0.3)])[0]).toMatchObject({ label: 'Lugar a', sublabel: '300 m' })
+    expect(pinPoints([pin('a', null)])[0]!.sublabel).toBeUndefined()
   })
 })

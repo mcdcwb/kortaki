@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { Prisma } from '../generated/prisma/client.js'
 import { geocoding, type Coordinates } from './geocoding.js'
 import { prisma } from './prisma.js'
+import { ESTABLISHMENT_TYPES } from './validation.js'
 
 // Search for establishments (POST /public/search and /public/search/pins).
 // The client's position comes in the request body (never in the URL, which ends up in logs),
@@ -32,7 +33,7 @@ const priceSchema = z
 const filtersShape = {
   /** Name of the establishment or of a service (accents don't matter) */
   q: z.string({ message: 'Busca inválida' }).trim().max(80, 'Use no máximo 80 caracteres').optional(),
-  type: z.enum(['BARBERSHOP', 'BEAUTY_SALON', 'NAIL_SALON'], { message: 'Tipo inválido' }).optional(),
+  type: z.enum(ESTABLISHMENT_TYPES, { message: 'Tipo inválido' }).optional(),
   /** null or missing = any distance */
   maxKm: z
     .number({ message: 'Distância inválida' })
@@ -230,7 +231,7 @@ async function countAll(filters: SearchFilters, location: Coordinates | null) {
   return rows[0]?.total ?? 0
 }
 
-/** The same search for the Map: only what a pin needs, up to 300, only those with coordinates. */
+/** The same search for the Map: only what a pin (and its label) needs, up to 300, only those with coordinates. */
 export async function searchPins(filters: SearchFilters, location: Coordinates | null) {
   const rows = await prisma.$queryRaw<Row[]>(searchQuery(filters, location, MAX_PINS, 0, true))
   return {
@@ -241,6 +242,8 @@ export async function searchPins(filters: SearchFilters, location: Coordinates |
       type: row.type,
       latitude: row.latitude!,
       longitude: row.longitude!,
+      /** For the label over the pin ("300 m"); null without a location */
+      distanceKm: roundKm(row.distance_km),
       isDemo: row.is_demo,
     })),
   }

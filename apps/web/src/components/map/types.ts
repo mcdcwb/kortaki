@@ -5,13 +5,24 @@
 export type LatLng = { latitude: number; longitude: number }
 
 /** A place shown as a pin (e.g. a business in the search). */
-export type MapPoint = LatLng & { id: string; label: string }
+export type MapPoint = LatLng & {
+  id: string
+  /** The place's name: read by screen readers and, with showLabels, written over the pin */
+  label: string
+  /** Second line of the label, under the name (e.g. "300 m") */
+  sublabel?: string
+}
 
 export type MapViewProps = {
   /** Read by screen readers (e.g. "Mapa dos estabelecimentos") */
   label: string
-  /** Pins. Tapping one calls onPointClick */
+  /**
+   * Pins. Tapping one (or its label) calls onPointClick. The order is the priority: when labels
+   * would cover each other, the first ones stay and the others wait for more zoom.
+   */
   points?: MapPoint[]
+  /** Writes each point's name (and sublabel) over its pin. Long names end in "..." */
+  showLabels?: boolean
   /** The pin shown bigger (e.g. the one whose card is open) */
   selectedId?: string | null
   onPointClick?: (id: string) => void

@@ -218,7 +218,7 @@ describe('dados de demonstração', { timeout: 60_000 }, () => {
         expect(e.professionals.length).toBeGreaterThan(0)
         expect(e.businessHours.length).toBe(6)
       }
-      expect(new Set(fictional.map((e) => e.type))).toEqual(new Set(['BARBERSHOP', 'BEAUTY_SALON', 'NAIL_SALON']))
+      expect(new Set(fictional.map((e) => e.type))).toEqual(new Set(['BARBERSHOP', 'HAIRDRESSER', 'BEAUTY_SALON', 'NAIL_SALON']))
       expect(new Set(fictional.map((e) => e.neighborhood)).size).toBe(fictional.length)
 
       // Na busca: todos (e a demo), com "Demonstração"

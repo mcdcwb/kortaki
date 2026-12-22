@@ -30,6 +30,7 @@ enum PhoneType {
 // vazio só nos antigos que a migração não conseguiu adivinhar pelo nome
 enum EstablishmentType {
   BARBERSHOP // Barbearia
+  HAIRDRESSER // Cabeleireiro(a): corta cabelo, mas não faz barba
   BEAUTY_SALON // Salão de beleza
   NAIL_SALON // Manicure/Pedicure
 }

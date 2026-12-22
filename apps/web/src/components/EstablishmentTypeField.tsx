@@ -7,7 +7,7 @@ type Props = {
   error?: string
 }
 
-/** "Tipo do negócio": Barbearia, Salão de beleza or Manicure/Pedicure (sign-up and Ajustes). */
+/** "Tipo do negócio": Barbearia, Cabeleireiro(a), Salão de beleza or Manicure/Pedicure (sign-up and Ajustes). */
 export function EstablishmentTypeField({ value, onChange, error }: Props) {
   return (
     <SelectField

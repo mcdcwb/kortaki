@@ -93,3 +93,17 @@
   endereço fictícios" (a API manda demo: true e fictional: true).
 - "Melhor avaliação" ordena pela média bayesiana: (3,5 × 10 + soma das notas) ÷ (10 + número de avaliações).
   Também desempata as outras ordens. O card mostra a média de verdade.
+
+### Ajustes depois da etapa 5
+
+- Tipo novo "Cabeleireiro(a)" (HAIRDRESSER, migração 20261224090000_hairdresser_type), para quem corta cabelo
+  mas não faz barba. Ordem: Barbearia, Cabeleireiro(a), Salão de beleza, Manicure/Pedicure. Vale no cadastro,
+  em Ajustes e no filtro. Fictício: "Cabeleireira Rebouças" (agora são 11).
+- Filtros: os chips quebram para a linha de baixo quando não cabem (com o "Limpar filtros" no fim), sem
+  rolagem lateral.
+- Mapa: cada pino tem uma etiqueta com o nome (cortado com "..." se for longo) e a distância embaixo; sem
+  localização, só o nome. Tocar no pino ou na etiqueta abre a página do estabelecimento (o card pequeno saiu).
+  A distância vem nos pinos (POST /public/search/pins devolve distanceKm).
+- Etiquetas que não cabem: os mais perto têm prioridade. Cada etiqueta tenta ficar em cima do pino e, se não
+  couber, embaixo; nunca cobre outro pino nem passa da borda do mapa. As que não cabem esperam mais zoom. Os
+  pinos sempre aparecem. Regra em web/src/components/map/labels.ts (testes em labels.test.ts).

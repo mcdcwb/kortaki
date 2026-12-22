@@ -59,6 +59,23 @@ describe('tipo do estabelecimento', () => {
     const bad = await save(token, { type: 'PADARIA' }).expect(400)
     expect(bad.body.fieldErrors).toEqual({ type: 'Escolha o tipo do negócio' })
   })
+
+  it('Cabeleireiro(a) vale no cadastro, em Ajustes e no filtro da busca', async () => {
+    const { token } = await createOwner('Cabelos da Lu', 'HAIRDRESSER')
+    expect((await api().get('/owner/establishment').set(bearer(token))).body.establishment.type).toBe('HAIRDRESSER')
+
+    const other = await createOwner('Outro Lugar', 'BEAUTY_SALON')
+    expect((await save(other.token, { type: 'HAIRDRESSER' }).expect(200)).body.establishment.type).toBe('HAIRDRESSER')
+    await save(other.token, { type: 'BEAUTY_SALON' }).expect(200)
+
+    // Na busca (precisa de um serviço feito por alguém)
+    const service = (
+      await api().post('/owner/services').set(bearer(token)).send({ name: 'Corte', priceCents: 5000, durationMinutes: 30 }).expect(201)
+    ).body.service.id
+    await api().post('/owner/professionals').set(bearer(token)).send({ name: 'Lu', serviceIds: [service] }).expect(201)
+    const res = await api().post('/public/search').send({ type: 'HAIRDRESSER' }).expect(200)
+    expect(res.body.results.map((r: { name: string }) => r.name)).toEqual(['Cabelos da Lu'])
+  })
 })
 
 describe('posição no mapa', () => {

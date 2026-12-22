@@ -24,6 +24,12 @@ const SERVICES: Record<EstablishmentType, ServiceSeed[]> = {
     { name: 'Barba', priceCents: 3000, durationMinutes: 20, description: 'Toalha quente e navalha.' },
     { name: 'Sobrancelha', priceCents: 1500, durationMinutes: 10, description: 'Alinhamento na navalha.' },
   ],
+  HAIRDRESSER: [
+    { name: 'Corte feminino', priceCents: 6000, durationMinutes: 45, description: 'Com lavagem e finalização.' },
+    { name: 'Corte masculino', priceCents: 3500, durationMinutes: 30, description: 'Na tesoura ou na máquina.' },
+    { name: 'Corte infantil', priceCents: 3000, durationMinutes: 30, description: 'Para crianças de até 12 anos.' },
+    { name: 'Escova', priceCents: 4500, durationMinutes: 40, description: 'Lisa ou modelada.' },
+  ],
   BEAUTY_SALON: [
     { name: 'Corte feminino', priceCents: 8000, durationMinutes: 60, description: 'Com lavagem e finalização.' },
     { name: 'Escova', priceCents: 5500, durationMinutes: 45, description: 'Lisa ou modelada.' },
@@ -76,6 +82,8 @@ export const FICTIONAL_ESTABLISHMENTS: FictionalSeed[] = [
     latitude: -25.503, longitude: -49.242, price: 0.75, professionals: ['Simone'], ratings: [0, 0, 0, 0, 0] },
   { slug: 'esmalteria-alto-da-xv', name: 'Esmalteria Alto da XV', type: 'NAIL_SALON', neighborhood: 'Alto da XV',
     latitude: -25.43, longitude: -49.255, price: 1.1, professionals: ['Bianca'], ratings: [2, 0, 0, 0, 0] },
+  { slug: 'cabeleireira-reboucas', name: 'Cabeleireira Rebouças', type: 'HAIRDRESSER', neighborhood: 'Rebouças',
+    latitude: -25.443, longitude: -49.269, price: 1, professionals: ['Vanessa', 'Tiago'], ratings: [14, 7, 2, 0, 0] },
   { slug: 'barbearia-cristo-rei', name: 'Barbearia Cristo Rei', type: 'BARBERSHOP', neighborhood: 'Cristo Rei',
     latitude: -25.438, longitude: -49.249, price: 1, professionals: ['Fábio', 'Rogério'], ratings: [20, 14, 3, 1, 0] },
 ]

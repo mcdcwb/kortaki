@@ -137,8 +137,8 @@ export function SearchPage() {
         </div>
       )}
 
-      {/* ─── Filters: one row that scrolls sideways ─── */}
-      <div role="group" aria-label="Filtros" className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+      {/* ─── Filters: chips that wrap to the next line (never scroll sideways) ─── */}
+      <div role="group" aria-label="Filtros" className="mt-3 flex flex-wrap gap-2">
         <Chip active={filters.type !== null} onClick={() => setSheet('type')}>
           {filters.type ? ESTABLISHMENT_TYPE_LABEL[filters.type] : 'Tipo'}
         </Chip>
@@ -155,7 +155,7 @@ export function SearchPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="h-9 shrink-0 rounded-full px-3 text-sm font-medium text-ink-muted hover:bg-soft"
+            className="h-9 rounded-full px-3 text-sm font-medium text-ink-muted hover:bg-soft"
           >
             Limpar filtros
           </button>
@@ -188,7 +188,6 @@ export function SearchPage() {
               filters={filters}
               location={location}
               resolved={first?.location ?? null}
-              listResults={results}
               listTotal={first?.total ?? null}
               ready={Boolean(first)}
               token={isClient ? token : null}
@@ -326,7 +325,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      className={`flex h-9 shrink-0 items-center gap-1 rounded-full pr-3 pl-4 text-sm font-medium ring-1 transition ${
+      className={`flex h-9 max-w-full items-center gap-1 rounded-full pr-3 pl-4 text-sm font-medium ring-1 transition ${
         active ? 'bg-accent text-on-accent ring-accent' : 'bg-card text-ink-soft ring-line hover:bg-soft'
       }`}
     >

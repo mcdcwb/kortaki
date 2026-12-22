@@ -78,4 +78,4 @@ export const contactsField = z
   .optional()
 
 /** Barbearia, Salão de beleza, Manicure/Pedicure (same values as the database). */
-export const ESTABLISHMENT_TYPES = ['BARBERSHOP', 'BEAUTY_SALON', 'NAIL_SALON'] as const
+export const ESTABLISHMENT_TYPES = ['BARBERSHOP', 'HAIRDRESSER', 'BEAUTY_SALON', 'NAIL_SALON'] as const

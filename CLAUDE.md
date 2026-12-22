@@ -215,7 +215,7 @@ kortaki/
   - Profissional com agendamento marcado à frente: recusa. Plano com assinante em dia: recusa (desativar).
 
 - Tipo e posição no mapa do estabelecimento (começo da aba "Buscar"):
-  - Tipo: Barbearia, Salão de beleza ou Manicure/Pedicure. Obrigatório no cadastro e escolhido em Ajustes.
+  - Tipo: Barbearia, Cabeleireiro(a) (corta cabelo, mas não faz barba), Salão de beleza ou Manicure/Pedicure. Obrigatório no cadastro e escolhido em Ajustes.
     Os antigos sem tipo (a migração só preencheu quando o nome deixava claro) veem um aviso em Ajustes.
   - Latitude e longitude calculadas na API (lib/geocoding.ts) quando o dono salva e o endereço mudou
     (geocoded_address guarda o endereço usado). Nominatim com no máximo 1 pedido por segundo e o app

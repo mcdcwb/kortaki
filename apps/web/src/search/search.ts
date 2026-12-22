@@ -103,6 +103,8 @@ export type SearchPin = {
   type: EstablishmentType | null
   latitude: number
   longitude: number
+  /** null without a location */
+  distanceKm: number | null
   isDemo: boolean
 }
 
@@ -112,6 +114,22 @@ export type PinsResponse = { pins: SearchPin[]; total: number; location: SearchL
 export function pinsBody(filters: SearchFilters, location: LocationChoice, resolved?: Coordinates | null) {
   const { page: _page, ...body } = searchBody(filters, location, 1, resolved)
   return body
+}
+
+/**
+ * The map's points, the nearest first: when labels would cover each other, the nearest ones stay.
+ * The label is the name and, under it, the distance (only the name without a location).
+ */
+export function pinPoints(pins: SearchPin[]) {
+  return [...pins]
+    .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
+    .map((p) => ({
+      id: p.slug,
+      label: p.name,
+      sublabel: p.distanceKm !== null ? formatDistance(p.distanceKm) : undefined,
+      latitude: p.latitude,
+      longitude: p.longitude,
+    }))
 }
 
 /** "12 no mapa" plus, when some have no position, how many are only in the list. */

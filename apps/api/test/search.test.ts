@@ -400,6 +400,7 @@ describe('busca: pinos do mapa', () => {
       type: 'BARBERSHOP',
       latitude: CENTRO.latitude,
       longitude: CENTRO.longitude,
+      distanceKm: 0,
       isDemo: true,
     })
     expect(res.body.location).toEqual({ ...CENTRO, source: 'device' })
