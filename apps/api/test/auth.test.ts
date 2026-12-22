@@ -60,6 +60,12 @@ describe('cadastro de negócio', () => {
     expect(await slugOf(reserved.token)).toBe('painel-2')
   })
 
+  it('"buscar" é reservado (é a tela de busca do app)', async () => {
+    const { token } = await createOwnerWith({ ...owner, email: 'buscar@teste.com', businessName: 'Buscar' })
+    const res = await api().get('/owner/establishment').set(bearer(token)).expect(200)
+    expect(res.body.establishment.slug).toBe('buscar-2')
+  })
+
   async function createOwnerWith(data: typeof owner) {
     const res = await api().post('/auth/register/business').send(data).expect(201)
     return { token: res.body.token as string }

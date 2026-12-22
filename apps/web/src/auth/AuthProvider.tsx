@@ -3,6 +3,7 @@ import { ApiError, apiRequest } from '../lib/api'
 import { queryClient } from '../lib/query-client'
 import { AuthContext, type AuthContextValue } from './auth-context'
 import type { AuthResponse, RegisterBusinessInput, RegisterClientInput, User } from './types'
+import { resetSearchState } from '../search/search-store'
 
 const TOKEN_KEY = 'kortaki.token'
 
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback((options?: { expired?: boolean }) => {
     queryClient.clear()
+    resetSearchState()
     saveToken(null)
     setToken(null)
     setUser(null)

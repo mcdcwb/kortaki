@@ -46,3 +46,16 @@
 - A resposta traz `sort` e `maxKm` que valeram de verdade (sem localização: `rating` e `null`).
 - "Serviço ativo" = ativo, não excluído e feito por pelo menos um profissional ativo (mesma regra da página
   do estabelecimento).
+
+### Etapa 3: como ficou (detalhes da implementação)
+
+- Tela em web/src/search/ (SearchPage, card, gavetas de localização e de filtros). Regras sem tela em
+  search.ts (testes em search.test.ts).
+- /buscar é público. Cliente logado vê com o menu de baixo (Início, Buscar, Agendamentos, Perfil); visitante e
+  dono veem sem menu, com "Entrar" para o visitante. "buscar" virou link reservado na API.
+- Localização ao abrir: celular, se a permissão já foi dada antes (sem perguntar); senão o endereço do Perfil;
+  senão nenhuma (lista por avaliação com aviso e botão "Informar localização").
+- Busca e localização ficam só na memória enquanto o app está aberto (abre um estabelecimento e volta: a mesma
+  busca). Nada salvo no aparelho; "Sair" limpa.
+- Card mostra o bairro (ou a cidade, sem bairro) ao lado do "a partir de".
+- "Lista / Mapa" já no lugar; Mapa desligado com "em breve" até a etapa 4.

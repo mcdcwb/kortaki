@@ -34,6 +34,7 @@ import { BookingPage } from './public/BookingPage'
 import { EstablishmentApp } from './public/EstablishmentApp'
 import { EstablishmentPage } from './public/EstablishmentPage'
 import { ReviewsPage } from './public/ReviewsPage'
+import { SearchPage } from './search/SearchPage'
 
 /** /painel/ajustes/planos[/novo|/:id] → /painel/servicos/planos[...] */
 function OldPlansRedirect() {
@@ -96,6 +97,9 @@ export default function App() {
               {/* Old addresses: plans used to live in Ajustes */}
               <Route path="ajustes/planos/*" element={<OldPlansRedirect />} />
             </Route>
+
+            {/* Search: open to everyone; a logged-in client sees it with the bottom menu */}
+            <Route path="/buscar" element={<ClientMenuIfLoggedIn activeTab="/buscar"><SearchPage /></ClientMenuIfLoggedIn>} />
 
             {/* Establishment's public page and booking (the app's own pages above win over a slug) */}
             {/* EstablishmentApp: installing the app here gives it the business's name and logo */}

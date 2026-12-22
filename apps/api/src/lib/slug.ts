@@ -12,6 +12,7 @@ const RESERVED_SLUGS = new Set([
   'agendar',
   'perfil',
   'inicio',
+  'buscar',
   'ajuda',
   'suporte',
   'termos',
