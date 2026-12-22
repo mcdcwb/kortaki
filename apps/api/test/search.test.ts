@@ -212,17 +212,47 @@ describe('busca: ordem', () => {
     expect(res.body.results[3].rating).toEqual({ average: null, count: 0 })
   })
 
-  it('poucas avaliações perfeitas não passam na frente de muitas boas (média com peso)', async () => {
-    // 4,4 com 30 avaliações x 5,0 com 2
-    await shop({ name: 'Muitas boas', ratings: [...Array(18).fill(5), ...Array(6).fill(4), ...Array(6).fill(3)] })
-    await shop({ name: 'Duas perfeitas', ratings: [5, 5] })
-    await shop({ name: 'Uma ruim', ratings: [1] })
+  it('melhor avaliação: da maior nota para a menor, só 5,0 com poucas avaliações cai algumas posições', async () => {
+    // Mesmas notas dos estabelecimentos da demo ([5, 4, 3, 2, 1 estrelas])
+    const grades = (counts: number[]) => counts.flatMap((count, i) => Array<number>(count).fill(5 - i))
+    await shop({ name: 'Batel', ratings: grades([30, 9, 2, 1, 0]) }) // 4,6 (42)
+    await shop({ name: 'Água Verde', ratings: grades([18, 10, 3, 0, 1]) }) // 4,4 (32)
+    await shop({ name: 'Juvevê', ratings: grades([12, 6, 1, 0, 0]) }) // 4,6 (19)
+    await shop({ name: 'Cabral', ratings: grades([8, 8, 4, 2, 1]) }) // 3,9 (23)
+    await shop({ name: 'Santa Felicidade', ratings: grades([25, 12, 4, 1, 0]) }) // 4,5 (42)
+    await shop({ name: 'Bigorrilho', ratings: grades([9, 4, 0, 0, 0]) }) // 4,7 (13)
+    await shop({ name: 'Portão', ratings: grades([5, 3, 1, 0, 0]) }) // 4,4 (9)
+    await shop({ name: 'Boqueirão' }) // sem avaliações
+    await shop({ name: 'Alto da XV', ratings: [5, 5] }) // 5,0 (2)
+    await shop({ name: 'Rebouças', ratings: grades([14, 7, 2, 0, 0]) }) // 4,5 (23)
+    await shop({ name: 'Cristo Rei', ratings: grades([20, 14, 3, 1, 0]) }) // 4,4 (38)
+    await shop({ name: 'Uma perfeita', ratings: [5] }) // 5,0 (1)
 
     const res = await search({ sort: 'rating' }).expect(200)
-    expect(names(res)).toEqual(['Muitas boas', 'Duas perfeitas', 'Uma ruim'])
-    // A nota mostrada continua sendo a média de verdade
-    expect(res.body.results[0].rating).toEqual({ average: 4.4, count: 30 })
-    expect(res.body.results[1].rating).toEqual({ average: 5, count: 2 })
+    const shown = res.body.results.map((r: { name: string; rating: { average: number | null; count: number } }) =>
+      [r.name, r.rating.average, r.rating.count])
+    expect(shown).toEqual([
+      ['Bigorrilho', 4.7, 13],
+      ['Batel', 4.6, 42],
+      ['Juvevê', 4.6, 19],
+      ['Santa Felicidade', 4.5, 42],
+      ['Rebouças', 4.5, 23],
+      ['Alto da XV', 5, 2], // conta como 4,5: cai algumas posições
+      ['Cristo Rei', 4.4, 38],
+      ['Água Verde', 4.4, 32],
+      ['Portão', 4.4, 9],
+      ['Uma perfeita', 5, 1], // conta como 4,3
+      ['Cabral', 3.9, 23],
+      ['Boqueirão', null, 0], // sem avaliação sempre no fim
+    ])
+  })
+
+  it('poucas avaliações ruins também puxam para perto de 4,0', async () => {
+    await shop({ name: 'Uma ruim', ratings: [1] }) // conta como 3,0
+    await shop({ name: 'Muitas médias', ratings: Array(20).fill(3) }) // 3,0 com mais avaliações
+    await shop({ name: 'Muitas regulares', ratings: [...Array(10).fill(4), ...Array(10).fill(2)] }) // 3,0 (20)
+    const res = await search({ sort: 'rating' }).expect(200)
+    expect(names(res)).toEqual(['Muitas médias', 'Muitas regulares', 'Uma ruim'])
   })
 
   it('sem localização: "mais perto" fica indisponível, a ordem é por avaliação e o filtro de distância não vale', async () => {

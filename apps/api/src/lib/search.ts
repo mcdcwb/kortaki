@@ -12,12 +12,14 @@ export const SEARCH_PAGE_SIZE = 20
 export const MAX_PINS = 300
 export const DISTANCE_OPTIONS = [1, 3, 5, 10] as const
 
-// "Melhor avaliação" sorts by a weighted average (Bayesian): every business starts with
-// PRIOR_WEIGHT imaginary reviews of PRIOR_RATING, which matter less as real reviews pile up.
-// So 5,0 with 2 reviews (score 3,75) doesn't pass 4,3 with 279 (score ~4,3). The card still
-// shows the real average. No reviews at all: last.
-export const PRIOR_RATING = 3.5
-export const PRIOR_WEIGHT = 10
+// "Melhor avaliação" sorts by the average shown on the card (1 decimal), so the list reads from the
+// highest grade to the lowest. Only a business with very few reviews (up to FEW_REVIEWS) is held back:
+// its average counts PRIOR_WEIGHT extra imaginary reviews of PRIOR_RATING (5,0 with 2 reviews sorts as
+// 4,5; 5,0 with 1 as 4,3). The card still shows the real average. Ties: more reviews first.
+// No reviews at all: last.
+export const FEW_REVIEWS = 3
+export const PRIOR_RATING = 4
+export const PRIOR_WEIGHT = 2
 
 const coordinatesSchema = z.object({
   latitude: z.number({ message: 'Latitude inválida' }).min(-90, 'Latitude inválida').max(90, 'Latitude inválida'),
@@ -182,7 +184,12 @@ function searchQuery(filters: SearchFilters, location: Coordinates | null, limit
           (SELECT MIN(a.price_cents) FROM active_services a WHERE a.establishment_id = e.id)) AS price_cents,
         (SELECT ROUND(AVG(r.rating)::numeric, 1)::double precision FROM reviews r WHERE r.establishment_id = e.id) AS rating_average,
         (SELECT COUNT(*)::int FROM reviews r WHERE r.establishment_id = e.id) AS rating_count,
-        (SELECT (${PRIOR_RATING * PRIOR_WEIGHT} + SUM(r.rating))::double precision / (${PRIOR_WEIGHT} + COUNT(*))
+        (SELECT CASE
+            WHEN COUNT(*) = 0 THEN NULL
+            WHEN COUNT(*) <= ${FEW_REVIEWS}::int
+              THEN ROUND((${PRIOR_RATING * PRIOR_WEIGHT}::numeric + SUM(r.rating)) / (${PRIOR_WEIGHT}::int + COUNT(*)), 1)
+            ELSE ROUND(AVG(r.rating)::numeric, 1)
+          END::double precision
           FROM reviews r WHERE r.establishment_id = e.id) AS rating_score,
         ${distance} AS distance_km
       FROM establishments e

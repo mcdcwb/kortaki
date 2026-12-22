@@ -91,8 +91,10 @@
   para qualquer conta (antes da regra das contas demo). A página mostra o aviso com o link para a demo, sem o
   botão "Agendar horário"; /:slug/agendar mostra só o aviso. Ligar, WhatsApp e mapa mostram "Contato e
   endereço fictícios" (a API manda demo: true e fictional: true).
-- "Melhor avaliação" ordena pela média bayesiana: (3,5 × 10 + soma das notas) ÷ (10 + número de avaliações).
-  Também desempata as outras ordens. O card mostra a média de verdade.
+- "Melhor avaliação" ordena pela média do card (1 casa), da maior para a menor; empate: mais avaliações primeiro;
+  sem avaliação no fim. Só quem tem de 1 a 3 avaliações usa (4 × 2 + soma das notas) ÷ (2 + avaliações), para
+  um 5,0 com 1 ou 2 cair algumas posições. (A primeira versão usava 3,5 × 10 para todos e a lista parecia fora
+  de ordem.) Também desempata as outras ordens. O card mostra a média de verdade.
 
 ### Ajustes depois da etapa 5
 

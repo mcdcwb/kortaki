@@ -254,8 +254,9 @@ kortaki/
     dada antes, senão o endereço do Perfil, senão nenhuma.
   - Sem localização: "mais perto" indisponível, ordem por avaliação, aviso com "Informar localização". Bairro
     não encontrado: mensagem clara (placeStatus) e a busca segue sem localização.
-  - "Melhor avaliação" ordena pela média bayesiana (3,5 × 10 + soma das notas) ÷ (10 + avaliações), para
-    poucas notas perfeitas não passarem na frente de muitas boas. O card mostra a média de verdade.
+  - "Melhor avaliação": maior nota primeiro (a média do card, com 1 casa), empate = mais avaliações, sem avaliação
+    no fim. Só quem tem de 1 a 3 avaliações é puxado para 4,0 (conta 2 avaliações a mais de nota 4): 5,0 com 2
+    conta como 4,5. O card mostra a média de verdade.
   - Tela (web/src/search/): campo de busca, origem da localização com "Trocar", chips de filtro que quebram
     linha (sem rolagem lateral) e abrem a gaveta de baixo, "Lista / Mapa". Card: logo, nome, tipo, distância,
     nota, bairro, "a partir de" e etiqueta "Demonstração". Busca, localização e Lista/Mapa ficam só na memória

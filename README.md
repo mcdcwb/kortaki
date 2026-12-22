@@ -145,8 +145,9 @@ distância, faixa de preço e ordem (mais perto, menor preço, melhor avaliaçã
 - **Privacidade:** a busca é um `POST` (`/public/search` e `/public/search/pins`), para a posição ir no
   corpo do pedido e nunca no endereço, que costuma aparecer em logs. A posição não é guardada no banco,
   no aparelho nem nos logs.
-- **Melhor avaliação:** ordena por uma média com peso (bayesiana), para um 5,0 com 2 avaliações não
-  passar na frente de um 4,3 com centenas. O card mostra a média de verdade.
+- **Melhor avaliação:** da maior nota para a menor (empate: mais avaliações primeiro; sem avaliação no fim).
+  Quem tem só 1 a 3 avaliações é puxado para 4,0, para um 5,0 com 2 avaliações não ficar em primeiro.
+  O card mostra a média de verdade.
 - **Mapa:** cada pino tem uma etiqueta com o nome e a distância; tocar abre a página do estabelecimento.
   Quando as etiquetas não cabem (mapa afastado), ficam as dos mais perto e as outras aparecem ao aproximar.
 - O plano e os detalhes de cada etapa estão em [docs/plano-busca.md](docs/plano-busca.md).

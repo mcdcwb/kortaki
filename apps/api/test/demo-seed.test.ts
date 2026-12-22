@@ -229,15 +229,20 @@ describe('dados de demonstração', { timeout: 60_000 }, () => {
       expect(pins.body.pins).toHaveLength(FICTIONAL_ESTABLISHMENTS.length + 1)
     })
 
-    it('"Melhor avaliação": 5,0 com 2 avaliações fica atrás da demo (muitas avaliações)', async () => {
+    it('"Melhor avaliação": da maior nota para a menor, 5,0 com 2 avaliações cai algumas posições', async () => {
       await seedDemo(prisma)
       const res = await api().post('/public/search').send({ sort: 'rating' }).expect(200)
-      const order = res.body.results.map((r: { slug: string }) => r.slug)
-      const perfect = res.body.results.find((r: { slug: string }) => r.slug === 'esmalteria-alto-da-xv')
-      expect(perfect.rating).toEqual({ average: 5, count: 2 })
-      expect(order.indexOf(DEMO_SLUG)).toBeLessThan(order.indexOf('esmalteria-alto-da-xv'))
+      const slugs = res.body.results.map((r: { slug: string }) => r.slug)
+      expect(slugs.slice(0, 3)).toEqual(['unhas-bigorrilho', 'barbearia-batel-classica', 'esmalteria-juveve'])
+      // 5,0 com 2 conta como 4,5: atrás dos 4,5 com mais avaliações, na frente dos 4,4
+      expect(slugs.indexOf('esmalteria-alto-da-xv')).toBe(5)
+      // Nota mostrada nunca sobe ao descer a lista (fora o 5,0 com poucas avaliações)
+      const averages = res.body.results
+        .filter((r: { rating: { count: number } }) => r.rating.count > 3)
+        .map((r: { rating: { average: number } }) => r.rating.average)
+      expect(averages).toEqual([...averages].sort((x, y) => y - x))
       // Sem avaliações: no fim
-      expect(order.at(-1)).toBe('espaco-beleza-boqueirao')
+      expect(slugs.at(-1)).toBe('espaco-beleza-boqueirao')
     })
 
     it('a página avisa que é fictício; ninguém agenda nem assina lá', async () => {
