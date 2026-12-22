@@ -29,6 +29,7 @@ function fakeGeocoding(result: GeocodeResult = { status: 'found', coordinates: S
         return fake.result
       },
       geocodeZipCode: async () => fake.result,
+      geocodePlace: async () => fake.result,
     },
   }
   setGeocodingApi(fake.api)

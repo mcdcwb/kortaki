@@ -8,6 +8,7 @@ beforeEach(async () => {
   setGeocodingApi({
     geocodeAddress: async () => ({ status: 'not_found' }),
     geocodeZipCode: async () => ({ status: 'not_found' }),
+    geocodePlace: async () => ({ status: 'not_found' }),
   })
   await prisma.$executeRawUnsafe(
     'TRUNCATE "users", "establishments", "services", "professionals", "business_hours", "appointments", "favorites", "push_subscriptions", "establishment_contacts", "reviews", "plans", "plan_items", "subscriptions", "plan_payments", "_ProfessionalToService" CASCADE',

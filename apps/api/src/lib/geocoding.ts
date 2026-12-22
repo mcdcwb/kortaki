@@ -27,6 +27,8 @@ export type GeocodingApi = {
   geocodeAddress(address: GeocodeAddress): Promise<GeocodeResult>
   /** A CEP (8 digits): BrasilAPI first, then Nominatim. */
   geocodeZipCode(zipCode: string): Promise<GeocodeResult>
+  /** What a client typed in the search: a CEP (as above) or a neighborhood/city name (Nominatim). */
+  geocodePlace(text: string): Promise<GeocodeResult>
 }
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
@@ -172,6 +174,13 @@ const realApi: GeocodingApi = {
       () => brasilApi(digits),
       () => nominatim({ postalcode: `${digits.slice(0, 5)}-${digits.slice(5)}`, country: 'Brasil' }),
     ])
+  },
+
+  geocodePlace(text) {
+    const place = text.trim().replace(/\s+/g, ' ')
+    if (/^\d{5}-?\d{3}$/.test(place)) return realApi.geocodeZipCode(place)
+    if (place.length < 2) return Promise.resolve({ status: 'not_found' })
+    return nominatim({ q: place })
   },
 }
 

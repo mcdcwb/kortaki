@@ -11,6 +11,16 @@ import { HttpError } from '../lib/http-error.js'
 import { prisma } from '../lib/prisma.js'
 import { isValidDate } from '../lib/timezone.js'
 import { isDemoEstablishment } from '../demo/demo-scope.js'
+import { verifyToken } from '../lib/jwt.js'
+import {
+  effectiveOptions,
+  pinsBody,
+  resolveLocation,
+  searchBody,
+  searchEstablishments,
+  searchPins,
+  SEARCH_PAGE_SIZE,
+} from '../lib/search.js'
 
 /** Routes anyone can open, without logging in: the establishment's page. */
 export const publicRouter = Router()
@@ -40,6 +50,36 @@ async function findBySlug(slug: string) {
   const { owner, ...rest } = establishment
   return { ...rest, demo: isDemoEstablishment({ slug: rest.slug, ownerEmail: owner.email }) }
 }
+
+// ─── Search ────────────────────────────────────────────────
+// POST (not GET): the client's position goes in the body, never in the URL (URLs end up in logs).
+// Login is optional: a logged-in client without the phone's position is measured from the
+// CEP of their Profile address.
+
+/** The logged-in client, if there is one (an invalid token just means "not logged in"). */
+function optionalClientId(authorization: string | undefined): string | null {
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : null
+  const user = token ? verifyToken(token) : null
+  return user?.role === 'CLIENT' ? user.id : null
+}
+
+/** The list: 20 per page. The answer has the position used, for the next pages. */
+publicRouter.post('/search', async (req, res) => {
+  const filters = searchBody.parse(req.body ?? {})
+  const { location, placeStatus } = await resolveLocation(filters, optionalClientId(req.headers.authorization))
+  const { sort, maxKm } = effectiveOptions(filters, location)
+  const result = await searchEstablishments(filters, location)
+  res.json({ ...result, page: filters.page, pageSize: SEARCH_PAGE_SIZE, location, placeStatus, sort, maxKm })
+})
+
+/** The same search for the Map: only the pins (up to 300). */
+publicRouter.post('/search/pins', async (req, res) => {
+  const filters = pinsBody.parse(req.body ?? {})
+  const { location, placeStatus } = await resolveLocation(filters, optionalClientId(req.headers.authorization))
+  const { sort, maxKm } = effectiveOptions(filters, location)
+  const result = await searchPins(filters, location)
+  res.json({ ...result, location, placeStatus, sort, maxKm })
+})
 
 /** How many reviews the page shows; the others are in "Ver todas". */
 const LATEST_REVIEWS = 3

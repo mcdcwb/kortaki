@@ -34,3 +34,15 @@
 - Testes: filtros de tipo, distância e preço; busca por nome e por serviço sem acento; as 3 ordens; sem
   coordenadas; localização pelo CEP do Perfil e por bairro digitado (com geocoding simulado); paginação;
   versão de pinos; nenhum dado privado; parâmetros inválidos dão 400; a localização não aparece em log.
+
+### Etapa 2: como ficou (detalhes da implementação)
+
+- Rotas: `POST /public/search` (lista, 20 por página) e `POST /public/search/pins` (mapa, até 300, só quem tem
+  coordenadas). Código em api/src/lib/search.ts, testes em api/test/search.test.ts.
+- Bairro digitado vale mais que o CEP do Perfil: a tela só manda `place` quando o cliente digitou de
+  propósito. Ordem final: posição do celular, bairro/CEP digitado, CEP do Perfil.
+- Bairro digitado não encontrado: a busca segue sem localização e a resposta traz `placeStatus: "not_found"`
+  (ou `"error"` se o serviço de mapa não respondeu), para a tela avisar.
+- A resposta traz `sort` e `maxKm` que valeram de verdade (sem localização: `rating` e `null`).
+- "Serviço ativo" = ativo, não excluído e feito por pelo menos um profissional ativo (mesma regra da página
+  do estabelecimento).
