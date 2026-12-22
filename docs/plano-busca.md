@@ -101,7 +101,7 @@
 - Tipo novo "Cabeleireiro(a)" (HAIRDRESSER, migração 20261224090000_hairdresser_type), para quem corta cabelo
   mas não faz barba. Ordem: Barbearia, Cabeleireiro(a), Salão de beleza, Manicure/Pedicure. Vale no cadastro,
   em Ajustes e no filtro. Fictício: "Cabeleireira Rebouças" (agora são 11).
-- Filtros: os chips quebram para a linha de baixo quando não cabem (com o "Limpar filtros" no fim), sem
+- Filtros: os chips quebram para a linha de baixo quando não cabem ("Limpar filtros" numa linha só dele, centralizado embaixo, quando há filtro), sem
   rolagem lateral.
 - Mapa: cada pino tem uma etiqueta com o nome (cortado com "..." se for longo) e a distância embaixo; sem
   localização, só o nome. Tocar no pino ou na etiqueta abre a página do estabelecimento (o card pequeno saiu).

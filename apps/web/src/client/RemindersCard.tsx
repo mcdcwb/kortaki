@@ -140,7 +140,7 @@ function StateHint({ state, serverReady }: { state: PushState; serverReady: bool
       )
     case 'denied':
       return box(
-        'As notificações estão bloqueadas para o Kortakí. Para ativar, libere as notificações nas configurações do celular (ou do navegador) e volte aqui.',
+        'As notificações estão bloqueadas para o Kortakí. Para ativar, libere as notificações nas configurações do dispositivo (ou do navegador) e volte aqui.',
       )
     case 'unsupported':
       return box('Este navegador não recebe notificações. No Android, use o Chrome; no iPhone, instale o app na tela inicial.')

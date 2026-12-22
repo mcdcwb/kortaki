@@ -138,7 +138,7 @@ export function SearchPage() {
       )}
 
       {/* ─── Filters: chips that wrap to the next line (never scroll sideways) ─── */}
-      <div role="group" aria-label="Filtros" className="mt-3 flex flex-wrap gap-2">
+      <div role="group" aria-label="Filtros" className="mt-4 flex flex-wrap gap-2">
         <Chip active={filters.type !== null} onClick={() => setSheet('type')}>
           {filters.type ? ESTABLISHMENT_TYPE_LABEL[filters.type] : 'Tipo'}
         </Chip>
@@ -151,7 +151,9 @@ export function SearchPage() {
         <Chip active={filters.sort !== null} onClick={() => setSheet('sort')}>
           {first ? SORT_LABEL[first.sort] : 'Ordem'}
         </Chip>
-        {filterCount > 0 && (
+      </div>
+      {filterCount > 0 && (
+        <div className="mt-2 flex justify-center">
           <button
             type="button"
             onClick={clearFilters}
@@ -159,8 +161,8 @@ export function SearchPage() {
           >
             Limpar filtros
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <ViewSwitch view={view} onChange={setView} />
 

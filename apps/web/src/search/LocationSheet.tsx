@@ -15,7 +15,7 @@ type LocationSheetProps = {
 }
 
 const DEVICE_ERROR: Record<DevicePositionError, string> = {
-  denied: 'O app não tem permissão para usar a localização do celular. Digite seu bairro ou CEP abaixo.',
+  denied: 'O app não tem permissão para usar a localização do dispositivo. Digite seu bairro ou CEP abaixo.',
   unavailable: 'Não foi possível descobrir sua localização agora. Digite seu bairro ou CEP abaixo.',
 }
 
@@ -56,7 +56,7 @@ export function LocationSheet({ open, onClose, current, profileAddress, onChoose
     <BottomSheet open={open} onClose={onClose} title="Onde você quer buscar?" subtitle="Usamos só para mostrar a distância">
       <SheetButton
         icon={<LocateFixed className="size-5 text-ink" aria-hidden />}
-        label={locating ? 'Descobrindo sua localização...' : 'Usar a localização do celular'}
+        label={locating ? 'Descobrindo sua localização...' : 'Usar a localização do dispositivo'}
         onClick={() => !locating && useDevice()}
       />
       {deviceError && (
