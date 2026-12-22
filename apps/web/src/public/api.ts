@@ -40,6 +40,8 @@ export type PublicPage = {
     contacts: Contact[]
     /** The demo barbershop: phones and address are fictional (the buttons don't open anything) */
     demo?: boolean
+    /** A fictional business of the search: nobody books there (the page points to the demo barbershop) */
+    fictional?: boolean
     street: string | null
     number: string | null
     complement: string | null

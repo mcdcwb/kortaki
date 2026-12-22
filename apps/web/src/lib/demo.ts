@@ -10,3 +10,6 @@ export const DEMO_ONLY_MESSAGE = 'Conta de demonstração: agende na Barbearia D
 /** A demo account on the page of a real business: can't book, favorite, review or subscribe there. */
 export const demoBlockedAt = (email: string | undefined, slug: string) =>
   Boolean(email?.endsWith('@kortaki.demo')) && slug !== DEMO_SLUG
+
+/** Same text as the API: the search's fictional businesses (nobody books there). */
+export const FICTIONAL_MESSAGE = 'Estabelecimento de demonstração: agende na Barbearia Demonstrativa'

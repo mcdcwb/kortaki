@@ -17,6 +17,7 @@ import { formatDuration, formatPrice, weekdayOfDay } from '../lib/format'
 import { usePublicPage, type BusinessDay, type PublicPage } from './api'
 import { ContactInfo } from './ContactInfo'
 import { DEMO_ONLY_MESSAGE, demoBlockedAt } from '../lib/demo'
+import { FictionalNotice } from './FictionalNotice'
 
 /** Public page of a business: kortaki.com/<slug>. Opens without login. */
 export function EstablishmentPage() {
@@ -99,9 +100,9 @@ function Page({ data }: { data: PublicPage }) {
 
         <ContactInfo establishment={e} />
 
-        <DemoOnlyNotice slug={e.slug} />
+        {e.fictional ? <FictionalNotice /> : <DemoOnlyNotice slug={e.slug} />}
 
-        {services.length > 0 && (
+        {services.length > 0 && !e.fictional && (
           <Link
             to={bookingPath}
             className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-on-accent hover:bg-accent-hover"

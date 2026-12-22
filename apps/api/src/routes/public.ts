@@ -10,7 +10,7 @@ import { establishmentAddressSelect, withStreetLine } from '../lib/address.js'
 import { HttpError } from '../lib/http-error.js'
 import { prisma } from '../lib/prisma.js'
 import { isValidDate } from '../lib/timezone.js'
-import { isDemoEstablishment } from '../demo/demo-scope.js'
+import { isDemoEstablishment, isFictional } from '../demo/demo-scope.js'
 import { verifyToken } from '../lib/jwt.js'
 import {
   effectiveOptions,
@@ -42,13 +42,18 @@ async function findBySlug(slug: string) {
       website: true,
       contacts: { select: { phone: true, type: true, whatsapp: true }, orderBy: { position: 'asc' } },
       timezone: true,
+      isDemo: true,
       owner: { select: { email: true } },
     },
   })
   if (!establishment) throw new HttpError(404, 'Estabelecimento não encontrado')
   // The owner's email never leaves here: it only says whether this is the demo barbershop
-  const { owner, ...rest } = establishment
-  return { ...rest, demo: isDemoEstablishment({ slug: rest.slug, ownerEmail: owner.email }) }
+  const { owner, isDemo, ...rest } = establishment
+  // fictional: a search example, nobody books there (the page points to the demo barbershop)
+  const fictional = isFictional({ slug: rest.slug, isDemo })
+  // demo: phones and address are made up (the buttons on the page don't open anything)
+  const demo = fictional || isDemoEstablishment({ slug: rest.slug, ownerEmail: owner.email })
+  return { ...rest, demo, fictional }
 }
 
 // ─── Search ────────────────────────────────────────────────

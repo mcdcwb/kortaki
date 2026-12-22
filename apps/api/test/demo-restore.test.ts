@@ -64,8 +64,11 @@ describe('seed da demo', { timeout: 60_000 }, () => {
     )
     expect(plans).toHaveLength(2)
 
-    // Os agendamentos usam só os serviços novos
-    const names = await prisma.appointmentService.findMany({ select: { service: { select: { name: true } } } })
+    // Os agendamentos da barbearia usam só os serviços novos (os fictícios da busca têm os seus)
+    const names = await prisma.appointmentService.findMany({
+      where: { appointment: { establishment: { slug: DEMO_SLUG } } },
+      select: { service: { select: { name: true } } },
+    })
     const allowed = new Set(services.map((s: { name: string }) => s.name))
     expect(names.every((n) => allowed.has(n.service.name))).toBe(true)
 

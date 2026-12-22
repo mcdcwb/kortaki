@@ -76,3 +76,20 @@
   a página do estabelecimento. Tocar fora fecha.
 - Usa só o MapView de components/map (nada mudou lá dentro). O MapLibre continua só carregando quando o mapa
   aparece.
+
+### Etapa 5: como ficou (detalhes da implementação)
+
+- 10 estabelecimentos fictícios em bairros de Curitiba (api/src/demo/seed-fictional.ts), criados junto com a
+  demo (seed, workflow "Recriar demo" e "Restaurar demonstração"). Tipos, preços e notas variados; um sem
+  avaliações e um com 5,0 e só 2 avaliações. Posição fixa (centro aproximado do bairro), endereço e telefone
+  fictícios.
+- Donos com email @kortaki.demo (recriar a demo apaga e recria) e senha aleatória: ninguém entra como eles.
+  Link já usado por um estabelecimento de verdade: o fictício é pulado.
+- Avaliações escritas pelos clientes demo com conta (nunca pelos "sem login"), em atendimentos concluídos
+  dos últimos dias.
+- Agendar ou assinar num fictício: 403 "Estabelecimento de demonstração: agende na Barbearia Demonstrativa",
+  para qualquer conta (antes da regra das contas demo). A página mostra o aviso com o link para a demo, sem o
+  botão "Agendar horário"; /:slug/agendar mostra só o aviso. Ligar, WhatsApp e mapa mostram "Contato e
+  endereço fictícios" (a API manda demo: true e fictional: true).
+- "Melhor avaliação" ordena pela média bayesiana: (3,5 × 10 + soma das notas) ÷ (10 + número de avaliações).
+  Também desempata as outras ordens. O card mostra a média de verdade.

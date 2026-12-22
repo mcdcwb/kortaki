@@ -13,6 +13,7 @@ Dados de demonstração criados!
   Agendamentos:  ${result.appointments} (${result.upcoming} próximos, ${result.multiService} com mais de um serviço)
   Avaliações:    ${result.reviews}
   Planos:        ${result.plans} (${result.covered} agendamentos cobertos por plano)
+  Fictícios:     ${result.fictional.created} estabelecimentos para a busca${result.fictional.skipped ? ` (${result.fictional.skipped} pulados: link já usado por um estabelecimento de verdade)` : ''}
 
   Dono:          ${DEMO_OWNER_EMAIL} / ${DEMO_PASSWORD}
   Cliente:       ${DEMO_CLIENT_EMAIL} / ${DEMO_PASSWORD}

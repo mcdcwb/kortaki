@@ -212,6 +212,19 @@ describe('busca: ordem', () => {
     expect(res.body.results[3].rating).toEqual({ average: null, count: 0 })
   })
 
+  it('poucas avaliações perfeitas não passam na frente de muitas boas (média com peso)', async () => {
+    // 4,4 com 30 avaliações x 5,0 com 2
+    await shop({ name: 'Muitas boas', ratings: [...Array(18).fill(5), ...Array(6).fill(4), ...Array(6).fill(3)] })
+    await shop({ name: 'Duas perfeitas', ratings: [5, 5] })
+    await shop({ name: 'Uma ruim', ratings: [1] })
+
+    const res = await search({ sort: 'rating' }).expect(200)
+    expect(names(res)).toEqual(['Muitas boas', 'Duas perfeitas', 'Uma ruim'])
+    // A nota mostrada continua sendo a média de verdade
+    expect(res.body.results[0].rating).toEqual({ average: 4.4, count: 30 })
+    expect(res.body.results[1].rating).toEqual({ average: 5, count: 2 })
+  })
+
   it('sem localização: "mais perto" fica indisponível, a ordem é por avaliação e o filtro de distância não vale', async () => {
     await three()
     await shop({ name: 'Sem mapa', ratings: [2] })

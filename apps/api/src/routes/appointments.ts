@@ -13,7 +13,7 @@ import { canStillReview } from '../lib/reviews.js'
 import { isValidDate, timeToMinutes, zonedToUtc } from '../lib/timezone.js'
 import { timeField } from '../lib/validation.js'
 import { getAuthUser, requireAuth, requireRole } from '../middlewares/auth.js'
-import { assertDemoCanUse } from '../demo/demo-scope.js'
+import { assertDemoCanUse, assertNotFictional } from '../demo/demo-scope.js'
 
 /** The client's bookings: book, list and cancel. */
 export const appointmentsRouter = Router()
@@ -246,6 +246,8 @@ appointmentsRouter.post('/', async (req, res) => {
 
   // The establishment comes from the services
   const establishment = await establishmentOf(data.serviceIds)
+  // A fictional business first: its message is the right one even for a demo account
+  await assertNotFictional(establishment.id)
   await assertDemoCanUse(client.id, establishment.id)
 
   const now = new Date()

@@ -24,3 +24,21 @@ export async function assertDemoCanUse(userId: string, establishmentId: string) 
   })
   if (establishment?.slug !== DEMO_SLUG) throw new HttpError(403, DEMO_ONLY_MESSAGE)
 }
+
+// ─── Fictional businesses (the search's examples) ───
+// Created by the seed with is_demo, so the search has something to show. Nobody books there,
+// not even real accounts: the page points to the demo barbershop instead.
+
+export const FICTIONAL_MESSAGE = 'Estabelecimento de demonstração: agende na Barbearia Demonstrativa'
+
+/** A fictional business of the search (is_demo, but not the demo barbershop itself). */
+export const isFictional = (e: { slug: string; isDemo: boolean }) => e.isDemo && e.slug !== DEMO_SLUG
+
+/** 403 when booking (or subscribing) at a fictional business, whoever the account is. */
+export async function assertNotFictional(establishmentId: string) {
+  const establishment = await prisma.establishment.findUnique({
+    where: { id: establishmentId },
+    select: { slug: true, isDemo: true },
+  })
+  if (establishment && isFictional(establishment)) throw new HttpError(403, FICTIONAL_MESSAGE)
+}

@@ -2,6 +2,7 @@ import { cpf } from 'cpf-cnpj-validator'
 import { describe, expect, it } from 'vitest'
 import { DEMO_CLIENT_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD, DEMO_SLUG } from '../src/demo/demo-accounts.js'
 import { seedDemo } from '../src/demo/seed-demo.js'
+import { FICTIONAL_ESTABLISHMENTS } from '../src/demo/seed-fictional.js'
 import { prisma } from '../src/lib/prisma.js'
 import { addDays, nowInZone, weekdayOf } from '../src/lib/timezone.js'
 import { api, bearer, book, createBusinessWithTeam, createClient, newCpf } from './helpers.js'
@@ -167,7 +168,11 @@ describe('dados de demonstração', { timeout: 60_000 }, () => {
 
     expect(second.appointments).toBe(first.appointments)
     expect(await prisma.establishment.count({ where: { slug: DEMO_SLUG } })).toBe(1)
-    expect(await prisma.user.count({ where: { email: { endsWith: '@kortaki.demo' } } })).toBe(first.clients + 1)
+    // Clientes + dono da demo + um dono para cada fictício
+    expect(await prisma.user.count({ where: { email: { endsWith: '@kortaki.demo' } } })).toBe(
+      first.clients + 1 + first.fictional.created,
+    )
+    expect(second.fictional).toEqual(first.fictional)
 
     // A conta e o agendamento de verdade continuam lá
     const mine = await api().get('/appointments').set(bearer(realClient.token)).expect(200)
@@ -190,5 +195,88 @@ describe('dados de demonstração', { timeout: 60_000 }, () => {
       .send({ name: 'Fulano', email: 'fulano@kortaki.demo', phone: '41999990000', cpf: newCpf(), password: 'senha12345' })
       .expect(400)
     expect(res.body.fieldErrors.email).toMatch(/reservado/)
+  })
+
+  describe('estabelecimentos fictícios da busca', () => {
+    const tomorrow = () => addDays(nowInZone(new Date(), 'America/Sao_Paulo').date, 1)
+
+    it('cria uns 10 em bairros de Curitiba, com tipo, posição e avaliações, marcados como demonstração', async () => {
+      const result = await seedDemo(prisma)
+      expect(result.fictional.created).toBe(FICTIONAL_ESTABLISHMENTS.length)
+      expect(FICTIONAL_ESTABLISHMENTS.length).toBeGreaterThanOrEqual(10)
+
+      const fictional = await prisma.establishment.findMany({
+        where: { slug: { in: FICTIONAL_ESTABLISHMENTS.map((f) => f.slug) } },
+        include: { services: true, professionals: true, businessHours: true },
+      })
+      expect(fictional).toHaveLength(FICTIONAL_ESTABLISHMENTS.length)
+      for (const e of fictional) {
+        expect(e).toMatchObject({ isDemo: true, city: 'Curitiba', state: 'PR' })
+        expect(e.latitude).toBeCloseTo(-25.4, 0)
+        expect(e.longitude).toBeCloseTo(-49.3, 0)
+        expect(e.services.length).toBeGreaterThan(0)
+        expect(e.professionals.length).toBeGreaterThan(0)
+        expect(e.businessHours.length).toBe(6)
+      }
+      expect(new Set(fictional.map((e) => e.type))).toEqual(new Set(['BARBERSHOP', 'BEAUTY_SALON', 'NAIL_SALON']))
+      expect(new Set(fictional.map((e) => e.neighborhood)).size).toBe(fictional.length)
+
+      // Na busca: todos (e a demo), com "Demonstração"
+      const res = await api().post('/public/search').send({ position: { latitude: -25.4284, longitude: -49.2733 } }).expect(200)
+      expect(res.body.total).toBe(FICTIONAL_ESTABLISHMENTS.length + 1)
+      expect(res.body.results.every((r: { isDemo: boolean }) => r.isDemo)).toBe(true)
+      const pins = await api().post('/public/search/pins').send({}).expect(200)
+      expect(pins.body.pins).toHaveLength(FICTIONAL_ESTABLISHMENTS.length + 1)
+    })
+
+    it('"Melhor avaliação": 5,0 com 2 avaliações fica atrás da demo (muitas avaliações)', async () => {
+      await seedDemo(prisma)
+      const res = await api().post('/public/search').send({ sort: 'rating' }).expect(200)
+      const order = res.body.results.map((r: { slug: string }) => r.slug)
+      const perfect = res.body.results.find((r: { slug: string }) => r.slug === 'esmalteria-alto-da-xv')
+      expect(perfect.rating).toEqual({ average: 5, count: 2 })
+      expect(order.indexOf(DEMO_SLUG)).toBeLessThan(order.indexOf('esmalteria-alto-da-xv'))
+      // Sem avaliações: no fim
+      expect(order.at(-1)).toBe('espaco-beleza-boqueirao')
+    })
+
+    it('a página avisa que é fictício; ninguém agenda nem assina lá', async () => {
+      await seedDemo(prisma)
+      const page = await api().get('/public/establishments/barbearia-batel-classica').expect(200)
+      expect(page.body.establishment).toMatchObject({ fictional: true, demo: true })
+      expect((await api().get(`/public/establishments/${DEMO_SLUG}`)).body.establishment.fictional).toBe(false)
+
+      const serviceId = page.body.services[0].id as string
+      const message = 'Estabelecimento de demonstração: agende na Barbearia Demonstrativa'
+      // Conta de verdade
+      const real = await createClient()
+      const blocked = await book(real.token, { serviceId, professionalId: null, date: tomorrow(), time: '10:00' }).expect(403)
+      expect(blocked.body.message).toBe(message)
+      // Conta demo: a mesma mensagem (não a de "conta de demonstração")
+      const demo = await login(DEMO_CLIENT_EMAIL)
+      const demoBlocked = await book(demo, { serviceId, professionalId: null, date: tomorrow(), time: '10:00' }).expect(403)
+      expect(demoBlocked.body.message).toBe(message)
+    })
+
+    it('ninguém entra como dono de um fictício', async () => {
+      await seedDemo(prisma)
+      await api()
+        .post('/auth/login')
+        .send({ email: 'ficticio-barbearia-batel-classica@kortaki.demo', password: DEMO_PASSWORD })
+        .expect(401)
+    })
+
+    it('um link de fictício que já é de um estabelecimento de verdade fica com o de verdade', async () => {
+      const real = await createBusinessWithTeam('Barbearia Portão') // ganha o link "barbearia-portao"
+      expect(real.slug).toBe('barbearia-portao')
+
+      const result = await seedDemo(prisma)
+      expect(result.fictional).toMatchObject({ created: FICTIONAL_ESTABLISHMENTS.length - 1, skipped: 1 })
+      const page = await api().get('/public/establishments/barbearia-portao').expect(200)
+      expect(page.body.establishment.fictional).toBe(false)
+      // E continua lá depois de recriar de novo
+      await seedDemo(prisma)
+      await api().get('/public/establishments/barbearia-portao').expect(200)
+    })
   })
 })

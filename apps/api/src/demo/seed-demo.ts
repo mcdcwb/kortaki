@@ -16,9 +16,11 @@ import {
   DEMO_PASSWORD,
   DEMO_SLUG,
 } from './demo-accounts.js'
+import { seedFictional } from './seed-fictional.js'
 
 // Demo data: a complete (fictional) barbershop, with bookings spread around
-// TODAY (so they never get old). Every demo account uses the @kortaki.demo
+// TODAY (so they never get old), plus fictional businesses around Curitiba for
+// the search (seed-fictional.ts). Every demo account uses the @kortaki.demo
 // domain: running again deletes only those accounts and the /barbearia-demo
 // business, and creates everything anew. Nothing is created on Stripe (the
 // demo subscriptions only exist in the database).
@@ -500,8 +502,17 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
     })),
   })
 
+  // ─── Fictional businesses for the search (their reviews come from the other demo clients) ───
+  const fictional = await seedFictional(
+    prisma,
+    // Only clients with an account (index 1 up to the emails): clients without login never review
+    clients.slice(1, clientEmails.length).map((c) => c.id),
+    now,
+  )
+
   return {
     slug: DEMO_SLUG,
+    fictional,
     ownerBooked: planned.filter((p) => p.bookedByOwner).length,
     planPayments: subscriptions.reduce((sum, s) => sum + s.paid.length, 0),
     clients: clientEmails.length,

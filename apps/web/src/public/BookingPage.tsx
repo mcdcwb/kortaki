@@ -27,6 +27,7 @@ import {
   type PublicService,
 } from './api'
 import { NotFoundPage } from './EstablishmentPage'
+import { FictionalNotice } from './FictionalNotice'
 import { NOBODY_DOES_ALL, planServiceChange, professionalsForAll, TIME_NO_LONGER_FITS, TIME_TAKEN } from './service-change'
 
 // Booking flow: serviços (up to 4) -> profissional -> dia e horário -> confirmar.
@@ -57,6 +58,11 @@ export function BookingPage() {
               <ErrorBlock error={error} onRetry={refetch} />
             </div>
           )
+        ) : data.establishment.fictional ? (
+          // A fictional business of the search: nobody books there
+          <div className="pt-6">
+            <FictionalNotice />
+          </div>
         ) : (
           <BookingFlow data={data} />
         )}
