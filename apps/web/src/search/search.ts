@@ -97,6 +97,35 @@ export function searchBody(filters: SearchFilters, location: LocationChoice, pag
   return body
 }
 
+export type SearchPin = {
+  slug: string
+  name: string
+  type: EstablishmentType | null
+  latitude: number
+  longitude: number
+  isDemo: boolean
+}
+
+export type PinsResponse = { pins: SearchPin[]; total: number; location: SearchLocation | null }
+
+/** The body of POST /public/search/pins: the same filters, without the page. */
+export function pinsBody(filters: SearchFilters, location: LocationChoice, resolved?: Coordinates | null) {
+  const { page: _page, ...body } = searchBody(filters, location, 1, resolved)
+  return body
+}
+
+/** "12 no mapa" plus, when some have no position, how many are only in the list. */
+export function mapSummary(pinsShown: number, pinsTotal: number, listTotal: number | null): string {
+  const shown = pinsShown === 1 ? '1 estabelecimento no mapa' : `${pinsShown} estabelecimentos no mapa`
+  const notes: string[] = []
+  if (pinsTotal > pinsShown) notes.push(`mostrando os ${pinsShown} primeiros de ${pinsTotal}`)
+  const withoutPosition = listTotal === null ? 0 : listTotal - pinsTotal
+  if (withoutPosition > 0) {
+    notes.push(withoutPosition === 1 ? '1 sem posição no mapa aparece só na lista' : `${withoutPosition} sem posição no mapa aparecem só na lista`)
+  }
+  return notes.length ? `${shown} (${notes.join('; ')})` : shown
+}
+
 /** The first page of a typed place or the Profile is resolved by the API; the next ones reuse it. */
 export function needsResolvedPosition(location: LocationChoice) {
   return location.kind === 'place' || location.kind === 'profile'

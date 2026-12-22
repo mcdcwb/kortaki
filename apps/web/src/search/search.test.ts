@@ -4,7 +4,9 @@ import {
   EMPTY_FILTERS,
   formatDistance,
   locationLabel,
+  mapSummary,
   placeLine,
+  pinsBody,
   placeProblemMessage,
   searchBody,
 } from './search'
@@ -76,5 +78,26 @@ describe('textos da busca', () => {
   it('conta os filtros ligados (o texto não conta)', () => {
     expect(activeFilterCount({ ...EMPTY_FILTERS, q: 'corte' })).toBe(0)
     expect(activeFilterCount({ ...EMPTY_FILTERS, type: 'NAIL_SALON', sort: 'rating' })).toBe(2)
+  })
+})
+
+describe('modo Mapa', () => {
+  it('os pinos usam os mesmos filtros, sem a página, e a posição que a lista já resolveu', () => {
+    const filters = { ...EMPTY_FILTERS, q: 'corte', maxKm: 5 as const }
+    const resolved = { ...CENTRO, source: 'place' as const }
+    expect(pinsBody(filters, { kind: 'place', text: 'Batel' }, resolved)).toEqual({
+      q: 'corte',
+      maxKm: 5,
+      position: CENTRO,
+    })
+    expect(pinsBody(EMPTY_FILTERS, { kind: 'none' })).toEqual({})
+  })
+
+  it('resumo em cima do mapa', () => {
+    expect(mapSummary(1, 1, 1)).toBe('1 estabelecimento no mapa')
+    expect(mapSummary(5, 5, 7)).toBe('5 estabelecimentos no mapa (2 sem posição no mapa aparecem só na lista)')
+    expect(mapSummary(5, 5, 6)).toBe('5 estabelecimentos no mapa (1 sem posição no mapa aparece só na lista)')
+    expect(mapSummary(300, 310, 310)).toBe('300 estabelecimentos no mapa (mostrando os 300 primeiros de 310)')
+    expect(mapSummary(0, 0, null)).toBe('0 estabelecimentos no mapa')
   })
 })

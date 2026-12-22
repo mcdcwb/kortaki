@@ -9,9 +9,12 @@ type SearchState = {
   location: LocationChoice
   /** false until the screen picks where to start from (phone already allowed, Profile or nothing) */
   locationDecided: boolean
+  view: SearchView
 }
 
-let state: SearchState = { filters: EMPTY_FILTERS, location: { kind: 'none' }, locationDecided: false }
+export type SearchView = 'list' | 'map'
+
+let state: SearchState = { filters: EMPTY_FILTERS, location: { kind: 'none' }, locationDecided: false, view: 'list' }
 const listeners = new Set<() => void>()
 
 function set(change: Partial<SearchState>) {
@@ -32,15 +35,16 @@ const setFilters = (filters: Partial<SearchFilters>) => {
 }
 const clearFilters = () => set({ filters: { ...EMPTY_FILTERS, q: state.filters.q } })
 const setLocation = (location: LocationChoice) => set({ location, locationDecided: true })
+const setView = (view: SearchView) => set({ view })
 
 export function useSearchState() {
   const current = useSyncExternalStore(subscribe, () => state)
-  return { ...current, setFilters, clearFilters, setLocation }
+  return { ...current, setFilters, clearFilters, setLocation, setView }
 }
 
 /** Logging out forgets the search (the next person on the phone starts clean). */
 export function resetSearchState() {
-  set({ filters: EMPTY_FILTERS, location: { kind: 'none' }, locationDecided: false })
+  set({ filters: EMPTY_FILTERS, location: { kind: 'none' }, locationDecided: false, view: 'list' })
 }
 
 export type DevicePositionError = 'denied' | 'unavailable'

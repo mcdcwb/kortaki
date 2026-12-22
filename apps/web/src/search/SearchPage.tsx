@@ -11,6 +11,7 @@ import { apiRequest } from '../lib/api'
 import { ESTABLISHMENT_TYPES, ESTABLISHMENT_TYPE_LABEL, type EstablishmentType } from '../lib/establishment-types'
 import { LocationSheet } from './LocationSheet'
 import { OptionSheet, type Option } from './OptionSheet'
+import { SearchMap } from './SearchMap'
 import { SearchResultCard } from './SearchResultCard'
 import {
   activeFilterCount,
@@ -25,7 +26,7 @@ import {
   type SearchResponse,
   type SortOrder,
 } from './search'
-import { devicePositionAllowed, getDevicePosition, useSearchState } from './search-store'
+import { devicePositionAllowed, getDevicePosition, useSearchState, type SearchView } from './search-store'
 
 type Sheet = 'location' | 'type' | 'distance' | 'price' | 'sort' | null
 
@@ -34,7 +35,7 @@ export function SearchPage() {
   const { user, token } = useAuth()
   const isClient = user?.role === 'CLIENT'
   const profileAddress = isClient && user.address ? [user.address.neighborhood, user.address.city].join(', ') : null
-  const { filters, location, locationDecided, setFilters, clearFilters, setLocation } = useSearchState()
+  const { filters, location, locationDecided, view, setFilters, clearFilters, setLocation, setView } = useSearchState()
   const [sheet, setSheet] = useState<Sheet>(null)
 
   // ─── Where to start from: the phone (if already allowed), the Profile address or nothing ───
@@ -161,7 +162,7 @@ export function SearchPage() {
         )}
       </div>
 
-      <ViewSwitch />
+      <ViewSwitch view={view} onChange={setView} />
 
       {/* ─── Notices about the location ─── */}
       {first?.placeStatus && location.kind === 'place' && (
@@ -177,43 +178,64 @@ export function SearchPage() {
         </Notice>
       )}
 
+      {/* ─── The map (same search, as pins) ─── */}
+      {view === 'map' && (
+        <section aria-label="Mapa" className="mt-4">
+          {query.isError ? (
+            <ErrorBlock error={query.error} onRetry={() => query.refetch()} />
+          ) : (
+            <SearchMap
+              filters={filters}
+              location={location}
+              resolved={first?.location ?? null}
+              listResults={results}
+              listTotal={first?.total ?? null}
+              ready={Boolean(first)}
+              token={isClient ? token : null}
+            />
+          )}
+        </section>
+      )}
+
       {/* ─── The list ─── */}
-      <section aria-label="Resultados" aria-busy={query.isFetching} className="mt-4">
-        {!locationDecided || query.isPending ? (
-          <ResultsSkeleton />
-        ) : query.isError ? (
-          <ErrorBlock error={query.error} onRetry={() => query.refetch()} />
-        ) : results.length === 0 ? (
-          <Empty filtered={filterCount > 0 || Boolean(filters.q)} onClear={() => {
-            setText('')
-            setFilters({ q: '' })
-            clearFilters()
-          }} />
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-ink-faint" aria-live="polite">
-              {first!.total === 1 ? '1 estabelecimento' : `${first!.total} estabelecimentos`}
-            </p>
-            <ul className="space-y-3">
-              {results.map((result) => (
-                <li key={result.slug}>
-                  <SearchResultCard result={result} />
-                </li>
-              ))}
-            </ul>
-            {query.hasNextPage && (
-              <Button
-                variant="secondary"
-                className="mt-4"
-                loading={query.isFetchingNextPage}
-                onClick={() => query.fetchNextPage()}
-              >
-                Ver mais
-              </Button>
-            )}
-          </>
-        )}
-      </section>
+      {view === 'list' && (
+        <section aria-label="Resultados" aria-busy={query.isFetching} className="mt-4">
+          {!locationDecided || query.isPending ? (
+            <ResultsSkeleton />
+          ) : query.isError ? (
+            <ErrorBlock error={query.error} onRetry={() => query.refetch()} />
+          ) : results.length === 0 ? (
+            <Empty filtered={filterCount > 0 || Boolean(filters.q)} onClear={() => {
+              setText('')
+              setFilters({ q: '' })
+              clearFilters()
+            }} />
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-ink-faint" aria-live="polite">
+                {first!.total === 1 ? '1 estabelecimento' : `${first!.total} estabelecimentos`}
+              </p>
+              <ul className="space-y-3">
+                {results.map((result) => (
+                  <li key={result.slug}>
+                    <SearchResultCard result={result} />
+                  </li>
+                ))}
+              </ul>
+              {query.hasNextPage && (
+                <Button
+                  variant="secondary"
+                  className="mt-4"
+                  loading={query.isFetchingNextPage}
+                  onClick={() => query.fetchNextPage()}
+                >
+                  Ver mais
+                </Button>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       {/* ─── Sheets ─── */}
       <LocationSheet
@@ -314,30 +336,28 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   )
 }
 
-/** "Lista / Mapa". The Map comes in the next step: for now it shows "em breve". */
-function ViewSwitch() {
+/** "Lista / Mapa": the same search as cards or as pins. */
+function ViewSwitch({ view, onChange }: { view: SearchView; onChange: (view: SearchView) => void }) {
+  const options = [
+    { value: 'list' as const, label: 'Lista', icon: List },
+    { value: 'map' as const, label: 'Mapa', icon: MapIcon },
+  ]
   return (
     <div role="group" aria-label="Ver como" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-      <button
-        type="button"
-        aria-pressed="true"
-        className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-card text-sm font-semibold text-ink shadow-sm"
-      >
-        <List className="size-4" aria-hidden />
-        Lista
-      </button>
-      <button
-        type="button"
-        aria-pressed="false"
-        disabled
-        className="flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-ink-subtle"
-      >
-        <MapIcon className="size-4" aria-hidden />
-        Mapa
-        <span className="rounded-full bg-card px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ink-faint uppercase">
-          em breve
-        </span>
-      </button>
+      {options.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          onClick={() => onChange(value)}
+          className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm transition ${
+            view === value ? 'bg-card font-semibold text-ink shadow-sm' : 'font-medium text-ink-muted hover:text-ink'
+          }`}
+        >
+          <Icon className="size-4" aria-hidden />
+          {label}
+        </button>
+      ))}
     </div>
   )
 }

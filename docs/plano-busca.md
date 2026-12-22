@@ -11,6 +11,10 @@
 4. Modo Mapa.
 5. Uns 10 estabelecimentos fictícios em bairros de Curitiba no seed, com is_demo, agendamento bloqueado com o
    aviso "Estabelecimento de demonstração: agende na Barbearia Demonstrativa".
+   Também na etapa 5: na ordem "Melhor avaliação", quem tem poucas avaliações não pode ficar na frente de
+   quem tem muitas só por ter nota perfeita (ex.: 5,0 com 2 avaliações na frente de 4,3 com 279). Ordenar por
+   uma média que dá menos peso a quem tem poucas avaliações (média bayesiana: puxa a nota para a média geral
+   até juntar avaliações suficientes). A nota mostrada no card continua sendo a média de verdade.
 6. CLAUDE.md e README.
 
 ## Etapa 2, como foi aprovada
@@ -59,3 +63,16 @@
   busca). Nada salvo no aparelho; "Sair" limpa.
 - Card mostra o bairro (ou a cidade, sem bairro) ao lado do "a partir de".
 - "Lista / Mapa" já no lugar; Mapa desligado com "em breve" até a etapa 4.
+
+### Etapa 4: como ficou (detalhes da implementação)
+
+- "Lista / Mapa" troca entre os cards e o mapa (web/src/search/SearchMap.tsx), com a mesma busca e os mesmos
+  filtros. A escolha fica na memória (abre um estabelecimento e volta: continua no Mapa).
+- Os pinos vêm de POST /public/search/pins com a posição que a lista já resolveu (bairro digitado e CEP do
+  Perfil não são procurados duas vezes). Até 300; quem não tem posição aparece só na Lista, e o resumo em cima
+  do mapa avisa ("1 sem posição no mapa aparece só na lista").
+- O mapa enquadra todos os pinos (e o ponto da pessoa, quando a posição é do celular). Tocar num pino centraliza
+  nele e abre um card pequeno (logo, nome, tipo, distância, Demonstração, nota e "a partir de"); o card todo abre
+  a página do estabelecimento. Tocar fora fecha.
+- Usa só o MapView de components/map (nada mudou lá dentro). O MapLibre continua só carregando quando o mapa
+  aparece.
