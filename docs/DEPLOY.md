@@ -142,15 +142,17 @@ e não precisa de nenhuma configuração.
 ## 7. Lembretes por notificação
 
 Os clientes podem receber um lembrete 1 dia antes e 2 horas antes do horário.
-Quem manda é a Action [`reminders.yml`](../.github/workflows/reminders.yml): a cada
-15 minutos ela acorda a API e pede o envio dos lembretes pendentes.
+Quem manda é o [cron-job.org](https://cron-job.org) (grátis): a cada 5 minutos ele chama a API, que
+envia os lembretes pendentes (e isso também mantém o Render acordado). A Action
+[`reminders.yml`](../.github/workflows/reminders.yml) faz a mesma chamada, mas só na mão: o agendamento
+do GitHub atrasava (um lembrete das 7:30 chegou às 7:52), por isso não é mais ele que dispara.
 
 1. **Crie as chaves de notificação** no seu computador, na pasta do projeto:
    ```bash
    npx -w apps/api web-push generate-vapid-keys
    ```
    Aparecem duas chaves, `Public Key` e `Private Key`.
-   E uma senha para a Action (pelo menos 20 caracteres):
+   E uma senha para chamar os lembretes, o `CRON_SECRET` (pelo menos 20 caracteres):
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
    ```
@@ -168,21 +170,38 @@ Quem manda é a Action [`reminders.yml`](../.github/workflows/reminders.yml): a 
 3. **No GitHub**, em **Settings → Secrets and variables → Actions**, crie:
    - `API_URL` = o endereço da API (ex.: `https://kortaki-api.onrender.com`, sem `/` no final)
    - `CRON_SECRET` = o mesmo valor do Render
+
+   (Servem para rodar a Action **Lembretes** na mão.)
 4. **Na Vercel não precisa de nada**: o app pega a chave pública pela própria API (`GET /push/public-key`).
 5. Quando o Render terminar de publicar, rode a primeira vez na mão: **Actions → Lembretes → Run
    workflow**. Tem que ficar verde e mostrar algo como
    `{"reminders":0,"notifications":0,"removedDevices":0}`.
    - `401 Senha inválida`: o `CRON_SECRET` do GitHub não é igual ao do Render.
    - `503 Lembretes desligados`: o Render ainda não tem o `CRON_SECRET` (ou não terminou de publicar).
-6. No app, entre como cliente → **Perfil → Lembretes**: a mensagem "Os lembretes estão indisponíveis no
+6. **No cron-job.org**, crie a conta e clique em **Create cronjob**:
+   - **Title**: `Kortakí lembretes`
+   - **URL**: `https://kortaki-api.onrender.com/reminders/send` (o endereço da API + `/reminders/send`)
+   - **Execution schedule**: **Every 5 minutes**
+   - Aba **Advanced**:
+     - **Request method**: `POST` (com GET a API responde 404)
+     - **Headers** → **Add**: nome `Authorization`, valor `Bearer ` seguido do `CRON_SECRET`
+       (a palavra `Bearer`, um espaço e a senha, sem aspas)
+     - **Timeout** (se aparecer): o maior que der
+   - Salve e use **Test run**: tem que voltar `200` com o mesmo `{"reminders":...}` do passo 5.
+     `401` = cabeçalho errado (falta o `Bearer `, sobrou espaço ou o valor não é o do Render).
+   - Se a API estava dormindo, a primeira chamada pode dar timeout: ela acorda o Render, e as
+     próximas (a cada 5 minutos) já funcionam. Chamar de novo nunca manda o mesmo lembrete duas
+     vezes: cada lembrete é marcado como enviado no banco antes de sair.
+   - Em **Notifications**, ligue o aviso por email quando falhar várias vezes seguidas.
+7. No app, entre como cliente → **Perfil → Lembretes**: a mensagem "Os lembretes estão indisponíveis no
    momento" some e dá para ativar (no iPhone, só com o app instalado na tela inicial). Ative, aceite as
    notificações e marque um horário para daqui a pouco mais de 2 horas: o lembrete chega quando faltarem
-   2 horas (a Action roda a cada 15 minutos, então pode atrasar um pouco).
+   2 horas (o cron-job.org chama a cada 5 minutos, então pode atrasar até uns 5 minutos).
 
 > **Não troque as chaves VAPID depois de publicar**: os aparelhos já cadastrados param
 > de receber, e cada cliente precisa desligar e ligar os lembretes de novo no Perfil.
 
-> **Horas do Render:** acordar a API a cada 15 minutos deixa ela ligada quase o mês
+> **Horas do Render:** chamar a API a cada 5 minutos deixa ela ligada quase o mês
 > inteiro (~744 horas). O plano grátis dá 750 horas por mês **somadas entre todos os
 > serviços grátis da sua conta**. Se você tiver outro serviço grátis no Render, as
 > horas podem acabar antes do fim do mês.
@@ -228,7 +247,7 @@ Abra o endereço da Vercel e teste:
       com o ícone K e sem a barra do navegador.
 - [ ] **Lembretes:** no app instalado, entre como cliente, vá em **Perfil** e ligue
       **Lembretes de agendamento**. Marque um horário para daqui a 2h30: cerca de
-      30 minutos depois chega o lembrete "Daqui a pouco". Tocar nele abre os agendamentos.
+      30 minutos depois (até uns 5 minutos a mais) chega o lembrete "Daqui a pouco". Tocar nele abre os agendamentos.
 
 ---
 
@@ -256,7 +275,7 @@ Abra o endereço da Vercel e teste:
 | Render | `WEB_URL` | endereço da Vercel (mais de um: separe com vírgula) |
 | Render | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | chaves das notificações (passo 7) |
 | Render | `VAPID_SUBJECT` | opcional: `mailto:...` ou `https://...` enviado com as notificações |
-| Render | `CRON_SECRET` | senha da Action dos lembretes (o `render.yaml` cria uma; tem que ser igual à do GitHub) |
+| Render | `CRON_SECRET` | senha dos lembretes (o `render.yaml` cria uma; tem que ser igual à do GitHub e à do cron-job.org) |
 | Render | `STRIPE_SECRET_KEY` | `sk_test_...` do Stripe (passo 8) |
 | Render | `STRIPE_WEBHOOK_SECRET` | `whsec_...` do webhook criado no Stripe (passo 8) |
 | Render | `NOMINATIM_CONTACT` | opcional: email ou site de contato enviado ao Nominatim |
@@ -264,4 +283,5 @@ Abra o endereço da Vercel e teste:
 | GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |
 | GitHub (secret) | `API_URL` | endereço do Render |
 | GitHub (secret) | `CRON_SECRET` | o mesmo do Render |
+| cron-job.org | cabeçalho `Authorization` | `Bearer ` + o `CRON_SECRET` do Render (passo 7) |
 | GitHub (secret) | `NOMINATIM_CONTACT` | opcional, o mesmo do Render (workflow "Preencher coordenadas") |

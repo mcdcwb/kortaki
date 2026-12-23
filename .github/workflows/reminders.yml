@@ -1,21 +1,19 @@
-# A cada 15 minutos: acorda a API (o Render grátis dorme sem uso) e manda
-# os lembretes de agendamento que chegaram na hora.
+# Só na mão (Actions > Lembretes > Run workflow): acorda a API e manda os
+# lembretes de agendamento que chegaram na hora.
+#
+# Quem chama a API a cada 5 minutos é o cron-job.org (veja docs/DEPLOY.md,
+# passo 7). O agendamento do GitHub atrasava (às vezes mais de 20 minutos),
+# por isso saiu daqui. Este workflow fica para testar ou mandar na hora.
 #
 # Precisa de dois "secrets" no GitHub (Settings > Secrets and variables > Actions):
 #   API_URL      endereço da API no Render, ex.: https://kortaki-api.onrender.com
 #   CRON_SECRET  o mesmo valor do CRON_SECRET configurado no Render
-#
-# Atenção: o GitHub pode atrasar (ou pular) execuções agendadas quando está
-# sobrecarregado, e desliga o agendamento depois de 60 dias sem commits no
-# repositório. Dá para rodar na mão em Actions > Lembretes > Run workflow.
 name: Lembretes
 
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch: # botão "Run workflow"
 
-# Se uma execução atrasar, a próxima espera em vez de rodar junto
+# Duas execuções na mão ao mesmo tempo: a segunda espera
 concurrency:
   group: lembretes
   cancel-in-progress: false

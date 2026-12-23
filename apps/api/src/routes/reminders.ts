@@ -5,8 +5,8 @@ import { HttpError } from '../lib/http-error.js'
 import { sendDueReminders } from '../lib/reminders.js'
 
 /**
- * Called every 15 minutes by a GitHub Action (.github/workflows/reminders.yml),
- * which also wakes the free server up. Protected by CRON_SECRET.
+ * Called every 5 minutes by cron-job.org (and by hand by the "Lembretes" GitHub
+ * Action). Protected by CRON_SECRET: header "Authorization: Bearer <CRON_SECRET>".
  */
 export const remindersRouter = Router()
 

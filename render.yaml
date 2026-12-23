@@ -34,7 +34,7 @@ services:
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
-      - key: CRON_SECRET # senha do GitHub Action dos lembretes (copie para o GitHub)
+      - key: CRON_SECRET # senha dos lembretes (copie para o GitHub e o cron-job.org)
         generateValue: true
       # Planos com pagamento online (Stripe em modo teste). Vazio = "Assinar" desligado.
       - key: STRIPE_SECRET_KEY # sk_test_... (Stripe > Developers > API keys)

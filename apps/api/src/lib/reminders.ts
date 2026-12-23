@@ -6,7 +6,7 @@ import { addDays, minutesToTime, nowInZone } from './timezone.js'
 
 // Booking reminders: 1 day before and 2 hours before.
 //
-// A GitHub Action calls POST /reminders/send every 15 minutes. Each call
+// cron-job.org calls POST /reminders/send every 5 minutes (docs/DEPLOY.md). Each call
 // sends the reminders whose moment has arrived. A reminder is marked as sent
 // in the database BEFORE being sent, so two calls at the same time never
 // send the same one twice. Cancelled bookings never get reminders.
@@ -22,7 +22,7 @@ const RULES: Record<Kind, { before: number; field: 'dayReminderSentAt' | 'soonRe
 
 const ACTIVE: AppointmentStatus[] = ['PENDING', 'CONFIRMED']
 
-/** At most this many bookings per call (the next call, 15 min later, sends the rest). */
+/** At most this many bookings per call (the next call, 5 min later, sends the rest). */
 const BATCH = 200
 
 const appointmentSelect = {

@@ -52,7 +52,7 @@ export const envSchema = z
     VAPID_PRIVATE_KEY: optionalSecret,
     /** Contact sent to Google/Apple with each notification (https: or mailto:). */
     VAPID_SUBJECT: z.string().default('https://github.com/mcdcwb/kortaki'),
-    /** Password of the GitHub Action that sends the reminders. Empty: the route is off. */
+    /** Password of whoever calls POST /reminders/send (cron-job.org). Empty: the route is off. */
     CRON_SECRET: optionalSecret.refine(
       (value) => value === undefined || value.length >= 20,
       'CRON_SECRET precisa ter pelo menos 20 caracteres',
