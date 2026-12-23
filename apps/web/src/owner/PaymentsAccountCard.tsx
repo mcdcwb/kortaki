@@ -102,35 +102,36 @@ export function PaymentsAccountCard() {
                   {error}
                 </p>
               )}
-
-              {data.state === 'ACTIVE' ? (
-                <button
-                  type="button"
-                  onClick={() => open('dashboard')}
-                  disabled={link.isPending}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink underline disabled:opacity-60"
-                >
-                  {link.isPending ? 'Abrindo...' : 'Ver pagamentos e repasses no Stripe'}
-                  <ExternalLink className="size-4" aria-hidden />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => open('onboarding')}
-                  disabled={link.isPending}
-                  className="mt-3 flex h-11 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
-                >
-                  {link.isPending
-                    ? 'Abrindo o Stripe...'
-                    : data.state === 'PENDING'
-                      ? 'Continuar cadastro'
-                      : 'Conectar conta'}
-                </button>
-              )}
             </>
           )}
         </div>
       </div>
+
+      {/* Below the icon row, so it takes the whole width of the card (centered) */}
+      {!data.demo &&
+        data.available &&
+        (data.state === 'ACTIVE' ? (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => open('dashboard')}
+              disabled={link.isPending}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink underline disabled:opacity-60"
+            >
+              {link.isPending ? 'Abrindo...' : 'Ver pagamentos e repasses no Stripe'}
+              <ExternalLink className="size-4" aria-hidden />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => open('onboarding')}
+            disabled={link.isPending}
+            className="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
+          >
+            {link.isPending ? 'Abrindo o Stripe...' : data.state === 'PENDING' ? 'Continuar cadastro' : 'Conectar conta'}
+          </button>
+        ))}
     </section>
   )
 }
