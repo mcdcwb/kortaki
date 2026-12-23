@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { establishmentManifest } from '../lib/app-manifest.js'
 import { chosenServices, serviceChoiceFields, serviceListOrder } from '../lib/appointment-services.js'
+import { payoutAccountOf } from '../lib/connect.js'
 import { paymentsEnabled } from '../lib/stripe.js'
 import { PAGE_SIZE, pageQuery, publicReviewSelect, ratingSummary, toPublicReview } from '../lib/reviews.js'
 import { bookingWindow, getAvailability } from '../lib/booking.js'
@@ -44,16 +45,21 @@ async function findBySlug(slug: string) {
       timezone: true,
       isDemo: true,
       owner: { select: { email: true } },
+      stripeAccountId: true,
+      stripeAccountStatus: true,
     },
   })
   if (!establishment) throw new HttpError(404, 'Estabelecimento não encontrado')
-  // The owner's email never leaves here: it only says whether this is the demo barbershop
-  const { owner, isDemo, ...rest } = establishment
+  // The owner's email and the Stripe account never leave here
+  const { owner, isDemo, stripeAccountId, stripeAccountStatus, ...rest } = establishment
   // fictional: a search example, nobody books there (the page points to the demo barbershop)
   const fictional = isFictional({ slug: rest.slug, isDemo })
   // demo: phones and address are made up (the buttons on the page don't open anything)
   const demo = fictional || isDemoEstablishment({ slug: rest.slug, ownerEmail: owner.email })
-  return { ...rest, demo, fictional }
+  // Plans can be subscribed only with an active Stripe account to receive the money
+  const canSubscribe =
+    paymentsEnabled && Boolean(payoutAccountOf({ slug: rest.slug, isDemo, stripeAccountId, stripeAccountStatus, owner }))
+  return { ...rest, demo, fictional, canSubscribe }
 }
 
 // ─── Search ────────────────────────────────────────────────
@@ -90,7 +96,7 @@ publicRouter.post('/search/pins', async (req, res) => {
 const LATEST_REVIEWS = 3
 
 publicRouter.get('/establishments/:slug', async (req, res) => {
-  const { id, timezone, ...establishment } = await findBySlug(req.params.slug)
+  const { id, timezone, canSubscribe, ...establishment } = await findBySlug(req.params.slug)
 
   const [businessHours, services, professionals, rating, latestReviews, plans] = await Promise.all([
     readWeek(id),
@@ -152,9 +158,11 @@ publicRouter.get('/establishments/:slug', async (req, res) => {
     plans: plans.map(({ items, ...plan }) => ({
       ...plan,
       items: items.map(({ service, ...item }) => ({ ...item, serviceName: service.name })),
+      /** false: no "Assinar" ("Assinatura indisponível no momento") */
+      canSubscribe,
     })),
-    /** false: Stripe isn't set up, "Assinar" is turned off */
-    paymentsEnabled,
+    /** Same as each plan's canSubscribe (apps installed before it read this one) */
+    paymentsEnabled: canSubscribe,
     // The days the client can choose, in the establishment's time zone
     bookingWindow: { firstDay: today.date, lastDay },
   })

@@ -3,7 +3,7 @@ import { addMonths, periodOf, weekOf } from '../src/lib/plans.js'
 import { prisma } from '../src/lib/prisma.js'
 import { setStripeApi } from '../src/lib/stripe.js'
 import { api, bearer, book, createBusinessWithTeam, createClient } from './helpers.js'
-import { createStripeFake, sendStripeEvent, stripeSubscription } from './stripe-fake.js'
+import { connectPlanEstablishment, createStripeFake, sendStripeEvent, stripeSubscription } from './stripe-fake.js'
 
 // "Agora": segunda-feira, 07/12/2026, 10:00 em São Paulo.
 // Período pago das assinaturas dos testes: 01/12 a 15/12 (o seguinte vai até 15/01).
@@ -32,7 +32,10 @@ async function createPlan(biz: Business, items: Item[], extra: object = {}) {
     .set(biz.auth)
     .send({ name: 'Plano Corte', priceCents: 9990, items, ...extra })
     .expect(201)
-  return res.body.plan.id as string
+  const id = res.body.plan.id as string
+  // Recebe pelo Stripe Connect: sem conta ativa, ninguém assina (ver connect.test.ts)
+  await connectPlanEstablishment(id)
+  return id
 }
 
 let subCounter = 0
@@ -131,13 +134,16 @@ describe('planos: dono', () => {
     expect((await prisma.plan.findUniqueOrThrow({ where: { id } })).active).toBe(true)
   })
 
-  it('com assinantes, o preço e os serviços não mudam; nome e descrição sim', async () => {
+  it('com assinantes, os serviços não mudam; nome, descrição e preço sim', async () => {
     const biz = await createBusinessWithTeam()
     const client = await createClient()
     const id = await createPlan(biz, [{ serviceId: biz.corte, quantityPerMonth: 4 }])
     await subscribe(client, id)
 
-    await api().patch(`/owner/plans/${id}`).set(biz.auth).send({ priceCents: 1000 }).expect(409)
+    // O preço muda só para quem assinar depois: quem já assina continua pagando o antigo
+    await api().patch(`/owner/plans/${id}`).set(biz.auth).send({ priceCents: 12990 }).expect(200)
+    const current = await api().get('/subscriptions').set(bearer(client.token)).expect(200)
+    expect(current.body.subscriptions[0].plan.priceCents).toBe(9990)
     await api()
       .patch(`/owner/plans/${id}`)
       .set(biz.auth)
@@ -189,7 +195,7 @@ describe('planos: assinatura e pagamento (Stripe)', () => {
     const checkout = stripe.checkouts[0]
     expect(checkout).toMatchObject({
       mode: 'subscription',
-      line_items: [{ price_data: { currency: 'brl', unit_amount: 9990, recurring: { interval: 'month' } } }],
+      line_items: [{ price: stripe.prices[0].id, quantity: 1 }],
       subscription_data: { metadata: { planId: id, clientId: client.user.id } },
     })
     // Voltar da tela de pagamento não ativa nada: sem aviso do Stripe, sem plano

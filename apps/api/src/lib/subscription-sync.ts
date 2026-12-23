@@ -34,6 +34,11 @@ function periodOf(subscription: Stripe.Subscription) {
   }
 }
 
+/** What the client pays per month (null if Stripe didn't say). */
+function priceOf(subscription: Stripe.Subscription): number | null {
+  return subscription.items.data[0]?.price?.unit_amount ?? null
+}
+
 /** Page where the client pays a charge that failed (null when nothing is pending). */
 function pendingInvoiceUrl(subscription: Stripe.Subscription, status: SubscriptionStatus): string | null {
   if (status !== 'PAST_DUE') return null
@@ -52,25 +57,33 @@ export async function saveSubscription(subscription: Stripe.Subscription) {
     cancelAtPeriodEnd: subscription.cancel_at_period_end || subscription.cancel_at !== null,
     pendingInvoiceUrl: pendingInvoiceUrl(subscription, status),
   }
+  const priceCents = priceOf(subscription)
 
   const existing = await prisma.subscription.findUnique({
     where: { stripeSubscriptionId: subscription.id },
     select: { id: true },
   })
   if (existing) {
-    return prisma.subscription.update({ where: { id: existing.id }, data })
+    return prisma.subscription.update({ where: { id: existing.id }, data: { ...data, ...(priceCents !== null && { priceCents }) } })
   }
 
   // First notice: who and which plan come from what the app sent to Checkout
   const { planId, clientId } = subscription.metadata
   if (!planId || !clientId) return null
-  const plan = await prisma.plan.findUnique({ where: { id: planId }, select: { establishmentId: true } })
+  const plan = await prisma.plan.findUnique({ where: { id: planId }, select: { establishmentId: true, priceCents: true } })
   const client = await prisma.user.findUnique({ where: { id: clientId }, select: { id: true } })
   if (!plan || !client) return null
 
   try {
     return await prisma.subscription.create({
-      data: { ...data, stripeSubscriptionId: subscription.id, planId, clientId, establishmentId: plan.establishmentId },
+      data: {
+        ...data,
+        priceCents: priceCents ?? plan.priceCents,
+        stripeSubscriptionId: subscription.id,
+        planId,
+        clientId,
+        establishmentId: plan.establishmentId,
+      },
     })
   } catch (error) {
     // Two notices at the same moment: the other one already created it

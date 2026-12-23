@@ -234,8 +234,8 @@ function PlansSection({ data }: { data: PublicPage }) {
                   </Link>
                 ) : user?.role === 'OWNER' ? null : current ? (
                   <p className="text-center text-sm text-ink-faint">Você já assina outro plano aqui.</p>
-                ) : !data.paymentsEnabled ? (
-                  <p className="text-center text-sm text-ink-faint">Assinatura online indisponível no momento.</p>
+                ) : !plan.canSubscribe ? (
+                  <p className="text-center text-sm text-ink-faint">Assinatura indisponível no momento.</p>
                 ) : !user ? (
                   <Link
                     to={authLink('/entrar', `/${establishment.slug}#planos`)}

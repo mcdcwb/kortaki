@@ -439,6 +439,7 @@ export async function seedDemo(prisma: PrismaClient, now = new Date()) {
       cancelAtPeriodEnd: s.cancelAtPeriodEnd ?? false,
       // Demo only: these subscriptions don't exist on Stripe (cancelling only changes the database)
       stripeSubscriptionId: `demo_sub_${s.index + 1}`,
+      priceCents: PLANS.find((p) => p.key === s.plan)!.priceCents,
       currentPeriodStart: s.start,
       currentPeriodEnd: s.end,
       createdAt: s.paid.at(-1)?.start ?? s.start,

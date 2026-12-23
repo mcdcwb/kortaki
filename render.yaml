@@ -41,3 +41,10 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET # whsec_... do webhook criado no Stripe (docs/DEPLOY.md, passo 8)
         sync: false
+      # Stripe Connect: cada estabelecimento recebe na própria conta (docs/plano-connect.md)
+      - key: STRIPE_CONNECT_WEBHOOK_SECRET # whsec_... do destino "contas conectadas" (passo 8)
+        sync: false
+      - key: STRIPE_DEMO_ACCOUNT_ID # acct_... conta conectada de teste que recebe os planos da demo
+        sync: false
+      - key: KORTAKI_FEE_PERCENT # taxa do Kortakí em %; em produção precisa cobrir a taxa do Stripe
+        value: "0"

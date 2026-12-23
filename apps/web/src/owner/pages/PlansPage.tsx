@@ -1,4 +1,5 @@
-import { Repeat } from 'lucide-react'
+import { CreditCard, Repeat } from 'lucide-react'
+import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorBlock, LoadingBlock } from '../../components/QueryState'
 import { formatPrice } from '../../lib/format'
@@ -20,6 +21,7 @@ export function PlansPage() {
         subtitle="Assinaturas mensais que o cliente paga pelo app."
         action={data && data.plans.length > 0 && <NewButton to={NEW} label="Novo" />}
       />
+      {data && !data.canSell && <ConnectNotice />}
       {isPending ? (
         <LoadingBlock />
       ) : error ? (
@@ -35,6 +37,27 @@ export function PlansPage() {
         <PlanLists plans={data.plans} />
       )}
     </>
+  )
+}
+
+/** Without an active Stripe account the plans show up on the page, but nobody can subscribe. */
+function ConnectNotice() {
+  return (
+    <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl bg-warn-soft p-4 text-warn ring-1 ring-warn-line">
+      <CreditCard className="mt-0.5 size-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">Conecte sua conta para vender planos</p>
+        <p className="mt-0.5 text-sm">
+          Os clientes veem os planos, mas só conseguem assinar quando sua conta para receber pagamentos estiver ativa.
+        </p>
+        <Link
+          to="/painel/ajustes#receber-pagamentos"
+          className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-warn underline"
+        >
+          Receber pagamentos
+        </Link>
+      </div>
+    </div>
   )
 }
 

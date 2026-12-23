@@ -425,7 +425,7 @@ export type OwnerPlan = {
   items: OwnerPlanItem[]
   /** Subscriptions in good standing or with a pending payment */
   subscriberCount: number
-  /** Has subscribers: price and services can't change */
+  /** Has subscribers: services can't change (the price can; current subscribers keep theirs) */
   locked: boolean
 }
 
@@ -442,6 +442,8 @@ export type Subscriber = {
   status: 'ACTIVE' | 'PAST_DUE' | 'CANCELED'
   cancelAtPeriodEnd: boolean
   currentPeriodEnd: string
+  /** What this subscriber pays (may differ from the plan's current price) */
+  priceCents: number
   createdAt: string
   client: { name: string; phone: string | null; avatarUrl: string | null }
 }
@@ -452,7 +454,8 @@ export function usePlans() {
   const request = useOwnerRequest()
   return useQuery({
     queryKey: plansKey,
-    queryFn: () => request<{ plans: OwnerPlan[] }>('/owner/plans'),
+    /** canSell false: no active Stripe account, clients can't subscribe */
+    queryFn: () => request<{ plans: OwnerPlan[]; canSell: boolean }>('/owner/plans'),
   })
 }
 
@@ -489,6 +492,39 @@ export function useDeletePlan() {
       queryClient.invalidateQueries({ queryKey: plansKey })
       queryClient.invalidateQueries({ queryKey: ['public'] })
     },
+  })
+}
+
+// ─── Receber pagamentos (Stripe Connect) ─────────────────
+
+export type PaymentsAccountState = 'NOT_CONNECTED' | 'PENDING' | 'ACTIVE'
+
+export type PaymentsAccount = {
+  state: PaymentsAccountState
+  /** Demo account: can't connect */
+  demo: boolean
+  /** false: online payment off (Stripe not set up) or demo */
+  available: boolean
+}
+
+const paymentsAccountKey = ['owner', 'payments-account']
+
+/** poll: just back from Stripe's sign-up, checks again every 5 s while it's pending. */
+export function usePaymentsAccount(poll = false) {
+  const request = useOwnerRequest()
+  return useQuery({
+    queryKey: paymentsAccountKey,
+    queryFn: () => request<PaymentsAccount>('/owner/payments-account'),
+    refetchInterval: (query) => (poll && query.state.data?.state === 'PENDING' ? 5000 : false),
+  })
+}
+
+/** A single-use link to Stripe: its sign-up page, or the business's dashboard there. */
+export function usePaymentsLink() {
+  const request = useOwnerRequest()
+  return useMutation({
+    mutationFn: (kind: 'onboarding' | 'dashboard') =>
+      request<{ url: string }>(`/owner/payments-account/${kind}-link`, { method: 'POST' }),
   })
 }
 

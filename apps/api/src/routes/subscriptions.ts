@@ -2,7 +2,10 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { env } from '../env.js'
 import { HttpError } from '../lib/http-error.js'
+import { payoutAccountOf, payoutTargetSelect } from '../lib/connect.js'
+import { ensurePlanPrice } from '../lib/plan-price.js'
 import { usageOf } from '../lib/plans.js'
+import { siteAddress } from '../lib/site.js'
 import { prisma } from '../lib/prisma.js'
 import { paymentsEnabled, stripeApi } from '../lib/stripe.js'
 import { saveSubscription } from '../lib/subscription-sync.js'
@@ -13,6 +16,8 @@ import { assertDemoCanUse, assertNotFictional } from '../demo/demo-scope.js'
 export const subscriptionsRouter = Router()
 
 subscriptionsRouter.use(requireAuth, requireRole('CLIENT'))
+
+export const SUBSCRIPTION_UNAVAILABLE = 'Assinatura indisponível no momento.'
 
 /** Subscriptions that still matter: paid, or with a charge to pay. */
 const CURRENT_STATUSES = ['ACTIVE', 'PAST_DUE'] as const
@@ -31,6 +36,7 @@ subscriptionsRouter.get('/', async (req, res) => {
       currentPeriodEnd: true,
       cancelAtPeriodEnd: true,
       pendingInvoiceUrl: true,
+      priceCents: true,
       createdAt: true,
       plan: {
         select: {
@@ -49,12 +55,13 @@ subscriptionsRouter.get('/', async (req, res) => {
   })
 
   const result = await Promise.all(
-    subscriptions.map(async ({ plan, establishment, ...sub }) => {
+    subscriptions.map(async ({ plan, establishment, priceCents, ...sub }) => {
       const usage = await usageOf(prisma, { ...sub, plan }, establishment.timezone, now)
       const { timezone: _timezone, ...place } = establishment
       return {
         ...sub,
-        plan: { id: plan.id, name: plan.name, priceCents: plan.priceCents },
+        // What this client pays (the plan's price may have changed after they subscribed)
+        plan: { id: plan.id, name: plan.name, priceCents },
         establishment: place,
         items: usage.map((u, i) => ({ ...u, serviceName: plan.items[i].service.name })),
       }
@@ -67,11 +74,6 @@ subscriptionsRouter.get('/', async (req, res) => {
 const checkoutSchema = z.object({
   planId: z.string({ error: 'Plano não encontrado' }).min(1, 'Plano não encontrado'),
 })
-
-/** The site address the client is on (one of WEB_URL), to come back to after paying. */
-function siteAddress(origin: string | undefined): string {
-  return origin && env.WEB_URL.includes(origin) ? origin : env.WEB_URL[0]
-}
 
 /**
  * Starts subscribing: creates the payment page on Stripe and returns its
@@ -89,13 +91,20 @@ subscriptionsRouter.post('/checkout', async (req, res) => {
       name: true,
       description: true,
       priceCents: true,
+      stripeProductId: true,
+      stripePriceId: true,
+      stripePriceCents: true,
       establishmentId: true,
-      establishment: { select: { name: true, slug: true } },
+      establishment: { select: { name: true, ...payoutTargetSelect } },
     },
   })
   if (!plan) throw new HttpError(404, 'Plano não encontrado')
   await assertNotFictional(plan.establishmentId)
   await assertDemoCanUse(clientId, plan.establishmentId)
+
+  // The money goes to the business's own Stripe account: without an active one, no subscribing
+  const destination = payoutAccountOf(plan.establishment)
+  if (!destination) throw new HttpError(409, SUBSCRIPTION_UNAVAILABLE)
 
   // One plan per business per client
   const current = await prisma.subscription.findFirst({
@@ -117,6 +126,9 @@ subscriptionsRouter.post('/checkout', async (req, res) => {
     await prisma.user.update({ where: { id: clientId }, data: { stripeCustomerId: customerId } })
   }
 
+  // The plan's product and price on Stripe (created once, reused by every subscriber)
+  const price = await ensurePlanPrice(plan)
+
   const site = siteAddress(req.header('origin'))
   // Who and which plan: read back when Stripe's notices arrive
   const metadata = { planId: plan.id, clientId }
@@ -125,22 +137,15 @@ subscriptionsRouter.post('/checkout', async (req, res) => {
     customer: customerId,
     client_reference_id: clientId,
     locale: 'pt-BR',
-    line_items: [
-      {
-        quantity: 1,
-        // Price made here: the plan's current price (editing it later only affects new subscribers)
-        price_data: {
-          currency: 'brl',
-          unit_amount: plan.priceCents,
-          recurring: { interval: 'month' },
-          product_data: {
-            name: `${plan.name} · ${plan.establishment.name}`,
-            ...(plan.description && { description: plan.description }),
-          },
-        },
-      },
-    ],
-    subscription_data: { metadata },
+    line_items: [{ price, quantity: 1 }],
+    subscription_data: {
+      metadata,
+      // Destination charge: each payment goes to the business's account, in its name
+      on_behalf_of: destination,
+      transfer_data: { destination },
+      // Kortakí's share, fixed in the subscription when it's created
+      ...(env.KORTAKI_FEE_PERCENT > 0 && { application_fee_percent: env.KORTAKI_FEE_PERCENT }),
+    },
     metadata,
     success_url: `${site}/perfil/planos?assinatura=ok`,
     cancel_url: `${site}/${plan.establishment.slug}#planos`,

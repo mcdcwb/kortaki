@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
 import { isAddressComplete } from '../../lib/address'
 import { IncompleteAddressNotice } from '../IncompleteAddressNotice'
+import { PaymentsAccountCard } from '../PaymentsAccountCard'
 import { SearchSetupNotice } from '../SearchSetupNotice'
 import { useEstablishment } from '../queries'
 import { ShareLinkCard } from '../ShareLinkCard'
@@ -69,6 +70,8 @@ export function SettingsPage() {
           </IncompleteAddressNotice>
         </div>
       )}
+
+      <PaymentsAccountCard />
 
       <ul className="divide-y divide-line-soft overflow-hidden rounded-2xl bg-card ring-1 ring-line">
         {items.map(({ to, label, description, icon: Icon }) => (

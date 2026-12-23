@@ -21,6 +21,13 @@ enum SubscriptionStatus {
   CANCELED // encerrada
 }
 
+// Conta do estabelecimento no Stripe Connect (onde ele recebe o dinheiro dos planos).
+// Sem conta (stripe_account_id vazio) = "Não conectado"
+enum PaymentAccountStatus {
+  PENDING // cadastro no Stripe incompleto, ou conta restringida
+  ACTIVE // pode vender planos (cobranças e repasses liberados)
+}
+
 enum PhoneType {
   LANDLINE // fixo
   MOBILE // celular
@@ -121,6 +128,9 @@ model Establishment {
   geocodedAddress String? @map("geocoded_address")
   // Estabelecimento fictício da demonstração (só o seed cria e apaga)
   isDemo        Boolean  @default(false) @map("is_demo")
+  // Conta conectada no Stripe (acct_...) e situação dela, atualizada pelo webhook do Connect
+  stripeAccountId     String?               @unique @map("stripe_account_id")
+  stripeAccountStatus PaymentAccountStatus? @map("stripe_account_status")
   timezone      String   @default("America/Sao_Paulo")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
@@ -313,6 +323,11 @@ model Plan {
   priceCents      Int       @map("price_cents") // preço mensal em centavos
   active          Boolean   @default(true) // desativado: some da página, quem já assina continua
   deletedAt       DateTime? @map("deleted_at") // excluído depois de ter tido assinantes (ver Service.deletedAt)
+  // Produto e preço do plano no Stripe: criados no primeiro checkout e reaproveitados.
+  // Valor mudou: preço novo (o antigo é arquivado; quem já assina continua nele)
+  stripeProductId  String? @map("stripe_product_id")
+  stripePriceId    String? @map("stripe_price_id")
+  stripePriceCents Int?    @map("stripe_price_cents") // valor do stripe_price_id
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
@@ -346,6 +361,8 @@ model Subscription {
   establishmentId      String             @map("establishment_id")
   status               SubscriptionStatus @default(INCOMPLETE)
   stripeSubscriptionId String             @unique @map("stripe_subscription_id")
+  // Valor mensal que o cliente paga (o do Stripe). Pode ser diferente do preço atual do plano
+  priceCents           Int                @map("price_cents")
   // Mês já pago: [início, fim). Atualizado pelos avisos do Stripe (webhook)
   currentPeriodStart   DateTime           @map("current_period_start")
   currentPeriodEnd     DateTime           @map("current_period_end")

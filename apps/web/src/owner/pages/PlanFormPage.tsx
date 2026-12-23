@@ -56,7 +56,7 @@ export function PlanFormPage() {
       ) : (
         <>
           <PlanForm plan={plan} services={services.data!.services} />
-          {plan && <Subscribers planId={plan.id} />}
+          {plan && <Subscribers planId={plan.id} planPriceCents={plan.priceCents} />}
         </>
       )}
     </>
@@ -95,10 +95,10 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
   const listed = services.filter((s) => s.active || items.some((i) => i.serviceId === s.id))
 
   const { handleSubmit, submitting, fieldErrors, formError, clearFieldError } = useFormSubmit(async () => {
-    const data: PlanInput = { name, description, ...(plan && { active }) }
-    // With subscribers, price and services stay as they are
+    // null makes the API answer "Informe o preço"
+    const data: PlanInput = { name, description, priceCents: priceCents as number, ...(plan && { active }) }
+    // With subscribers, the services stay as they are (the price can change: current subscribers keep theirs)
     if (!locked) {
-      data.priceCents = priceCents as number // null makes the API answer "Informe o preço"
       data.items = items.map((i) => ({
         serviceId: i.serviceId,
         quantityPerMonth: i.mode === 'quantity' ? i.quantityPerMonth : null,
@@ -150,33 +150,36 @@ function PlanForm({ plan, services }: { plan?: OwnerPlan; services: Service[] })
         hint={`${description.length}/300`}
       />
 
+      <TextField
+        label="Preço mensal"
+        inputMode="numeric"
+        placeholder="R$ 0,00"
+        value={priceCents === null ? '' : formatPrice(priceCents)}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, '')
+          setPriceCents(digits ? parsePriceInput(digits) : null)
+          clearFieldError('priceCents')
+        }}
+        error={fieldErrors.priceCents}
+      />
+      {locked && plan && priceCents !== plan.priceCents && (
+        <p className="-mt-2 text-sm text-ink-faint">
+          O novo valor vale para quem assinar depois. Quem já assina continua pagando o valor de quando assinou.
+        </p>
+      )}
+
       {locked && plan ? (
         <div className="rounded-2xl bg-card p-4 ring-1 ring-line">
-          <p className="font-semibold text-ink">{formatPrice(plan.priceCents)}/mês</p>
-          <div className="mt-2">
-            <PlanItems items={plan.items} />
-          </div>
+          <p className="mb-2 text-sm font-medium text-ink">Serviços incluídos</p>
+          <PlanItems items={plan.items} />
           <p className="mt-3 flex items-start gap-2 rounded-xl bg-soft px-3 py-2 text-sm text-ink-muted">
             <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Este plano já tem assinantes, então o preço e os serviços não mudam. Para mudar, crie um plano novo e
-            desative este (quem já assina continua com ele).
+            Este plano já tem assinantes, então os serviços não mudam. Para mudar, crie um plano novo e desative este
+            (quem já assina continua com ele).
           </p>
         </div>
       ) : (
         <>
-          <TextField
-            label="Preço mensal"
-            inputMode="numeric"
-            placeholder="R$ 0,00"
-            value={priceCents === null ? '' : formatPrice(priceCents)}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, '')
-              setPriceCents(digits ? parsePriceInput(digits) : null)
-              clearFieldError('priceCents')
-            }}
-            error={fieldErrors.priceCents}
-          />
-
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-ink">Serviços incluídos</legend>
             {listed.length === 0 ? (
@@ -307,7 +310,7 @@ function situationOf(s: Subscriber) {
 }
 
 /** Who subscribes this plan, with their situation. */
-function Subscribers({ planId }: { planId: string }) {
+function Subscribers({ planId, planPriceCents }: { planId: string; planPriceCents: number }) {
   const { data, isPending, error, refetch } = usePlanSubscribers(planId)
 
   return (
@@ -331,6 +334,9 @@ function Subscribers({ planId }: { planId: string }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-ink">{s.client.name}</p>
                   {s.client.phone && <p className="truncate text-sm text-ink-faint">{formatPhone(s.client.phone)}</p>}
+                  {s.priceCents !== planPriceCents && (
+                    <p className="text-xs text-ink-faint">Paga {formatPrice(s.priceCents)}/mês (valor de quando assinou)</p>
+                  )}
                   {s.status === 'ACTIVE' && s.cancelAtPeriodEnd && (
                     <p className="text-xs text-warn">Vale até {formatShortDay(s.currentPeriodEnd)}</p>
                   )}

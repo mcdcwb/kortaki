@@ -112,6 +112,7 @@ describe('dono agenda para um cliente com conta', () => {
         establishmentId: establishment.id,
         status: 'ACTIVE',
         stripeSubscriptionId: 'sub_owner_booking',
+        priceCents: 9990,
         currentPeriodStart: new Date('2026-12-01T03:00:00Z'),
         currentPeriodEnd: new Date('2027-01-01T03:00:00Z'),
       },

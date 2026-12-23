@@ -49,6 +49,7 @@ async function subscribe(biz: Business, planId: string, status: 'ACTIVE' | 'CANC
       establishmentId: establishment.id,
       status,
       stripeSubscriptionId: `sub_${Math.random().toString(36).slice(2)}`,
+      priceCents: 9990,
       currentPeriodStart: new Date('2026-12-01T03:00:00Z'),
       currentPeriodEnd: new Date('2027-01-01T03:00:00Z'),
     },

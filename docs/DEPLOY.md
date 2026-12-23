@@ -210,24 +210,59 @@ do GitHub atrasava (um lembrete das 7:30 chegou às 7:52), por isso não é mais
 
 ## 8. Planos com pagamento (Stripe, modo teste)
 
-Opcional: sem isso os planos aparecem, mas o botão "Assinar" fica desligado.
+Opcional: sem isso os planos aparecem, mas o botão "Assinar" fica desligado. Cada estabelecimento
+recebe na própria conta, pelo **Stripe Connect** (detalhes em [plano-connect.md](plano-connect.md)).
+A conta Stripe do Kortakí precisa ser do **Brasil** (fora do Brasil não dá para cobrar taxa de
+estabelecimentos brasileiros).
 
 1. Crie a conta em [dashboard.stripe.com/register](https://dashboard.stripe.com/register) e
    deixe ligado o **modo de teste** (botão "Test mode" no topo).
 2. **Developers → API keys**: copie a **Secret key** (`sk_test_...`).
-3. **Developers → Webhooks → Add endpoint** (ou "Add destination"):
+3. **Developers → Webhooks → Add destination** (eventos da **sua conta**):
    - Endereço: `https://kortaki-api.onrender.com/stripe/webhook`
    - Eventos: `checkout.session.completed`, `customer.subscription.created`,
      `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
      `invoice.payment_failed`
    - Depois de criar, copie o **Signing secret** (`whsec_...`).
-4. **No Render**, em **Environment**, adicione `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
-5. Teste em `/barbearia-demo` → **Planos** → **Assinar** com o cartão `4242 4242 4242 4242`
+4. **Ligue o Connect** (ainda no modo teste): menu **Connect** → começar, e responda o perfil da
+   plataforma (marketplace/plataforma que recebe em nome de outros; contas com painel Express).
+5. **Developers → Webhooks → Add destination** de novo, agora com eventos das
+   **contas conectadas** ("Connected accounts"):
+   - Endereço: `https://kortaki-api.onrender.com/stripe/connect-webhook`
+   - Eventos: `account.updated` e `account.application.deauthorized`
+   - Copie o **Signing secret** deste destino (é outro `whsec_...`).
+6. **No Render**, em **Environment**, adicione:
+   - `STRIPE_SECRET_KEY` = a Secret key
+   - `STRIPE_WEBHOOK_SECRET` = o `whsec_` do passo 3
+   - `STRIPE_CONNECT_WEBHOOK_SECRET` = o `whsec_` do passo 5
+   - `KORTAKI_FEE_PERCENT` = a taxa do Kortakí em % (ex.: `5`; o `render.yaml` começa com `0`).
+     **Em produção ela precisa cobrir a taxa do Stripe**: na cobrança de destino quem paga a taxa do
+     Stripe (e as contestações) é o Kortakí.
+7. **Conta de teste da demo** (para visitantes testarem o pagamento na Barbearia Demonstrativa).
+   No seu computador, com o `apps/api/.env` tendo a `STRIPE_SECRET_KEY` e o `STRIPE_WEBHOOK_SECRET`:
+   ```bash
+   npm -w apps/api run stripe:demo-account
+   ```
+   - Aparece `Conta criada: acct_...` e um link. Abra o link e preencha o cadastro do Stripe com os
+     **dados de teste** que ele oferece (no modo teste há o botão de usar dados de teste; código de
+     SMS `000000`). Ao terminar, ele volta para a página da demo.
+   - Coloque o `acct_...` em `STRIPE_DEMO_ACCOUNT_ID` no `apps/api/.env` **e** no Render
+     (**Environment**). Só a id da conta, nenhuma chave.
+   - Rodar de novo com a variável preenchida mostra se a conta está **ativa** e dá um link novo para
+     terminar o cadastro, se faltar algo. Só coloque no Render depois de aparecer "ativa".
+8. Teste em `/barbearia-demo` → **Planos** → **Assinar** com o cartão `4242 4242 4242 4242`
    (qualquer data futura e CVC). Depois de pagar, **Perfil → Meus planos** mostra o plano.
-   Em **Developers → Webhooks** dá para ver cada aviso que o Stripe mandou e a resposta da API.
+   No Stripe, **Connect → Contas conectadas** → a conta da demo mostra o pagamento recebido.
+9. Num estabelecimento seu: **Ajustes → Receber pagamentos → Conectar conta**, faça o cadastro com os
+   dados de teste e volte. O card passa para **Ativo** (pode levar alguns segundos: quem avisa é o
+   webhook do passo 5) e mostra **Ver pagamentos e repasses no Stripe**.
 
 > Se a API estiver dormindo quando o aviso chegar, o Stripe tenta de novo sozinho
 > (por até 3 dias). A tela "Confirmando seu pagamento..." espera até 90 segundos.
+
+> **Assinaturas de teste de antes do Connect** continuam funcionando até serem canceladas
+> (o dinheiro delas fica na conta do Kortakí, sem repasse). Cancelar pelo painel do Stripe também
+> é seguro: o app recebe o aviso e atualiza.
 
 ---
 
@@ -278,6 +313,9 @@ Abra o endereço da Vercel e teste:
 | Render | `CRON_SECRET` | senha dos lembretes (o `render.yaml` cria uma; tem que ser igual à do GitHub e à do cron-job.org) |
 | Render | `STRIPE_SECRET_KEY` | `sk_test_...` do Stripe (passo 8) |
 | Render | `STRIPE_WEBHOOK_SECRET` | `whsec_...` do webhook criado no Stripe (passo 8) |
+| Render | `STRIPE_CONNECT_WEBHOOK_SECRET` | `whsec_...` do destino "contas conectadas" (passo 8) |
+| Render | `STRIPE_DEMO_ACCOUNT_ID` | `acct_...` da conta de teste da demo (passo 8) |
+| Render | `KORTAKI_FEE_PERCENT` | taxa do Kortakí em %; em produção precisa cobrir a taxa do Stripe |
 | Render | `NOMINATIM_CONTACT` | opcional: email ou site de contato enviado ao Nominatim |
 | Vercel | `VITE_API_URL` | endereço do Render (a chave pública dos lembretes vem da API, nada de VAPID aqui) |
 | GitHub (secret) | `DATABASE_URL` | Neon, com `-pooler` |

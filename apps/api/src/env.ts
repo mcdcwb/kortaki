@@ -77,6 +77,33 @@ export const envSchema = z
       (value) => value === undefined || value.startsWith('whsec_'),
       'STRIPE_WEBHOOK_SECRET começa com whsec_',
     ),
+    /**
+     * Stripe Connect: "whsec_..." of the event destination for CONNECTED ACCOUNTS events
+     * (account.updated), sent to /stripe/connect-webhook. Without it, a business's account
+     * status only updates when the owner comes back to the app.
+     */
+    STRIPE_CONNECT_WEBHOOK_SECRET: optionalSecret.refine(
+      (value) => value === undefined || value.startsWith('whsec_'),
+      'STRIPE_CONNECT_WEBHOOK_SECRET começa com whsec_',
+    ),
+    /**
+     * Test connected account (acct_...) that receives the demo barbershop's plans, so visitors can
+     * try the Checkout. Empty: the demo has no "Assinar".
+     */
+    STRIPE_DEMO_ACCOUNT_ID: optionalSecret.refine(
+      (value) => value === undefined || value.startsWith('acct_'),
+      'STRIPE_DEMO_ACCOUNT_ID começa com acct_',
+    ),
+    /**
+     * Kortakí's share of each plan payment, in percent (0 to 100, up to 2 decimals). Default 0.
+     * With destination charges Kortakí pays Stripe's fee: in production this must cover it.
+     */
+    KORTAKI_FEE_PERCENT: z.coerce
+      .number({ error: 'KORTAKI_FEE_PERCENT precisa ser um número (ex.: 5 ou 2.5)' })
+      .min(0, 'KORTAKI_FEE_PERCENT vai de 0 a 100')
+      .max(100, 'KORTAKI_FEE_PERCENT vai de 0 a 100')
+      .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-9, 'KORTAKI_FEE_PERCENT aceita até 2 casas decimais')
+      .default(0),
   })
   .superRefine((env, ctx) => {
 

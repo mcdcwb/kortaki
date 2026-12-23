@@ -91,22 +91,21 @@ serviço incluído, o plano é usado sozinho ("Coberto pelo seu plano").
 - **Modo teste:** nenhum dinheiro de verdade. A API recusa chaves de produção (`sk_live_`).
 - **Quem decide se está pago é o Stripe**, pelo aviso que ele manda para a API
   (webhook em `/stripe/webhook`, com assinatura conferida), e não a tela de volta do pagamento.
-- **Uma conta Stripe só:** por ser portfólio, todos os pagamentos caem na conta do Kortakí.
-
-### Como seria em produção
-
-Cada estabelecimento receberia na **própria conta**, com o
-[Stripe Connect](https://docs.stripe.com/connect):
-
-1. No painel, o dono tocaria em "Receber pagamentos" e criaria (ou ligaria) a conta dele no
-   Stripe por um cadastro do próprio Stripe (contas *Express*). O Kortakí guardaria o id da
-   conta (`acct_...`) no estabelecimento.
-2. Cada assinatura seria criada em nome dessa conta (`transfer_data.destination` /
-   `on_behalf_of`), então o dinheiro iria direto para o estabelecimento, e o nome dele
-   apareceria na fatura do cartão.
-3. O Kortakí poderia ficar com uma comissão em cada cobrança (`application_fee_percent`).
-4. Os avisos do Stripe viriam de cada conta conectada (webhook "Connect"), e o resto do
-   app (planos, usos, agenda) continuaria igual.
+- **Cada estabelecimento recebe na própria conta** ([Stripe Connect](https://docs.stripe.com/connect)).
+  Em **Ajustes → Receber pagamentos**, o dono faz o cadastro na página do próprio Stripe e volta para o
+  app. O card mostra *Não conectado*, *Cadastro pendente* ou *Ativo* (atualizado pelo webhook do Connect)
+  e, ativo, leva ao painel do Stripe do estabelecimento (pagamentos e repasses). Sem conta ativa, os
+  planos aparecem, mas sem "Assinar".
+- **Cobrança de destino:** a assinatura fica na conta do Kortakí e cada cobrança vai para a conta do
+  estabelecimento (`transfer_data.destination` + `on_behalf_of`), menos a taxa do Kortakí
+  (`KORTAKI_FEE_PERCENT`, padrão 0). Nesse modelo **a taxa do Stripe (e as contestações) ficam com o
+  Kortakí**: em produção, `KORTAKI_FEE_PERCENT` precisa cobrir a taxa do Stripe.
+- **Um produto e um preço por plano** no Stripe, criados no primeiro checkout e reaproveitados. Mudou o
+  valor: preço novo para quem assinar depois (o antigo é arquivado) e quem já assina continua pagando o
+  de antes.
+- **Demonstração:** o dono demo vê o card, mas não conecta. Os planos da Barbearia Demonstrativa caem numa
+  conta conectada de teste (`STRIPE_DEMO_ACCOUNT_ID`), para qualquer visitante testar o pagamento.
+- Plano detalhado (por que cobrança de destino, Brasil, Pix, webhooks): [docs/plano-connect.md](docs/plano-connect.md).
 
 ### Testar no computador
 
@@ -115,9 +114,16 @@ Cada estabelecimento receberia na **própria conta**, com o
 2. Em **Developers → API keys**, copie a **Secret key** (`sk_test_...`) para
    `STRIPE_SECRET_KEY` no `apps/api/.env`.
 3. Instale o [Stripe CLI](https://docs.stripe.com/stripe-cli), rode `stripe login` e depois
-   `stripe listen --forward-to localhost:3333/stripe/webhook`. Copie o `whsec_...` que
-   aparece para `STRIPE_WEBHOOK_SECRET` e reinicie a API. Deixe o `stripe listen` aberto.
-4. Com uma conta de cliente sua (não a demo), assine um plano em `/barbearia-demo` com um cartão de teste:
+   ```bash
+   stripe listen --forward-to localhost:3333/stripe/webhook --forward-connect-to localhost:3333/stripe/connect-webhook
+   ```
+   Copie o `whsec_...` que aparece para `STRIPE_WEBHOOK_SECRET` **e** `STRIPE_CONNECT_WEBHOOK_SECRET` (no
+   computador é o mesmo) e reinicie a API. Deixe o `stripe listen` aberto.
+4. Para a demo aceitar assinaturas, crie a conta conectada de teste e coloque o `acct_...` em
+   `STRIPE_DEMO_ACCOUNT_ID` (passo a passo em [docs/DEPLOY.md](docs/DEPLOY.md), passo 8).
+   Para testar um estabelecimento seu: **Ajustes → Receber pagamentos → Conectar conta** e, no cadastro
+   do Stripe, use os dados de teste que ele oferece.
+5. Com uma conta de cliente sua (não a demo), assine um plano em `/barbearia-demo` com um cartão de teste:
 
 | Cartão                | O que acontece                                  |
 | --------------------- | ----------------------------------------------- |

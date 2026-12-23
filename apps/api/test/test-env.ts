@@ -25,4 +25,7 @@ export const testEnv = {
   // Fake Stripe keys: the tests replace the calls to Stripe (test/stripe-fake.ts)
   STRIPE_SECRET_KEY: 'sk_test_chave_falsa_dos_testes',
   STRIPE_WEBHOOK_SECRET: 'whsec_segredo_falso_dos_testes',
+  STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_segredo_falso_do_connect',
+  STRIPE_DEMO_ACCOUNT_ID: 'acct_demo_dos_testes',
+  KORTAKI_FEE_PERCENT: '0',
 }

@@ -38,6 +38,7 @@ async function setup() {
       establishmentId: establishment.id,
       status: 'ACTIVE',
       stripeSubscriptionId: `sub_${establishment.id}`,
+      priceCents: 9990,
       currentPeriodStart: new Date('2026-12-01T03:00:00Z'),
       currentPeriodEnd: new Date('2027-01-01T03:00:00Z'),
     },

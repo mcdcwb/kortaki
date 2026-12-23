@@ -13,6 +13,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "seed": "tsx src/scripts/seed.ts",
     "geocode:backfill": "tsx src/scripts/geocode-backfill.ts",
+    "stripe:demo-account": "tsx src/scripts/create-demo-account.ts",
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest"

@@ -60,7 +60,7 @@ export type PublicPage = {
   latestReviews: PublicReview[]
   /** Active subscription plans */
   plans: PublicPlan[]
-  /** false: online payment isn't set up ("Assinar" off) */
+  /** Same as each plan's canSubscribe (kept for apps installed before it) */
   paymentsEnabled: boolean
   /** Days open for booking, e.g. "2026-12-07" to "2027-01-05" */
   bookingWindow: { firstDay: string; lastDay: string }
@@ -81,6 +81,8 @@ export type PublicPlan = {
   description: string | null
   priceCents: number
   items: PlanItem[]
+  /** false: no "Assinar" (the business has no active account to receive the payments) */
+  canSubscribe: boolean
 }
 
 export type RatingSummary = { average: number | null; count: number }

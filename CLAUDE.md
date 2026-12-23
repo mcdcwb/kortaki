@@ -113,11 +113,28 @@ kortaki/
   - Só assinatura em dia (ACTIVE) cobre. Agendamento depois da próxima cobrança é coberto
     (conta no período seguinte) só se a assinatura vai renovar. Pagamento pendente ou
     marcada para cancelar: preço normal. O que já estava marcado continua coberto.
-  - Um plano por estabelecimento por cliente. Plano com assinantes: só nome, descrição e
-    ativo mudam.
+  - Um plano por estabelecimento por cliente. Plano com assinantes: os serviços não mudam; nome,
+    descrição, ativo e valor sim (valor novo só para quem assinar depois; subscriptions.price_cents
+    guarda o que cada um paga, e é o que "Meus planos" e a lista de assinantes mostram).
   - Quem confirma pagamento é o webhook do Stripe (/stripe/webhook), nunca a tela de volta.
-  - Portfólio: todos os pagamentos caem numa conta Stripe só. Em produção seria Stripe
-    Connect, cada estabelecimento recebendo na própria conta (detalhes no README).
+- Stripe Connect (plano em docs/plano-connect.md; conta Stripe do Kortakí é do Brasil):
+  - Cobrança de destino: a assinatura fica na conta do Kortakí e cada cobrança vai para a conta
+    conectada do estabelecimento (on_behalf_of + transfer_data.destination), menos
+    KORTAKI_FEE_PERCENT (padrão 0, fixa na assinatura ao ser criada). Quem paga a taxa do Stripe e as
+    contestações é o Kortakí: em produção, KORTAKI_FEE_PERCENT precisa cobrir a taxa do Stripe.
+  - Ajustes > "Receber pagamentos": Não conectado / Cadastro pendente / Ativo. Cadastro hospedado pelo
+    Stripe (conta v1 com controller igual ao Express), volta em /painel/ajustes?stripe=voltou (ou
+    ?stripe=expirou, que pede outro link sozinho). Ativo = charges_enabled + card_payments e transfers
+    ativos; mostra o link do painel Express. O estado vem do webhook /stripe/connect-webhook
+    (account.updated, account.application.deauthorized; segredo STRIPE_CONNECT_WEBHOOK_SECRET) e é
+    conferido de novo ao abrir Ajustes enquanto pendente. CPF/CNPJ nunca vão do app para o Stripe.
+  - Só assina com conta Ativa: o dono vê "Conecte sua conta para vender planos" em Planos, o cliente vê
+    "Assinatura indisponível no momento". A conta conectada nunca vai em rota pública.
+  - Um produto e um preço por plano no Stripe (plans.stripe_product_id/stripe_price_id), criados no
+    primeiro checkout com chave de idempotência. Valor mudou: preço novo e o antigo arquivado.
+  - Demo: o dono demo vê o card sem poder conectar; os planos da demo vão para a conta de teste
+    STRIPE_DEMO_ACCOUNT_ID (npm run stripe:demo-account). Sem ela, a demo fica sem "Assinar".
+  - Assinaturas de teste de antes do Connect continuam até cancelarem (dinheiro na conta do Kortakí).
 
 - CPF e CNPJ (validação e máscara com o pacote cpf-cnpj-validator; Zod na API):
   - Cadastro de cliente: CPF obrigatório e único, guardado só com números. No banco a coluna

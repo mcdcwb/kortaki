@@ -1,16 +1,20 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { HttpError } from '../../lib/http-error.js'
+import { payoutAccountOf, payoutTargetSelect } from '../../lib/connect.js'
+import { syncProduct } from '../../lib/plan-price.js'
 import { HOLDING_STATUSES } from '../../lib/plans.js'
 import { prisma } from '../../lib/prisma.js'
+import { paymentsEnabled } from '../../lib/stripe.js'
 import { optionalText } from '../../lib/validation.js'
 import { getEstablishmentId } from '../../middlewares/owner.js'
 
 /**
  * The owner's subscription plans: create, edit, deactivate and see who subscribes.
- * Once a plan has subscribers, only name, description and "active" can change
- * (price and services stay as the clients paid for). To change them, the owner
- * creates a new plan and deactivates the old one.
+ * Once a plan has subscribers, its services can't change anymore (the owner
+ * creates a new plan and deactivates the old one). The price can: new subscribers
+ * pay the new one, and whoever already subscribes keeps paying the old one on
+ * Stripe until they cancel (lib/plan-price.ts).
  */
 export const plansRouter = Router()
 
@@ -20,6 +24,7 @@ const planSelect = {
   description: true,
   priceCents: true,
   active: true,
+  stripeProductId: true,
   items: {
     select: {
       serviceId: true,
@@ -43,7 +48,7 @@ type PlanRow = {
   [key: string]: unknown
 }
 
-function toResponse({ items, _count, ...plan }: PlanRow) {
+function toResponse({ items, _count, stripeProductId: _product, ...plan }: PlanRow) {
   return {
     ...plan,
     // A deleted service stays in an old plan (history); the owner removes it before reactivating
@@ -53,7 +58,7 @@ function toResponse({ items, _count, ...plan }: PlanRow) {
       serviceDeleted: Boolean(service.deletedAt),
     })),
     subscriberCount: _count.subscriptions,
-    /** Price and services can't change anymore */
+    /** Has subscribers: services can't change anymore (the price can; current subscribers keep theirs) */
     locked: _count.subscriptions > 0,
   }
 }
@@ -117,7 +122,13 @@ plansRouter.get('/', async (req, res) => {
     select: planSelect,
     orderBy: [{ active: 'desc' }, { priceCents: 'asc' }],
   })
-  res.json({ plans: plans.map(toResponse) })
+  const establishment = await prisma.establishment.findUniqueOrThrow({
+    where: { id: establishmentId },
+    select: payoutTargetSelect,
+  })
+  // false: "Conecte sua conta para vender planos" (clients see the plans, but can't subscribe)
+  const canSell = paymentsEnabled && Boolean(payoutAccountOf(establishment))
+  res.json({ plans: plans.map(toResponse), canSell })
 })
 
 plansRouter.get('/:id', async (req, res) => {
@@ -135,6 +146,7 @@ plansRouter.get('/:id/subscribers', async (req, res) => {
       status: true,
       cancelAtPeriodEnd: true,
       currentPeriodEnd: true,
+      priceCents: true,
       createdAt: true,
       client: { select: { name: true, phone: true, avatarUrl: true } },
     },
@@ -161,12 +173,10 @@ plansRouter.patch('/:id', async (req, res) => {
   const current = await findOwnedPlan(req.params.id, establishmentId)
   const { items, ...data } = updateSchema.parse(req.body)
 
-  const changesTerms =
-    (data.priceCents !== undefined && data.priceCents !== current.priceCents) || items !== undefined
-  if (changesTerms && current._count.subscriptions > 0) {
+  if (items !== undefined && current._count.subscriptions > 0) {
     throw new HttpError(
       409,
-      'Este plano já tem assinantes: o preço e os serviços não podem mudar. Crie um plano novo e desative este.',
+      'Este plano já tem assinantes: os serviços não podem mudar. Crie um plano novo e desative este.',
     )
   }
   if (items) await ensureOwnedServices(items.map((i) => i.serviceId), establishmentId)
@@ -183,9 +193,15 @@ plansRouter.patch('/:id', async (req, res) => {
       // Replaces the whole list with what was sent
       ...(items && { items: { deleteMany: {}, create: items } }),
     },
-    select: planSelect,
+    select: { ...planSelect, establishment: { select: { name: true } } },
   })
-  res.json({ plan: toResponse(plan) })
+
+  // The product on Stripe shows the plan's name (Checkout, invoice). A new price waits for the next checkout
+  const { establishment, ...updated } = plan
+  if ((data.name !== undefined && data.name !== current.name) || (data.description !== undefined && data.description !== current.description)) {
+    await syncProduct({ ...updated, establishment })
+  }
+  res.json({ plan: toResponse(updated) })
 })
 
 /**
