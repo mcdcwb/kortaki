@@ -28,6 +28,14 @@ Contas conectadas: API de contas v1 com `controller` equivalente ao Express (pai
 coleta os dados, taxas e perdas com a plataforma). A v2 é a sugestão nova do Stripe, mas os avisos
 dela ("thin events") não passam pelo `stripe listen`, o que complica testar no computador.
 
+O Stripe bloqueia o Accounts v1 em integrações novas: é preciso liberar em
+`dashboard.stripe.com/settings/developers/api-policies` (na área restrita e na conta de produção).
+
+> **Pendência antes de uso comercial: migrar para o Accounts v2.** O Stripe não recomenda mais o v1
+> para integrações novas de Connect. A migração mexe na criação da conta (configurações `merchant` e
+> `recipient`), no link de cadastro (`/v2/core/account_links`), no link do painel e no webhook
+> (eventos `v2.core.account...`, que chegam "finos" e no destino da própria conta).
+
 ## 1. Conta do estabelecimento (Ajustes, card "Receber pagamentos")
 
 - Banco: `establishments.stripe_account_id` (único) e `stripe_account_status` (`PENDING`/`ACTIVE`).

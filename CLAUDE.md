@@ -128,6 +128,9 @@ kortaki/
     ativos; mostra o link do painel Express. O estado vem do webhook /stripe/connect-webhook
     (account.updated, account.application.deauthorized; segredo STRIPE_CONNECT_WEBHOOK_SECRET) e é
     conferido de novo ao abrir Ajustes enquanto pendente. CPF/CNPJ nunca vão do app para o Stripe.
+  - Accounts v1 precisa estar liberado em dashboard.stripe.com/settings/developers/api-policies (o Stripe
+    bloqueia em integrações novas), na área restrita e na produção. PENDÊNCIA antes de uso comercial:
+    migrar para o Accounts v2 (detalhes em docs/plano-connect.md).
   - Só assina com conta Ativa: o dono vê "Conecte sua conta para vender planos" em Planos, o cliente vê
     "Assinatura indisponível no momento". A conta conectada nunca vai em rota pública.
   - Um produto e um preço por plano no Stripe (plans.stripe_product_id/stripe_price_id), criados no

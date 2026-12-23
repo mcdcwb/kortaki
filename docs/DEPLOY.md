@@ -226,6 +226,11 @@ estabelecimentos brasileiros).
    - Depois de criar, copie o **Signing secret** (`whsec_...`).
 4. **Ligue o Connect** (ainda no modo teste): menu **Connect** → começar, e responda o perfil da
    plataforma (marketplace/plataforma que recebe em nome de outros; contas com painel Express).
+   Depois, **libere o Accounts v1** em
+   [dashboard.stripe.com/settings/developers/api-policies](https://dashboard.stripe.com/settings/developers/api-policies):
+   o Kortakí cria as contas conectadas pela API de contas v1, e o Stripe bloqueia isso em
+   integrações novas ("Stripe no longer recommends Accounts v1 for new Connect integrations").
+   **Faça isso na área restrita (teste) e também na conta de produção.**
 5. **Developers → Webhooks → Add destination** de novo, agora com eventos das
    **contas conectadas** ("Connected accounts"):
    - Endereço: `https://kortaki-api.onrender.com/stripe/connect-webhook`
